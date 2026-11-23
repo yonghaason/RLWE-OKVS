@@ -1,0 +1,8 @@
+/build/
+/cmake-build-*/
+__pycache__/
+*.py[cod]
+*.log
+/reports/
+/results/
+/*.tex
