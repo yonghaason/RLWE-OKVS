@@ -1,0 +1,1549 @@
+diff --git a/native/src/seal/CMakeLists.txt b/native/src/seal/CMakeLists.txt
+--- a/native/src/seal/CMakeLists.txt
++++ b/native/src/seal/CMakeLists.txt
+@@ -7,6 +7,7 @@
+     ${CMAKE_CURRENT_LIST_DIR}/ciphertext.cpp
+     ${CMAKE_CURRENT_LIST_DIR}/ckks.cpp
+     ${CMAKE_CURRENT_LIST_DIR}/context.cpp
++    ${CMAKE_CURRENT_LIST_DIR}/compositebgv.cpp
+     ${CMAKE_CURRENT_LIST_DIR}/decryptor.cpp
+     ${CMAKE_CURRENT_LIST_DIR}/encryptionparams.cpp
+     ${CMAKE_CURRENT_LIST_DIR}/encryptor.cpp
+@@ -29,6 +30,7 @@
+         ${CMAKE_CURRENT_LIST_DIR}/ckks.h
+         ${CMAKE_CURRENT_LIST_DIR}/modulus.h
+         ${CMAKE_CURRENT_LIST_DIR}/context.h
++        ${CMAKE_CURRENT_LIST_DIR}/compositebgv.h
+         ${CMAKE_CURRENT_LIST_DIR}/decryptor.h
+         ${CMAKE_CURRENT_LIST_DIR}/dynarray.h
+         ${CMAKE_CURRENT_LIST_DIR}/encryptionparams.h
+diff --git a/native/src/seal/batchencoder.cpp b/native/src/seal/batchencoder.cpp
+--- a/native/src/seal/batchencoder.cpp
++++ b/native/src/seal/batchencoder.cpp
+@@ -8,6 +8,7 @@
+ #include <limits>
+ #include <random>
+ #include <stdexcept>
++#include <type_traits>
+ 
+ using namespace std;
+ using namespace seal::util;
+@@ -35,13 +36,19 @@
+         // Set the slot count
+         slots_ = context_data.parms().poly_modulus_degree();
+ 
+-        // Reserve space for all of the primitive roots
+-        roots_of_unity_ = allocate_uint(slots_, pool_);
+-
+-        // Fill the vector of roots of unity with all distinct odd powers of generator.
+-        // These are all the primitive (2*slots_)-th roots of unity in integers modulo
+-        // parms.plain_modulus().
+-        populate_roots_of_unity_vector(context_data);
++        if (!context_data.parms().plain_modulus_is_crt())
++        {
++            // The composite mode has one root table per small factor instead.
++            roots_of_unity_ = allocate_uint(slots_, pool_);
++            populate_roots_of_unity_vector(context_data);
++        }
++        else
++        {
++            const auto &factors = context_data.parms().plain_modulus_factors();
++            plain_crt_inverse_operand_.set(context_data.plain_crt_inverse_p0_mod_p1(), factors[1]);
++            // Context validation restricts both factors to 31 bits.
++            plain_crt_first_below_twice_second_ = factors[0].value() < 2 * factors[1].value();
++        }
+ 
+         // Populate matrix representation index map
+         populate_matrix_reps_index_map();
+@@ -58,6 +65,153 @@
+         for (size_t i = 1; i < slots_; i++)
+         {
+             roots_of_unity_[i] = multiply_uint_mod(roots_of_unity_[i - 1], generator_sq, modulus);
++        }
++    }
++
++    void BatchEncoder::transform_plain(uint64_t *values, bool inverse, MemoryPoolHandle pool) const
++    {
++        const auto &data = *context_.first_context_data();
++        if (!data.parms().plain_modulus_is_crt())
++        {
++            if (inverse)
++            {
++                inverse_ntt_negacyclic_harvey(values, *data.plain_ntt_tables());
++            }
++            else
++            {
++                ntt_negacyclic_harvey(values, *data.plain_ntt_tables());
++            }
++            return;
++        }
++
++        const auto &factors = data.parms().plain_modulus_factors();
++        auto residues = allocate_uint(2 * slots_, pool);
++        const auto product = data.parms().plain_modulus_product();
++        for (size_t i = 0; i < slots_; ++i)
++        {
++            if (values[i] >= product)
++            {
++                throw invalid_argument("input value is larger than CRT plaintext modulus");
++            }
++            residues[i] = barrett_reduce_64(values[i], factors[0]);
++            residues[slots_ + i] = barrett_reduce_64(values[i], factors[1]);
++        }
++        transform_crt_residues(residues.get(), inverse);
++        for (size_t i = 0; i < slots_; ++i)
++        {
++            values[i] = compose_crt(residues[i], residues[slots_ + i], factors[0], factors[1]);
++        }
++    }
++
++    void BatchEncoder::transform_crt_residues(uint64_t *residues, bool inverse) const
++    {
++        const auto &data = *context_.first_context_data();
++        for (size_t j = 0; j < 2; ++j)
++        {
++            if (inverse)
++            {
++                inverse_ntt_negacyclic_harvey(residues + j * slots_, data.plain_crt_ntt_tables()[j]);
++            }
++            else
++            {
++                ntt_negacyclic_harvey(residues + j * slots_, data.plain_crt_ntt_tables()[j]);
++            }
++        }
++    }
++
++    uint64_t BatchEncoder::compose_crt(
++        uint64_t first, uint64_t second, const Modulus &first_modulus, const Modulus &second_modulus) const
++    {
++        // first is canonical modulo p0. When p0 < 2*p1 one subtraction
++        // suffices; keep the general reduction for other supported ordering.
++        const auto first_mod_second = plain_crt_first_below_twice_second_
++                                          ? (first >= second_modulus.value() ? first - second_modulus.value() : first)
++                                          : barrett_reduce_64(first, second_modulus);
++        const auto difference = sub_uint_mod(second, first_mod_second, second_modulus);
++        const auto multiple = multiply_uint_mod(difference, plain_crt_inverse_operand_, second_modulus);
++        return first + first_modulus.value() * multiple;
++    }
++
++    template <typename T>
++    void BatchEncoder::encode_crt(const T *values, size_t count, Plaintext &destination) const
++    {
++        const auto &parms = context_.first_context_data()->parms();
++        const auto product = parms.plain_modulus_product();
++        const auto &factors = parms.plain_modulus_factors();
++        auto residues = allocate_uint(2 * slots_, pool_);
++        for (size_t i = 0; i < count; ++i)
++        {
++            uint64_t value;
++            if constexpr (is_signed<T>::value)
++            {
++                // Use unsigned magnitude so INT64_MIN is rejected without UB.
++                const auto magnitude = values[i] < 0 ? uint64_t(0) - static_cast<uint64_t>(values[i])
++                                                     : static_cast<uint64_t>(values[i]);
++                if (magnitude > (product >> 1))
++                {
++                    throw invalid_argument("input value is larger than plain_modulus");
++                }
++                value = values[i] < 0 ? product + static_cast<uint64_t>(values[i])
++                                      : static_cast<uint64_t>(values[i]);
++            }
++            else
++            {
++                value = values[i];
++                if (value >= product)
++                {
++                    throw invalid_argument("input value is larger than plain_modulus");
++                }
++            }
++            const auto index = matrix_reps_index_map_[i];
++            residues[index] = barrett_reduce_64(value, factors[0]);
++            residues[slots_ + index] = barrett_reduce_64(value, factors[1]);
++        }
++        for (size_t i = count; i < slots_; ++i)
++        {
++            const auto index = matrix_reps_index_map_[i];
++            residues[index] = 0;
++            residues[slots_ + index] = 0;
++        }
++
++        // All values have been validated before changing the destination.
++        destination.resize(slots_);
++        destination.parms_id() = parms_id_zero;
++        transform_crt_residues(residues.get(), true);
++        for (size_t i = 0; i < slots_; ++i)
++        {
++            destination[i] = compose_crt(residues[i], residues[slots_ + i], factors[0], factors[1]);
++        }
++    }
++
++    template <typename T>
++    void BatchEncoder::decode_crt(const Plaintext &plain, T *destination, MemoryPoolHandle pool) const
++    {
++        const auto &parms = context_.first_context_data()->parms();
++        const auto &factors = parms.plain_modulus_factors();
++        const auto count = min(plain.coeff_count(), slots_);
++        auto residues = allocate_uint(2 * slots_, pool);
++        for (size_t i = 0; i < count; ++i)
++        {
++            residues[i] = barrett_reduce_64(plain[i], factors[0]);
++            residues[slots_ + i] = barrett_reduce_64(plain[i], factors[1]);
++        }
++        set_zero_uint(slots_ - count, residues.get() + count);
++        set_zero_uint(slots_ - count, residues.get() + slots_ + count);
++        transform_crt_residues(residues.get(), false);
++        const auto product = parms.plain_modulus_product();
++        for (size_t i = 0; i < slots_; ++i)
++        {
++            const auto index = matrix_reps_index_map_[i];
++            const auto value = compose_crt(residues[index], residues[slots_ + index], factors[0], factors[1]);
++            if constexpr (is_signed<T>::value)
++            {
++                destination[i] = value > (product >> 1) ? static_cast<int64_t>(value) - static_cast<int64_t>(product)
++                                                       : static_cast<int64_t>(value);
++            }
++            else
++            {
++                destination[i] = value;
++            }
+         }
+     }
+ 
+@@ -145,13 +299,13 @@
+ 
+         // Transform destination using inverse of negacyclic NTT
+         // Note: We already performed bit-reversal when reading in the matrix
+-        inverse_ntt_negacyclic_harvey(destination.data(), *context_data.plain_ntt_tables());
++        transform_plain(destination.data(), true, pool_);
+     }
+ 
+     void BatchEncoder::encode(const vector<int64_t> &values_matrix, Plaintext &destination) const
+     {
+         auto &context_data = *context_.first_context_data();
+-        uint64_t modulus = context_data.parms().plain_modulus().value();
++        uint64_t modulus = context_data.parms().plain_modulus_product();
+ 
+         // Validate input parameters
+         size_t values_matrix_size = values_matrix.size();
+@@ -229,13 +383,13 @@
+ 
+         // Transform destination using inverse of negacyclic NTT
+         // Note: We already performed bit-reversal when reading in the matrix
+-        inverse_ntt_negacyclic_harvey(destination.data(), *context_data.plain_ntt_tables());
++        transform_plain(destination.data(), true, pool_);
+     }
+ 
+     void BatchEncoder::encode(gsl::span<const int64_t> values_matrix, Plaintext &destination) const
+     {
+         auto &context_data = *context_.first_context_data();
+-        uint64_t modulus = context_data.parms().plain_modulus().value();
++        uint64_t modulus = context_data.parms().plain_modulus_product();
+ 
+         // Validate input parameters
+         size_t values_matrix_size = static_cast<size_t>(values_matrix.size());
+@@ -272,7 +426,7 @@
+ 
+         // Transform destination using inverse of negacyclic NTT
+         // Note: We already performed bit-reversal when reading in the matrix
+-        inverse_ntt_negacyclic_harvey(destination.data(), *context_data.plain_ntt_tables());
++        transform_plain(destination.data(), true, pool_);
+     }
+ #endif
+     void BatchEncoder::decode(const Plaintext &plain, vector<uint64_t> &destination, MemoryPoolHandle pool) const
+@@ -290,10 +444,13 @@
+             throw invalid_argument("pool is uninitialized");
+         }
+ 
+-        auto &context_data = *context_.first_context_data();
+-
+         // Set destination size
+         destination.resize(slots_);
++        if (context_.first_context_data()->parms().plain_modulus_is_crt())
++        {
++            decode_crt(plain, destination.data(), std::move(pool));
++            return;
++        }
+ 
+         // Never include the leading zero coefficient (if present)
+         size_t plain_coeff_count = min(plain.coeff_count(), slots_);
+@@ -305,7 +462,7 @@
+         set_zero_uint(slots_ - plain_coeff_count, temp_dest.get() + plain_coeff_count);
+ 
+         // Transform destination using negacyclic NTT.
+-        ntt_negacyclic_harvey(temp_dest.get(), *context_data.plain_ntt_tables());
++        transform_plain(temp_dest.get(), false, pool);
+ 
+         // Read top row, then bottom row
+         for (size_t i = 0; i < slots_; i++)
+@@ -330,10 +487,15 @@
+         }
+ 
+         auto &context_data = *context_.first_context_data();
+-        uint64_t modulus = context_data.parms().plain_modulus().value();
++        uint64_t modulus = context_data.parms().plain_modulus_product();
+ 
+         // Set destination size
+         destination.resize(slots_);
++        if (context_data.parms().plain_modulus_is_crt())
++        {
++            decode_crt(plain, destination.data(), std::move(pool));
++            return;
++        }
+ 
+         // Never include the leading zero coefficient (if present)
+         size_t plain_coeff_count = min(plain.coeff_count(), slots_);
+@@ -345,7 +507,7 @@
+         set_zero_uint(slots_ - plain_coeff_count, temp_dest.get() + plain_coeff_count);
+ 
+         // Transform destination using negacyclic NTT.
+-        ntt_negacyclic_harvey(temp_dest.get(), *context_data.plain_ntt_tables());
++        transform_plain(temp_dest.get(), false, pool);
+ 
+         // Read top row, then bottom row
+         uint64_t plain_modulus_div_two = modulus >> 1;
+@@ -373,11 +535,14 @@
+             throw invalid_argument("pool is uninitialized");
+         }
+ 
+-        auto &context_data = *context_.first_context_data();
+-
+         if (unsigned_gt(destination.size(), numeric_limits<int>::max()) || unsigned_neq(destination.size(), slots_))
+         {
+             throw invalid_argument("destination has incorrect size");
++        }
++        if (context_.first_context_data()->parms().plain_modulus_is_crt())
++        {
++            decode_crt(plain, destination.data(), std::move(pool));
++            return;
+         }
+ 
+         // Never include the leading zero coefficient (if present)
+@@ -390,7 +555,7 @@
+         set_zero_uint(slots_ - plain_coeff_count, temp_dest.get() + plain_coeff_count);
+ 
+         // Transform destination using negacyclic NTT.
+-        ntt_negacyclic_harvey(temp_dest.get(), *context_data.plain_ntt_tables());
++        transform_plain(temp_dest.get(), false, pool);
+ 
+         // Read top row, then bottom row
+         for (size_t i = 0; i < slots_; i++)
+@@ -415,11 +580,16 @@
+         }
+ 
+         auto &context_data = *context_.first_context_data();
+-        uint64_t modulus = context_data.parms().plain_modulus().value();
++        uint64_t modulus = context_data.parms().plain_modulus_product();
+ 
+         if (unsigned_gt(destination.size(), numeric_limits<int>::max()) || unsigned_neq(destination.size(), slots_))
+         {
+             throw invalid_argument("destination has incorrect size");
++        }
++        if (context_data.parms().plain_modulus_is_crt())
++        {
++            decode_crt(plain, destination.data(), std::move(pool));
++            return;
+         }
+ 
+         // Never include the leading zero coefficient (if present)
+@@ -432,7 +602,7 @@
+         set_zero_uint(slots_ - plain_coeff_count, temp_dest.get() + plain_coeff_count);
+ 
+         // Transform destination using negacyclic NTT.
+-        ntt_negacyclic_harvey(temp_dest.get(), *context_data.plain_ntt_tables());
++        transform_plain(temp_dest.get(), false, pool);
+ 
+         // Read top row, then bottom row
+         uint64_t plain_modulus_div_two = modulus >> 1;
+diff --git a/native/src/seal/batchencoder.h b/native/src/seal/batchencoder.h
+--- a/native/src/seal/batchencoder.h
++++ b/native/src/seal/batchencoder.h
+@@ -6,6 +6,7 @@
+ #include "seal/context.h"
+ #include "seal/plaintext.h"
+ #include "seal/util/defines.h"
++#include "seal/util/uintarithsmallmod.h"
+ #include <vector>
+ #ifdef SEAL_USE_MSGSL
+ #include "gsl/span"
+@@ -234,6 +235,22 @@
+ 
+         void reverse_bits(std::uint64_t *input);
+ 
++        // Transform a full polynomial in coefficient/slot NTT order. Composite
++        // BGV uses two small-prime transforms and canonical coefficient CRT.
++        void transform_plain(std::uint64_t *values, bool inverse, MemoryPoolHandle pool) const;
++
++        void transform_crt_residues(std::uint64_t *residues, bool inverse) const;
++
++        std::uint64_t compose_crt(
++            std::uint64_t first, std::uint64_t second, const Modulus &first_modulus,
++            const Modulus &second_modulus) const;
++
++        template <typename T>
++        void encode_crt(const T *values, std::size_t count, Plaintext &destination) const;
++
++        template <typename T>
++        void decode_crt(const Plaintext &plain, T *destination, MemoryPoolHandle pool) const;
++
+         MemoryPoolHandle pool_ = MemoryManager::GetPool();
+ 
+         SEALContext context_;
+@@ -243,5 +260,9 @@
+         util::Pointer<std::uint64_t> roots_of_unity_;
+ 
+         util::Pointer<std::size_t> matrix_reps_index_map_;
++
++        util::MultiplyUIntModOperand plain_crt_inverse_operand_{};
++
++        bool plain_crt_first_below_twice_second_ = false;
+     };
+ } // namespace seal
+diff --git a/native/src/seal/compositebgv.cpp b/native/src/seal/compositebgv.cpp
+new file mode 100644
+--- /dev/null
++++ b/native/src/seal/compositebgv.cpp
+@@ -0,0 +1,266 @@
++#include "seal/compositebgv.h"
++#include "seal/keygenerator.h"
++#include "seal/evaluator.h"
++
++#include <seal/util/ntt.h>
++#include <seal/util/polyarithsmallmod.h>
++#include <seal/util/rlwe.h>
++#include <seal/util/rns.h>
++#include <seal/util/uintarith.h>
++#include <seal/util/uintarithsmallmod.h>
++#include <seal/valcheck.h>
++
++#include <algorithm>
++#include <limits>
++#include <stdexcept>
++#include <type_traits>
++#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
++#include <immintrin.h>
++#endif
++
++namespace seal { namespace {
++using U128 = __uint128_t;
++std::uint64_t multiplyMod(std::uint64_t a, std::uint64_t b, std::uint64_t modulus) {
++    return static_cast<std::uint64_t>((U128(a) * b) % modulus);
++}
++std::uint64_t inverseMod(std::uint64_t value, std::uint64_t modulus) {
++    // Signed128 coefficients safely cover the Euclidean steps for64-bit P.
++    __int128 t = 0, nextT = 1;
++    std::uint64_t r = modulus, nextR = value % modulus;
++    while (nextR) {
++        const auto quotient = r / nextR;
++        const auto next = r % nextR;
++        r = nextR; nextR = next;
++        const auto coefficient = t - __int128(quotient) * nextT;
++        t = nextT; nextT = coefficient;
++    }
++    if (r != 1) throw std::invalid_argument("composite plaintext inverse does not exist");
++    t %= __int128(modulus);
++    if (t < 0) t += modulus;
++    return static_cast<std::uint64_t>(t);
++}
++}}
++
++namespace seal { namespace util {
++std::uint64_t crt_multiply_mod(std::uint64_t a, std::uint64_t b, std::uint64_t modulus) {
++    return multiplyMod(a, b, modulus);
++}
++std::uint64_t crt_inverse_mod(std::uint64_t value, std::uint64_t modulus) {
++    return inverseMod(value, modulus);
++}
++namespace {
++std::uint64_t reduceWords(const std::uint64_t* words, std::size_t limbs, std::uint64_t modulus) {
++    std::uint64_t result = 0;
++    while (limbs--) result = static_cast<std::uint64_t>(((U128(result) << 64) | words[limbs]) % modulus);
++    return result;
++}
++int exactHeadroom(const std::vector<std::uint64_t>& maximum,
++                  const std::uint64_t* modulus, std::size_t limbs) {
++    const int qb = get_significant_bit_count_uint(modulus, limbs);
++    const int mb = get_significant_bit_count_uint(maximum.data(), limbs);
++    if (!mb) return qb - 1;
++    const int candidate = qb - mb - 1;
++    if (candidate < 0) return -1;
++    std::vector<std::uint64_t> scaled(limbs + 1), base(limbs + 1), extended(limbs + 1);
++    std::copy_n(maximum.data(), limbs, base.data());
++    std::copy_n(modulus, limbs, extended.data());
++    left_shift_uint(base.data(), candidate + 1, limbs + 1, scaled.data());
++    return candidate - int(is_greater_than_uint(scaled.data(), extended.data(), limbs + 1));
++}
++}
++
++namespace {
++inline uint64_t centeredBoundedScalar(uint64_t value, uint64_t product,
++                                      uint64_t half, uint64_t q) {
++    const uint64_t negative = uint64_t(0) - uint64_t(value >= half);
++    uint64_t magnitude = (value & ~negative) | ((product - value) & negative);
++    magnitude -= q & (uint64_t(0) - uint64_t(magnitude >= q));
++    magnitude -= q & (uint64_t(0) - uint64_t(magnitude >= q));
++    const uint64_t negated = (q - magnitude) & (uint64_t(0) - uint64_t(magnitude != 0));
++    return (magnitude & ~negative) | (negated & negative);
++}
++#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
++__attribute__((target("avx512f")))
++void centeredBoundedAvx512(const uint64_t* source, uint64_t* destination,
++                          size_t count, uint64_t product, uint64_t half, uint64_t q) {
++    const auto vp = _mm512_set1_epi64(product), vh = _mm512_set1_epi64(half);
++    const auto vq = _mm512_set1_epi64(q), zero = _mm512_setzero_si512();
++    size_t i = 0;
++    for (; i + 8 <= count; i += 8) {
++        const auto value = _mm512_loadu_si512(source + i);
++        const auto negative = _mm512_cmp_epu64_mask(value, vh, _MM_CMPINT_NLT);
++        auto magnitude = _mm512_mask_sub_epi64(value, negative, vp, value);
++        magnitude = _mm512_mask_sub_epi64(magnitude,
++            _mm512_cmp_epu64_mask(magnitude, vq, _MM_CMPINT_NLT), magnitude, vq);
++        magnitude = _mm512_mask_sub_epi64(magnitude,
++            _mm512_cmp_epu64_mask(magnitude, vq, _MM_CMPINT_NLT), magnitude, vq);
++        const auto nonzero = _mm512_cmp_epu64_mask(magnitude, zero, _MM_CMPINT_NE);
++        const auto result = _mm512_mask_sub_epi64(magnitude, negative & nonzero, vq, magnitude);
++        _mm512_storeu_si512(destination + i, result);
++    }
++    for (; i < count; ++i)
++        destination[i] = centeredBoundedScalar(source[i], product, half, q);
++}
++#endif
++void crtPlainLift(const Plaintext& input, const SEALContext::ContextData& data,
++                  Plaintext& output, bool enableVector) {
++    if (!data.parms().plain_modulus_is_crt() || input.is_ntt_form())
++        throw std::invalid_argument("CRT lift requires coefficient plaintext and composite context");
++    const auto n = data.parms().poly_modulus_degree();
++    const auto count = input.coeff_count();
++    if (count > n) throw std::invalid_argument("CRT plaintext exceeds degree");
++    const auto& moduli = data.parms().coeff_modulus();
++    const bool alias = &input == &output;
++    const uint64_t product = data.parms().plain_modulus_product();
++    const uint64_t half = (product + 1) >> 1;
++    output.parms_id() = parms_id_zero;
++    output.resize(n * moduli.size());
++    // resize may reallocate an aliased source. Read its updated pointer.
++    const uint64_t* coefficients = alias ? output.data() : input.data();
++    // Higher limbs first leave the original coefficients in limb0 intact
++    // until every other limb has been lifted and transformed. Limb0 is
++    // elementwise safe in place, then receives its NTT last.
++    for (size_t limb = moduli.size(); limb-- > 0;) {
++        auto* destination = output.data() + limb * n;
++        const uint64_t q = moduli[limb].value();
++        if (half <= 3 * q) {
++            bool vectorized = false;
++#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
++            if (enableVector && __builtin_cpu_supports("avx512f")) {
++                centeredBoundedAvx512(coefficients, destination, count, product, half, q);
++                vectorized = true;
++            }
++#endif
++            if (!vectorized)
++                for (size_t i = 0; i < count; ++i)
++                    destination[i] = centeredBoundedScalar(coefficients[i], product, half, q);
++        } else {
++            const auto productModQ = data.plain_crt_product_mod_coeff()[limb];
++            for (size_t i = 0; i < count; ++i) {
++                auto reduced = barrett_reduce_64(coefficients[i], moduli[limb]);
++                destination[i] = coefficients[i] >= half
++                    ? sub_uint_mod(reduced, productModQ, moduli[limb]) : reduced;
++            }
++        }
++        std::fill(destination + count, destination + n, uint64_t(0));
++        ntt_negacyclic_harvey(destination, data.small_ntt_tables()[limb]);
++    }
++    output.scale() = 1.0;
++    output.parms_id() = data.parms_id();
++}
++}
++void crt_plain_lift(const Plaintext& input, const SEALContext::ContextData& data, Plaintext& output) {
++    crtPlainLift(input, data, output, true);
++}
++void crt_plain_lift_scalar(const Plaintext& input, const SEALContext::ContextData& data, Plaintext& output) {
++    crtPlainLift(input, data, output, false);
++}
++
++void crt_mod_switch(const SEALContext& context, const Ciphertext& input, Ciphertext& output) {
++    const auto data = context.get_context_data(input.parms_id());
++    if (!data || !data->parms().plain_modulus_is_crt() || !data->next_context_data() || !input.is_ntt_form())
++        throw std::invalid_argument("CRT modulus switch requires a next BGV level");
++    const auto next = data->next_context_data();
++    const auto& moduli = data->parms().coeff_modulus();
++    const auto n = data->parms().poly_modulus_degree(), limbs = moduli.size();
++    const auto product = data->parms().plain_modulus_product();
++    const auto dropped = moduli.back().value();
++    const auto correction = inverseMod(dropped, product);
++    Ciphertext result;
++    result.resize(context, next->parms_id(), input.size());
++    result.is_ntt_form() = true;
++    result.scale() = 1.0;
++    result.correction_factor() = multiplyMod(input.correction_factor(), correction, product);
++    std::vector<std::uint64_t> last(n), alpha(n), delta(n), inverseR(limbs - 1);
++    for (std::size_t limb = 0; limb + 1 < limbs; ++limb)
++        inverseR[limb] = inverseMod(dropped % moduli[limb].value(), moduli[limb].value());
++    for (std::size_t component = 0; component < input.size(); ++component) {
++        std::copy_n(input.data(component) + (limbs - 1) * n, n, last.data());
++        inverse_ntt_negacyclic_harvey(last.data(), data->small_ntt_tables()[limbs - 1]);
++        for (std::size_t i = 0; i < n; ++i) {
++            const auto remainder = last[i] % product;
++            alpha[i] = multiplyMod(remainder ? product - remainder : 0, correction, product);
++        }
++        for (std::size_t limb = 0; limb + 1 < limbs; ++limb) {
++            const auto& q = moduli[limb];
++            const auto rModQ = dropped % q.value();
++            for (std::size_t i = 0; i < n; ++i) {
++                const auto a = multiply_uint_mod(alpha[i] % q.value(), rModQ, q);
++                delta[i] = add_uint_mod(a, last[i] % q.value(), q);
++            }
++            ntt_negacyclic_harvey(delta.data(), data->small_ntt_tables()[limb]);
++            auto* destination = result.data(component) + limb * n;
++            sub_poly_coeffmod(input.data(component) + limb * n, delta.data(), n, q, destination);
++            multiply_poly_scalar_coeffmod(destination, n, inverseR[limb], q, destination);
++        }
++    }
++    output = std::move(result);
++}
++
++void crt_decrypt_phase(std::uint64_t* phase, const SEALContext::ContextData& data,
++                       std::uint64_t correction, Plaintext& output, int* headroom, bool reference) {
++    const auto n = data.parms().poly_modulus_degree();
++    const auto& moduli = data.parms().coeff_modulus();
++    const auto limbs = moduli.size();
++    const auto product = data.parms().plain_modulus_product();
++    const auto inverseCorrection = inverseMod(correction, product);
++    const auto* modulus = data.total_coeff_modulus();
++    std::vector<std::uint64_t> half(limbs), maximum(limbs), magnitude(limbs), reconstructed;
++    right_shift_uint(modulus, 1, limbs, half.data());
++    const auto qModP = reduceWords(modulus, limbs, product);
++    const std::uint64_t* coefficients = phase;
++    if (reference) {
++        // Independent mixed-radix (Garner) reconstruction; no RNSBase::compose.
++        reconstructed.resize(n * limbs);
++        std::vector<std::vector<std::uint64_t>> prefixes(limbs, std::vector<std::uint64_t>(limbs));
++        std::vector<std::uint64_t> prefix(limbs), inverses(limbs);
++        prefix[0] = 1;
++        for (std::size_t k = 0; k < limbs; ++k) {
++            prefixes[k] = prefix;
++            inverses[k] = inverseMod(reduceWords(prefix.data(), limbs, moduli[k].value()), moduli[k].value());
++            U128 carry = 0;
++            for (std::size_t j = 0; j < limbs; ++j) {
++                const U128 step = U128(prefix[j]) * moduli[k].value() + carry;
++                prefix[j] = static_cast<std::uint64_t>(step);
++                carry = step >> 64;
++            }
++        }
++        for (std::size_t i = 0; i < n; ++i) {
++            auto* value = reconstructed.data() + i * limbs;
++            for (std::size_t k = 0; k < limbs; ++k) {
++                const auto q = moduli[k].value();
++                const auto reduced = reduceWords(value, limbs, q);
++                const auto wanted = phase[k * n + i];
++                const auto difference = wanted >= reduced ? wanted - reduced : q - (reduced - wanted);
++                const auto multiplier = multiplyMod(difference, inverses[k], q);
++                U128 carry = 0;
++                for (std::size_t j = 0; j < limbs; ++j) {
++                    const U128 step = U128(prefixes[k][j]) * multiplier + value[j] + carry;
++                    value[j] = static_cast<std::uint64_t>(step);
++                    carry = step >> 64;
++                }
++            }
++        }
++        coefficients = reconstructed.data();
++    } else data.rns_tool()->base_q()->compose_array(phase, n, MemoryManager::GetPool());
++    output.parms_id() = parms_id_zero;
++    output.resize(n);
++    for (std::size_t i = 0; i < n; ++i) {
++        const auto* words = coefficients + i * limbs;
++        const bool negative = is_greater_than_uint(words, half.data(), limbs);
++        auto residue = reduceWords(words, limbs, product);
++        if (negative) residue = residue >= qModP ? residue - qModP : product - (qModP - residue);
++        output[i] = multiplyMod(residue, inverseCorrection, product);
++        if (headroom) {
++            const auto* absolute = words;
++            if (negative) {
++                sub_uint(modulus, words, limbs, magnitude.data());
++                absolute = magnitude.data();
++            }
++            if (is_greater_than_uint(absolute, maximum.data(), limbs))
++                std::copy_n(absolute, limbs, maximum.data());
++        }
++    }
++    if (headroom) *headroom = exactHeadroom(maximum, modulus, limbs);
++}
++}} // namespace seal::util
+diff --git a/native/src/seal/compositebgv.h b/native/src/seal/compositebgv.h
+new file mode 100644
+--- /dev/null
++++ b/native/src/seal/compositebgv.h
+@@ -0,0 +1,15 @@
++#pragma once
++#include "seal/context.h"
++#include "seal/ciphertext.h"
++#include "seal/plaintext.h"
++#include <cstdint>
++namespace seal { namespace util {
++std::uint64_t crt_multiply_mod(std::uint64_t a, std::uint64_t b, std::uint64_t modulus);
++std::uint64_t crt_inverse_mod(std::uint64_t value, std::uint64_t modulus);
++void crt_plain_lift(const Plaintext& input, const SEALContext::ContextData& data, Plaintext& output);
++void crt_plain_lift_scalar(const Plaintext& input, const SEALContext::ContextData& data, Plaintext& output);
++void crt_mod_switch(const SEALContext& context, const Ciphertext& input, Ciphertext& output);
++void crt_decrypt_phase(std::uint64_t* phase, const SEALContext::ContextData& data,
++                       std::uint64_t correction, Plaintext& output, int* headroom = nullptr,
++                       bool reference = false);
++}}
+diff --git a/native/src/seal/context.cpp b/native/src/seal/context.cpp
+--- a/native/src/seal/context.cpp
++++ b/native/src/seal/context.cpp
+@@ -70,6 +70,9 @@
+         case error_type::failed_creating_rns_tool:
+             return "failed_creating_rns_tool";
+ 
++        case error_type::invalid_plain_modulus_crt_factors:
++            return "invalid_plain_modulus_crt_factors";
++
+         default:
+             return "invalid parameter_error";
+         }
+@@ -126,6 +129,9 @@
+ 
+         case error_type::failed_creating_rns_tool:
+             return "RNSTool cannot be constructed";
++
++        case error_type::invalid_plain_modulus_crt_factors:
++            return "composite BGV requires distinct 31- or 32-bit batching primes and P < 2^63";
+ 
+         default:
+             return "invalid parameter_error";
+@@ -250,7 +256,71 @@
+             return context_data;
+         }
+ 
+-        if (parms.scheme() == scheme_type::bfv || parms.scheme() == scheme_type::bgv)
++        if (parms.plain_modulus_is_crt())
++        {
++            const auto &factors = parms.plain_modulus_factors();
++            uint64_t product = parms.plain_modulus_product();
++            if (parms.scheme() != scheme_type::bgv || !plain_modulus.is_zero() ||
++                factors[0] == factors[1] || !product || (product >> 63))
++            {
++                context_data.qualifiers_.parameter_error = error_type::invalid_plain_modulus_crt_factors;
++                return context_data;
++            }
++            for (const auto &factor : factors)
++            {
++                if ((factor.bit_count() != 31 && factor.bit_count() != 32) || !factor.is_prime() ||
++                    factor.value() % (2 * poly_modulus_degree) != 1)
++                {
++                    context_data.qualifiers_.parameter_error = error_type::invalid_plain_modulus_crt_factors;
++                    return context_data;
++                }
++                for (const auto &q : coeff_modulus)
++                {
++                    if (!are_coprime(q.value(), factor.value()))
++                    {
++                        context_data.qualifiers_.parameter_error = error_type::invalid_plain_modulus_coprimality;
++                        return context_data;
++                    }
++                }
++            }
++            if (!is_less_than_uint(&product, size_t(1), context_data.total_coeff_modulus_.get(), coeff_modulus_size))
++            {
++                context_data.qualifiers_.parameter_error = error_type::invalid_plain_modulus_too_large;
++                return context_data;
++            }
++            try
++            {
++                CreateNTTTables(coeff_count_power, vector<Modulus>(factors.begin(), factors.end()),
++                    context_data.plain_crt_ntt_tables_, pool_);
++            }
++            catch (const invalid_argument &)
++            {
++                context_data.qualifiers_.parameter_error = error_type::invalid_plain_modulus_crt_factors;
++                return context_data;
++            }
++            if (!try_invert_uint_mod(factors[0].value() % factors[1].value(), factors[1],
++                    context_data.plain_crt_inverse_p0_mod_p1_))
++            {
++                context_data.qualifiers_.parameter_error = error_type::invalid_plain_modulus_crt_factors;
++                return context_data;
++            }
++            context_data.plain_crt_product_mod_coeff_.reserve(coeff_modulus_size);
++            for (const auto &q : coeff_modulus)
++            {
++                context_data.plain_crt_product_mod_coeff_.push_back(barrett_reduce_64(product, q));
++            }
++            context_data.qualifiers_.using_batching = true;
++            context_data.qualifiers_.using_fast_plain_lift = false;
++            context_data.plain_upper_half_threshold_ = (product + 1) >> 1;
++            // Composite operations use canonical lifts and their own product
++            // arithmetic. Do not create single-P NTT or BFV scaling tables.
++            context_data.upper_half_threshold_ = allocate_uint(coeff_modulus_size, pool_);
++            increment_uint(context_data.total_coeff_modulus(), coeff_modulus_size,
++                context_data.upper_half_threshold_.get());
++            right_shift_uint(context_data.upper_half_threshold_.get(), 1, coeff_modulus_size,
++                context_data.upper_half_threshold_.get());
++        }
++        else if (parms.scheme() == scheme_type::bfv || parms.scheme() == scheme_type::bgv)
+         {
+             // Plain modulus must be at least 2 and at most 60 bits
+             if (plain_modulus.value() >> SEAL_PLAIN_MOD_BIT_COUNT_MAX ||
+@@ -388,6 +458,8 @@
+             return context_data;
+         }
+ 
++        // Composite BGV uses RNSTool only for the coefficient base. Its legacy
++        // plaintext modulus is deliberately zero; factor arithmetic is separate.
+         // Create RNSTool
+         // RNSTool's constructor may fail due to:
+         //   (1) auxiliary base being too large
+@@ -478,7 +550,8 @@
+         // more than one modulus in coeff_modulus. This is equivalent to expanding
+         // the chain by one step. Otherwise, we set first_parms_id_ to equal
+         // key_parms_id_.
+-        if (!context_data_map_.at(key_parms_id_)->qualifiers_.parameters_set() || parms.coeff_modulus().size() == 1)
++        if (!context_data_map_.at(key_parms_id_)->qualifiers_.parameters_set() ||
++            parms.coeff_modulus().size() == 1)
+         {
+             first_parms_id_ = key_parms_id_;
+         }
+diff --git a/native/src/seal/context.h b/native/src/seal/context.h
+--- a/native/src/seal/context.h
++++ b/native/src/seal/context.h
+@@ -112,6 +112,7 @@
+             RNSTool cannot be constructed
+             */
+             failed_creating_rns_tool = 14,
++            invalid_plain_modulus_crt_factors = 16,
+         };
+ 
+         /**
+@@ -335,6 +336,22 @@
+                 return plain_ntt_tables_.get();
+             }
+ 
++            /** Two small-modulus NTT tables in plaintext factor order, or null. */
++            SEAL_NODISCARD inline const util::NTTTables *plain_crt_ntt_tables() const noexcept
++            {
++                return plain_crt_ntt_tables_.get();
++            }
++
++            SEAL_NODISCARD inline std::uint64_t plain_crt_inverse_p0_mod_p1() const noexcept
++            {
++                return plain_crt_inverse_p0_mod_p1_;
++            }
++
++            SEAL_NODISCARD inline const std::vector<std::uint64_t> &plain_crt_product_mod_coeff() const noexcept
++            {
++                return plain_crt_product_mod_coeff_;
++            }
++
+             /**
+             Returns a constant pointer to the GaloisTool.
+             */
+@@ -455,6 +472,12 @@
+ 
+             util::Pointer<util::NTTTables> plain_ntt_tables_;
+ 
++            util::Pointer<util::NTTTables> plain_crt_ntt_tables_;
++
++            std::uint64_t plain_crt_inverse_p0_mod_p1_ = 0;
++
++            std::vector<std::uint64_t> plain_crt_product_mod_coeff_;
++
+             util::Pointer<util::GaloisTool> galois_tool_;
+ 
+             util::Pointer<std::uint64_t> total_coeff_modulus_;
+diff --git a/native/src/seal/decryptor.cpp b/native/src/seal/decryptor.cpp
+--- a/native/src/seal/decryptor.cpp
++++ b/native/src/seal/decryptor.cpp
+@@ -2,6 +2,7 @@
+ // Licensed under the MIT license.
+ 
+ #include "seal/decryptor.h"
++#include "seal/compositebgv.h"
+ #include "seal/valcheck.h"
+ #include "seal/util/common.h"
+ #include "seal/util/polyarithsmallmod.h"
+@@ -210,6 +211,10 @@
+ 
+         inverse_ntt_negacyclic_harvey(tmp_dest_modq, coeff_modulus_size, ntt_tables);
+ 
++        if (parms.plain_modulus_is_crt()) {
++            util::crt_decrypt_phase(tmp_dest_modq, context_data, encrypted.correction_factor(), destination);
++            return;
++        }
+         context_data.rns_tool()->decrypt_modt(tmp_dest_modq, destination.data(), pool);
+ 
+         if (encrypted.correction_factor() != 1)
+@@ -382,6 +387,12 @@
+ 
+     int Decryptor::invariant_noise_budget(const Ciphertext &encrypted)
+     {
++        return invariant_noise_budget_with_phase(encrypted, nullptr, nullptr);
++    }
++
++    int Decryptor::invariant_noise_budget_with_phase(
++        const Ciphertext &encrypted, uint64_t *phase_norm, uint64_t *phase_modulus)
++    {
+         // Verify that encrypted is valid.
+         if (!is_valid_for(encrypted, context_))
+         {
+@@ -451,6 +462,9 @@
+         StrideIter<const uint64_t *> wide_noise_poly((*noise_poly).ptr(), coeff_modulus_size);
+         poly_infty_norm_coeffmod(wide_noise_poly, coeff_count, context_data.total_coeff_modulus(), norm.get(), pool_);
+ 
++        if (phase_norm) std::copy_n(norm.get(), coeff_modulus_size, phase_norm);
++        if (phase_modulus) std::copy_n(context_data.total_coeff_modulus(), coeff_modulus_size, phase_modulus);
++
+         // The -1 accounts for scaling the invariant noise by 2;
+         // note that we already took plain_modulus into account in compose
+         // so no need to subtract log(plain_modulus) from this
+diff --git a/native/src/seal/decryptor.h b/native/src/seal/decryptor.h
+--- a/native/src/seal/decryptor.h
++++ b/native/src/seal/decryptor.h
+@@ -99,6 +99,14 @@
+         */
+         SEAL_NODISCARD int invariant_noise_budget(const Ciphertext &encrypted);
+ 
++        // Diagnostic extension: arrays, when nonnull, must hold the current
++        // coefficient-modulus count. Return exact centered-phase norm and Q
++        // from the same dot-product/CRT pass used by invariant_noise_budget.
++        // The centered norm alone does not establish absence of prior wrap.
++        SEAL_NODISCARD int invariant_noise_budget_with_phase(
++            const Ciphertext &encrypted, std::uint64_t *phase_norm, std::uint64_t *phase_modulus);
++
++
+     private:
+         void bfv_decrypt(const Ciphertext &encrypted, Plaintext &destination, MemoryPoolHandle pool);
+ 
+diff --git a/native/src/seal/encryptionparams.cpp b/native/src/seal/encryptionparams.cpp
+--- a/native/src/seal/encryptionparams.cpp
++++ b/native/src/seal/encryptionparams.cpp
+@@ -12,6 +12,38 @@
+ {
+     const parms_id_type parms_id_zero = util::HashFunction::hash_zero_block;
+ 
++    namespace
++    {
++        // A legacy SEAL reader rejects this byte as an unsupported scheme. The
++        // extension therefore cannot be mistaken for ordinary BGV parameters.
++        constexpr uint8_t composite_bgv_wire_scheme = 0x83;
++        constexpr uint8_t composite_bgv_wire_version = 1;
++        constexpr uint64_t composite_bgv_hash_domain = 0x4352544247560001ULL;
++    }
++
++    void EncryptionParameters::set_plain_modulus_crt(const array<uint64_t, 2> &factors)
++    {
++        if (scheme_ != scheme_type::bgv)
++        {
++            throw logic_error("CRT plaintext modulus is supported only for BGV");
++        }
++        if (factors[0] < 2 || factors[1] < 2 || factors[0] > UINT32_MAX || factors[1] > UINT32_MAX)
++        {
++            throw invalid_argument("CRT plaintext factors must fit in 32 bits");
++        }
++        uint64_t product = factors[0] * factors[1];
++        if (product >> 63)
++        {
++            throw invalid_argument("CRT plaintext product must be less than 2^63");
++        }
++        array<Modulus, 2> moduli{ Modulus(factors[0]), Modulus(factors[1]) };
++        plain_modulus_ = Modulus{};
++        plain_modulus_is_crt_ = true;
++        plain_modulus_factors_ = std::move(moduli);
++        plain_modulus_product_ = product;
++        compute_parms_id();
++    }
++
+     void EncryptionParameters::save_members(ostream &stream) const
+     {
+         // Throw exceptions on std::ios_base::badbit and std::ios_base::failbit
+@@ -22,9 +54,17 @@
+ 
+             uint64_t poly_modulus_degree64 = static_cast<uint64_t>(poly_modulus_degree_);
+             uint64_t coeff_modulus_size64 = static_cast<uint64_t>(coeff_modulus_.size());
+-            uint8_t scheme = static_cast<uint8_t>(scheme_);
++            bool extended = plain_modulus_is_crt_;
++            uint8_t scheme = extended ? composite_bgv_wire_scheme : static_cast<uint8_t>(scheme_);
+ 
+             stream.write(reinterpret_cast<const char *>(&scheme), sizeof(uint8_t));
++            if (extended)
++            {
++                uint8_t version = composite_bgv_wire_version;
++                uint8_t flags = static_cast<uint8_t>(plain_modulus_is_crt_);
++                stream.write(reinterpret_cast<const char *>(&version), sizeof(uint8_t));
++                stream.write(reinterpret_cast<const char *>(&flags), sizeof(uint8_t));
++            }
+             stream.write(reinterpret_cast<const char *>(&poly_modulus_degree64), sizeof(uint64_t));
+             stream.write(reinterpret_cast<const char *>(&coeff_modulus_size64), sizeof(uint64_t));
+             for (const auto &mod : coeff_modulus_)
+@@ -34,6 +74,14 @@
+ 
+             // Only BFV and BGV uses plain_modulus but save it in any case for simplicity
+             plain_modulus_.save(stream, compr_mode_type::none);
++            if (plain_modulus_is_crt_)
++            {
++                for (const auto &factor : plain_modulus_factors_)
++                {
++                    uint64_t value = factor.value();
++                    stream.write(reinterpret_cast<const char *>(&value), sizeof(uint64_t));
++                }
++            }
+         }
+         catch (const ios_base::failure &)
+         {
+@@ -60,6 +108,19 @@
+             uint8_t scheme;
+             stream.read(reinterpret_cast<char *>(&scheme), sizeof(uint8_t));
+ 
++            uint8_t flags = 0;
++            if (scheme == composite_bgv_wire_scheme)
++            {
++                uint8_t extension_version = 0;
++                stream.read(reinterpret_cast<char *>(&extension_version), sizeof(uint8_t));
++                stream.read(reinterpret_cast<char *>(&flags), sizeof(uint8_t));
++                if (extension_version != composite_bgv_wire_version || !flags || (flags & ~uint8_t(1)))
++                {
++                    throw logic_error("unsupported composite BGV parameter format");
++                }
++                scheme = static_cast<uint8_t>(scheme_type::bgv);
++            }
++
+             // This constructor will throw if scheme is invalid
+             EncryptionParameters parms(scheme);
+ 
+@@ -95,13 +156,33 @@
+             Modulus plain_modulus;
+             plain_modulus.load(stream);
+ 
++            array<uint64_t, 2> factors{};
++            if (flags & 1)
++            {
++                if (!plain_modulus.is_zero())
++                {
++                    throw logic_error("CRT parameters cannot also contain an ordinary plaintext modulus");
++                }
++                for (auto &factor : factors)
++                {
++                    stream.read(reinterpret_cast<char *>(&factor), sizeof(uint64_t));
++                }
++            }
++
+             // Supposedly everything worked so set the values of member variables
+             parms.set_poly_modulus_degree(safe_cast<size_t>(poly_modulus_degree64));
+             parms.set_coeff_modulus(coeff_modulus);
+ 
+             // Only BFV and BGV uses plain_modulus; set_plain_modulus checks that for
+             // other schemes it is zero
+-            parms.set_plain_modulus(plain_modulus);
++            if (flags & 1)
++            {
++                parms.set_plain_modulus_crt(factors);
++            }
++            else
++            {
++                parms.set_plain_modulus(plain_modulus);
++            }
+ 
+             // Set the loaded parameters
+             swap(*this, parms);
+@@ -124,11 +205,12 @@
+     void EncryptionParameters::compute_parms_id()
+     {
+         size_t coeff_modulus_size = coeff_modulus_.size();
++        bool extended = plain_modulus_is_crt_;
+ 
+         size_t total_uint64_count = add_safe(
+             size_t(1), // scheme
+             size_t(1), // poly_modulus_degree
+-            coeff_modulus_size, plain_modulus_.uint64_count());
++            coeff_modulus_size, plain_modulus_.uint64_count(), extended ? size_t(4) : size_t(0));
+ 
+         auto param_data(allocate_uint(total_uint64_count, pool_));
+         uint64_t *param_data_ptr = param_data.get();
+@@ -146,6 +228,14 @@
+ 
+         set_uint(plain_modulus_.data(), plain_modulus_.uint64_count(), param_data_ptr);
+         param_data_ptr += plain_modulus_.uint64_count();
++
++        if (extended)
++        {
++            *param_data_ptr++ = composite_bgv_hash_domain;
++            *param_data_ptr++ = static_cast<uint64_t>(plain_modulus_is_crt_);
++            *param_data_ptr++ = plain_modulus_factors_[0].value();
++            *param_data_ptr++ = plain_modulus_factors_[1].value();
++        }
+ 
+         HashFunction::hash(param_data.get(), total_uint64_count, parms_id_);
+ 
+diff --git a/native/src/seal/encryptionparams.h b/native/src/seal/encryptionparams.h
+--- a/native/src/seal/encryptionparams.h
++++ b/native/src/seal/encryptionparams.h
+@@ -12,6 +12,7 @@
+ #include "seal/util/globals.h"
+ #include "seal/util/hash.h"
+ #include "seal/util/ztools.h"
++#include <array>
+ #include <functional>
+ #include <iostream>
+ #include <memory>
+@@ -229,6 +230,9 @@
+             }
+ 
+             plain_modulus_ = plain_modulus;
++            plain_modulus_is_crt_ = false;
++            plain_modulus_factors_ = {};
++            plain_modulus_product_ = 0;
+ 
+             // Re-compute the parms_id
+             compute_parms_id();
+@@ -254,6 +258,30 @@
+         }
+ 
+         /**
++        Sets a factored plaintext modulus for the restricted composite BGV mode.
++        The factors are represented by ordinary small Modulus objects; their
++        product is never passed to the coefficient-modulus or NTT kernels.
++        Factor order determines the order of residue inputs. Context construction
++        verifies that the factors are distinct 31-bit batching primes.
++        */
++        void set_plain_modulus_crt(const std::array<std::uint64_t, 2> &factors);
++
++        SEAL_NODISCARD inline bool plain_modulus_is_crt() const noexcept
++        {
++            return plain_modulus_is_crt_;
++        }
++
++        SEAL_NODISCARD inline const std::array<Modulus, 2> &plain_modulus_factors() const noexcept
++        {
++            return plain_modulus_factors_;
++        }
++
++        SEAL_NODISCARD inline std::uint64_t plain_modulus_product() const noexcept
++        {
++            return plain_modulus_is_crt_ ? plain_modulus_product_ : plain_modulus_.value();
++        }
++
++        /**
+         Sets the random number generator factory to use for encryption. By default,
+         the random generator is set to UniformRandomGeneratorFactory::default_factory().
+         Setting this value allows a user to specify a custom random number generator
+@@ -291,7 +319,9 @@
+         }
+ 
+         /**
+-        Returns a const reference to the currently set plaintext modulus parameter.
++        Returns the ordinary plaintext modulus. In composite BGV mode this is
++        zero: callers must use plain_modulus_factors()/plain_modulus_product()
++        and dispatch to the composite arithmetic, never to a fake small modulus.
+         */
+         SEAL_NODISCARD inline const Modulus &plain_modulus() const noexcept
+         {
+@@ -363,7 +393,9 @@
+                     sizeof(std::uint64_t), // poly_modulus_degree_
+                     sizeof(std::uint64_t), // coeff_modulus_size
+                     coeff_modulus_total_size,
+-                    util::safe_cast<std::size_t>(plain_modulus_.save_size(compr_mode_type::none))),
++                    util::safe_cast<std::size_t>(plain_modulus_.save_size(compr_mode_type::none)),
++                    (plain_modulus_is_crt_) ? std::size_t(2) : std::size_t(0),
++                    plain_modulus_is_crt_ ? std::size_t(2 * sizeof(std::uint64_t)) : std::size_t(0)),
+                 compr_mode);
+ 
+             return util::safe_cast<std::streamoff>(util::add_safe(sizeof(Serialization::SEALHeader), members_size));
+@@ -500,6 +532,12 @@
+         std::shared_ptr<UniformRandomGeneratorFactory> random_generator_{ nullptr };
+ 
+         Modulus plain_modulus_{};
++
++        bool plain_modulus_is_crt_ = false;
++
++        std::array<Modulus, 2> plain_modulus_factors_{};
++
++        std::uint64_t plain_modulus_product_ = 0;
+ 
+         parms_id_type parms_id_ = parms_id_zero;
+     };
+diff --git a/native/src/seal/encryptor.cpp b/native/src/seal/encryptor.cpp
+--- a/native/src/seal/encryptor.cpp
++++ b/native/src/seal/encryptor.cpp
+@@ -2,6 +2,7 @@
+ // Licensed under the MIT license.
+ 
+ #include "seal/encryptor.h"
++#include "seal/compositebgv.h"
+ #include "seal/modulus.h"
+ #include "seal/randomtostd.h"
+ #include "seal/util/common.h"
+@@ -134,6 +135,12 @@
+                 Ciphertext temp(pool);
+                 util::encrypt_zero_asymmetric(public_key_, context_, prev_parms_id, is_ntt_form, temp);
+ 
++                // Native CRT BGV keeps the actual correction factor in metadata.
++                if (parms.plain_modulus_is_crt()) {
++                    util::crt_mod_switch(context_, temp, destination);
++                    destination.correction_factor() = 1;
++                    return;
++                }
+                 // Modulus switching
+                 SEAL_ITERATE(iter(temp, destination), temp.size(), [&](auto I) {
+                     if (parms.scheme() == scheme_type::ckks)
+@@ -249,6 +256,18 @@
+ 
+             auto &context_data = *context_.first_context_data();
+             auto &parms = context_data.parms();
++            if (parms.plain_modulus_is_crt()) {
++                Plaintext lifted;
++                util::crt_plain_lift(plain, context_data, lifted);
++                // This is an encryption of zero, so choosing correction one is exact.
++                destination.correction_factor() = 1;
++                const auto n = parms.poly_modulus_degree();
++                const auto& qs = parms.coeff_modulus();
++                for (size_t j = 0; j < qs.size(); ++j)
++                    add_poly_coeffmod(destination.data() + j * n, lifted.data() + j * n,
++                                      n, qs[j], destination.data() + j * n);
++                return;
++            }
+             auto &coeff_modulus = parms.coeff_modulus();
+             size_t coeff_modulus_size = coeff_modulus.size();
+             size_t coeff_count = parms.poly_modulus_degree();
+diff --git a/native/src/seal/evaluator.cpp b/native/src/seal/evaluator.cpp
+--- a/native/src/seal/evaluator.cpp
++++ b/native/src/seal/evaluator.cpp
+@@ -2,6 +2,7 @@
+ // Licensed under the MIT license.
+ 
+ #include "seal/evaluator.h"
++#include "seal/compositebgv.h"
+ #include "seal/util/common.h"
+ #include "seal/util/galois.h"
+ #include "seal/util/numth.h"
+@@ -34,7 +35,7 @@
+             {
+             case scheme_type::bfv:
+             case scheme_type::bgv:
+-                scale_bit_count_bound = context_data.parms().plain_modulus().bit_count();
++                scale_bit_count_bound = get_significant_bit_count(context_data.parms().plain_modulus_product());
+                 break;
+             case scheme_type::ckks:
+                 scale_bit_count_bound = context_data.total_coeff_modulus_bit_count();
+@@ -196,6 +197,8 @@
+ 
+         if (encrypted1.correction_factor() != encrypted2.correction_factor())
+         {
++            if (parms.plain_modulus_is_crt())
++                throw invalid_argument("composite BGV addition/subtraction requires equal correction factors");
+             // Balance correction factors and multiply by scalars before addition in BGV
+             auto factors = balance_correction_factors(
+                 encrypted1.correction_factor(), encrypted2.correction_factor(), plain_modulus);
+@@ -304,6 +307,8 @@
+ 
+         if (encrypted1.correction_factor() != encrypted2.correction_factor())
+         {
++            if (parms.plain_modulus_is_crt())
++                throw invalid_argument("composite BGV addition/subtraction requires equal correction factors");
+             // Balance correction factors and multiply by scalars before subtraction in BGV
+             auto factors = balance_correction_factors(
+                 encrypted1.correction_factor(), encrypted2.correction_factor(), plain_modulus);
+@@ -709,6 +714,9 @@
+ 
+     void Evaluator::bgv_multiply(Ciphertext &encrypted1, const Ciphertext &encrypted2, MemoryPoolHandle pool) const
+     {
++        if (context_.key_context_data()->parms().plain_modulus_is_crt())
++            throw logic_error("native composite BGV currently supports ciphertext-plaintext products only");
++
+         if (!encrypted1.is_ntt_form() || !encrypted2.is_ntt_form())
+         {
+             throw invalid_argument("encrypted1 or encrypted2 must be in NTT form");
+@@ -1082,6 +1090,9 @@
+ 
+     void Evaluator::bgv_square(Ciphertext &encrypted, MemoryPoolHandle pool) const
+     {
++        if (context_.key_context_data()->parms().plain_modulus_is_crt())
++            throw logic_error("native composite BGV currently supports ciphertext-plaintext products only");
++
+         if (!encrypted.is_ntt_form())
+         {
+             throw invalid_argument("encrypted must be in NTT form");
+@@ -1144,6 +1155,9 @@
+     void Evaluator::relinearize_internal(
+         Ciphertext &encrypted, const RelinKeys &relin_keys, size_t destination_size, MemoryPoolHandle pool) const
+     {
++        if (context_.key_context_data()->parms().plain_modulus_is_crt())
++            throw logic_error("native composite BGV does not support key switching, rotation, or relinearization");
++
+         // Verify parameters.
+         auto context_data_ptr = context_.get_context_data(encrypted.parms_id());
+         if (!context_data_ptr)
+@@ -1203,6 +1217,10 @@
+     {
+         // Assuming at this point encrypted is already validated.
+         auto context_data_ptr = context_.get_context_data(encrypted.parms_id());
++        if (context_data_ptr->parms().plain_modulus_is_crt()) {
++            util::crt_mod_switch(context_, encrypted, destination);
++            return;
++        }
+         if (context_data_ptr->parms().scheme() == scheme_type::bfv && encrypted.is_ntt_form())
+         {
+             throw invalid_argument("BFV encrypted cannot be in NTT form");
+@@ -1820,9 +1838,14 @@
+         case scheme_type::bgv:
+         {
+             Plaintext plain_copy = plain;
+-            multiply_poly_scalar_coeffmod(
+-                plain.data(), plain.coeff_count(), encrypted.correction_factor(), parms.plain_modulus(),
+-                plain_copy.data());
++            if (parms.plain_modulus_is_crt()) {
++                for (size_t i = 0; i < plain.coeff_count(); ++i)
++                    plain_copy[i] = util::crt_multiply_mod(plain[i], encrypted.correction_factor(), parms.plain_modulus_product());
++            } else {
++                multiply_poly_scalar_coeffmod(
++                    plain.data(), plain.coeff_count(), encrypted.correction_factor(), parms.plain_modulus(),
++                    plain_copy.data());
++            }
+             transform_to_ntt_inplace(plain_copy, encrypted.parms_id(), std::move(pool));
+             RNSIter encrypted_iter(encrypted.data(), coeff_count);
+             ConstRNSIter plain_iter(plain_copy.data(), coeff_count);
+@@ -1928,9 +1951,14 @@
+         case scheme_type::bgv:
+         {
+             Plaintext plain_copy = plain;
+-            multiply_poly_scalar_coeffmod(
+-                plain.data(), plain.coeff_count(), encrypted.correction_factor(), parms.plain_modulus(),
+-                plain_copy.data());
++            if (parms.plain_modulus_is_crt()) {
++                for (size_t i = 0; i < plain.coeff_count(); ++i)
++                    plain_copy[i] = util::crt_multiply_mod(plain[i], encrypted.correction_factor(), parms.plain_modulus_product());
++            } else {
++                multiply_poly_scalar_coeffmod(
++                    plain.data(), plain.coeff_count(), encrypted.correction_factor(), parms.plain_modulus(),
++                    plain_copy.data());
++            }
+             transform_to_ntt_inplace(plain_copy, encrypted.parms_id(), std::move(pool));
+             RNSIter encrypted_iter(encrypted.data(), coeff_count);
+             ConstRNSIter plain_iter(plain_copy.data(), coeff_count);
+@@ -1952,6 +1980,9 @@
+ 
+     void Evaluator::multiply_plain_inplace(Ciphertext &encrypted, const Plaintext &plain, MemoryPoolHandle pool) const
+     {
++        if (context_.key_context_data()->parms().plain_modulus_is_crt() && !encrypted.is_ntt_form())
++            throw invalid_argument("native composite BGV plaintext multiplication requires an NTT ciphertext");
++
+         // Verify parameters.
+         if (!is_metadata_valid_for(encrypted, context_) || !is_buffer_valid(encrypted))
+         {
+@@ -2196,6 +2227,10 @@
+         // Extract encryption parameters.
+         auto &context_data = *context_data_ptr;
+         auto &parms = context_data.parms();
++        if (parms.plain_modulus_is_crt()) {
++            util::crt_plain_lift(plain, context_data, plain);
++            return;
++        }
+         auto &coeff_modulus = parms.coeff_modulus();
+         size_t coeff_count = parms.poly_modulus_degree();
+         size_t coeff_modulus_size = coeff_modulus.size();
+@@ -2362,6 +2397,7 @@
+     void Evaluator::apply_galois_inplace(
+         Ciphertext &encrypted, uint32_t galois_elt, const GaloisKeys &galois_keys, MemoryPoolHandle pool) const
+     {
++
+         // Verify parameters.
+         if (!is_metadata_valid_for(encrypted, context_) || !is_buffer_valid(encrypted))
+         {
+@@ -2524,6 +2560,7 @@
+         Ciphertext &encrypted, ConstRNSIter target_iter, const KSwitchKeys &kswitch_keys, size_t kswitch_keys_index,
+         MemoryPoolHandle pool) const
+     {
++
+         auto parms_id = encrypted.parms_id();
+         auto &context_data = *context_.get_context_data(parms_id);
+         auto &parms = context_data.parms();
+@@ -2714,21 +2751,38 @@
+         SEAL_ITERATE(iter(encrypted, t_poly_prod_iter), key_component_count, [&](auto I) {
+             if (scheme == scheme_type::bgv)
+             {
+-                const Modulus &plain_modulus = parms.plain_modulus();
++                // The composite branch uses scalar arithmetic modulo P, never a P-NTT.
++                const Modulus plain_modulus(parms.plain_modulus_is_crt()
++                    ? parms.plain_modulus_product() : parms.plain_modulus().value());
+                 // qk is the special prime
+                 uint64_t qk = key_modulus[key_modulus_size - 1].value();
+-                uint64_t qk_inv_qp = context_.key_context_data()->rns_tool()->inv_q_last_mod_t();
++                uint64_t qk_inv_qp = parms.plain_modulus_is_crt()
++                    ? util::crt_inverse_mod(qk, parms.plain_modulus_product())
++                    : context_.key_context_data()->rns_tool()->inv_q_last_mod_t();
+ 
+                 // Lazy reduction; this needs to be then reduced mod qi
+                 CoeffIter t_last(get<1>(I)[decomp_modulus_size]);
+                 inverse_ntt_negacyclic_harvey(t_last, key_ntt_tables[key_modulus_size - 1]);
+ 
+                 SEAL_ALLOCATE_ZERO_GET_COEFF_ITER(k, coeff_count, pool);
+-                modulo_poly_coeffs(t_last, coeff_count, plain_modulus, k);
+-                negate_poly_coeffmod(k, coeff_count, plain_modulus, k);
+-                if (qk_inv_qp != 1)
++                if (parms.plain_modulus_is_crt())
+                 {
+-                    multiply_poly_scalar_coeffmod(k, coeff_count, qk_inv_qp, plain_modulus, k);
++                    // HEXL's polynomial FMA uses an input factor of 8 and
++                    // cannot accept 63-bit P. Scalar U128 reduction supports
++                    // the complete composite range without lazy 4P/8P values.
++                    const uint64_t product = parms.plain_modulus_product();
++                    for (size_t i = 0; i < coeff_count; ++i) {
++                        const uint64_t residue = t_last[i] % product;
++                        k[i] = util::crt_multiply_mod(residue ? product - residue : 0,
++                                                     qk_inv_qp, product);
++                    }
++                }
++                else
++                {
++                    modulo_poly_coeffs(t_last, coeff_count, plain_modulus, k);
++                    negate_poly_coeffmod(k, coeff_count, plain_modulus, k);
++                    if (qk_inv_qp != 1)
++                        multiply_poly_scalar_coeffmod(k, coeff_count, qk_inv_qp, plain_modulus, k);
+                 }
+ 
+                 SEAL_ALLOCATE_ZERO_GET_COEFF_ITER(delta, coeff_count, pool);
+diff --git a/native/src/seal/keygenerator.cpp b/native/src/seal/keygenerator.cpp
+--- a/native/src/seal/keygenerator.cpp
++++ b/native/src/seal/keygenerator.cpp
+@@ -121,6 +121,9 @@
+ 
+     RelinKeys KeyGenerator::create_relin_keys(size_t count, bool save_seed)
+     {
++        if (context_.key_context_data()->parms().plain_modulus_is_crt())
++            throw logic_error("native composite BGV does not support key-switching keys");
++
+         // Check to see if secret key and public key have been generated
+         if (!sk_generated_)
+         {
+@@ -161,6 +164,7 @@
+ 
+     GaloisKeys KeyGenerator::create_galois_keys(const vector<uint32_t> &galois_elts, bool save_seed)
+     {
++
+         // Check to see if secret key and public key have been generated
+         if (!sk_generated_)
+         {
+diff --git a/native/src/seal/modulus.cpp b/native/src/seal/modulus.cpp
+--- a/native/src/seal/modulus.cpp
++++ b/native/src/seal/modulus.cpp
+@@ -74,9 +74,11 @@
+             const_ratio_ = { { 0, 0, 0 } };
+             is_prime_ = false;
+         }
+-        else if ((value >> SEAL_MOD_BIT_COUNT_MAX != 0) || (value == 1))
+-        {
+-            throw invalid_argument("value can be at most 61-bit and cannot be 1");
++        // The CRT plaintext product may be 63 bits for scalar arithmetic.
++        // Coefficient moduli and NTT tables retain their context-checked 60-bit limit.
++        else if ((value >> 63 != 0) || (value == 1))
++        {
++            throw invalid_argument("value can be at most 63-bit and cannot be 1");
+         }
+         else
+         {
+diff --git a/native/src/seal/modulus.h b/native/src/seal/modulus.h
+--- a/native/src/seal/modulus.h
++++ b/native/src/seal/modulus.h
+@@ -18,8 +18,8 @@
+ namespace seal
+ {
+     /**
+-    Represent an integer modulus of up to 61 bits. An instance of the Modulus
+-    class represents a non-negative integer modulus up to 61 bits. In particular,
++    Represent an integer modulus of up to 62 bits. An instance of the Modulus
++    class represents a non-negative integer modulus up to 62 bits. In particular,
+     the encryption parameter plain_modulus, and the primes in coeff_modulus, are
+     represented by instances of Modulus. The purpose of this class is to
+     perform and store the pre-computation required by Barrett reduction.
+@@ -38,7 +38,7 @@
+         the given value, or to zero by default.
+ 
+         @param[in] value The integer modulus
+-        @throws std::invalid_argument if value is 1 or more than 61 bits
++        @throws std::invalid_argument if value is 1 or more than 62 bits
+         */
+         Modulus(std::uint64_t value = 0)
+         {
+@@ -77,7 +77,7 @@
+         Sets the value of the Modulus.
+ 
+         @param[in] value The new integer modulus
+-        @throws std::invalid_argument if value is 1 or more than 61 bits
++        @throws std::invalid_argument if value is 1 or more than 62 bits
+         */
+         inline Modulus &operator=(std::uint64_t value)
+         {
+diff --git a/native/src/seal/util/rlwe.cpp b/native/src/seal/util/rlwe.cpp
+--- a/native/src/seal/util/rlwe.cpp
++++ b/native/src/seal/util/rlwe.cpp
+@@ -258,8 +258,15 @@
+                     {
+                         ntt_negacyclic_harvey_lazy(gaussian_iter, coeff_modulus_size, ntt_tables);
+                     }
+-                    multiply_poly_scalar_coeffmod(
+-                        gaussian_iter, coeff_modulus_size, plain_modulus.value(), coeff_modulus, gaussian_iter);
++                    if (parms.plain_modulus_is_crt()) {
++                        for (size_t i = 0; i < coeff_modulus_size; ++i)
++                            multiply_poly_scalar_coeffmod(u.get() + i * coeff_count, coeff_count,
++                                parms.plain_modulus_product() % coeff_modulus[i].value(), coeff_modulus[i],
++                                u.get() + i * coeff_count);
++                    } else {
++                        multiply_poly_scalar_coeffmod(
++                            gaussian_iter, coeff_modulus_size, plain_modulus.value(), coeff_modulus, gaussian_iter);
++                    }
+                 }
+                 else
+                 {
+@@ -374,7 +381,7 @@
+                 {
+                     // noise = pe instead of e in BGV
+                     multiply_poly_scalar_coeffmod(
+-                        noise.get() + i * coeff_count, coeff_count, plain_modulus.value(), coeff_modulus[i],
++                        noise.get() + i * coeff_count, coeff_count, parms.plain_modulus_product() % coeff_modulus[i].value(), coeff_modulus[i],
+                         noise.get() + i * coeff_count);
+                 }
+ 
+diff --git a/native/src/seal/valcheck.cpp b/native/src/seal/valcheck.cpp
+--- a/native/src/seal/valcheck.cpp
++++ b/native/src/seal/valcheck.cpp
+@@ -11,6 +11,7 @@
+ #include "seal/valcheck.h"
+ #include "seal/util/common.h"
+ #include "seal/util/defines.h"
++#include "seal/util/numth.h"
+ 
+ using namespace std;
+ using namespace seal::util;
+@@ -112,11 +113,23 @@
+ 
+         // Check that correction factor is 1 in BFV and CKKS or within the right bound in BGV
+         uint64_t correction_factor = in.correction_factor();
+-        uint64_t plain_modulus = context.first_context_data()->parms().plain_modulus().value();
++        const auto &plain_parms = context.first_context_data()->parms();
++        uint64_t plain_modulus = plain_parms.plain_modulus_product();
+         if ((correction_factor != 1 && (scheme == scheme_type::bfv || scheme == scheme_type::ckks)) ||
+             ((correction_factor == 0 || correction_factor >= plain_modulus) && scheme == scheme_type::bgv))
+         {
+             return false;
++        }
++
++        if (plain_parms.plain_modulus_is_crt())
++        {
++            for (const auto &factor : plain_parms.plain_modulus_factors())
++            {
++                if (!util::are_coprime(correction_factor, factor.value()))
++                {
++                    return false;
++                }
++            }
+         }
+ 
+         return true;
+@@ -284,7 +297,7 @@
+         else
+         {
+             auto &parms = context.first_context_data()->parms();
+-            uint64_t modulus = parms.plain_modulus().value();
++            uint64_t modulus = parms.plain_modulus_product();
+             const Plaintext::pt_coeff_type *ptr = in.data();
+             auto size = in.coeff_count();
+             for (size_t k = 0; k < size; k++, ptr++)

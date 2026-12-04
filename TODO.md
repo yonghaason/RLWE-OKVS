@@ -2,6 +2,11 @@
 
 ## Port the homomorphic-rotation decode onto the current pipeline
 
+**Status (2026-12-04).** Superseded by the import of kwon76/RLWE-OKVS-rotation
+(b7f13a1): the code in `src/` and `variants/` implements the two-row
+(H = N/2) decode with `OutputSwap` / `OutputWrap` modes. The notes below
+describe the pre-import plan and refer to the old `rlwe-okvs/` layout.
+
 **Idea.** Alternative to the current pre-rotated (sequenced band) layout:
 the receiver ships two Galois keys (row `+1`, column swap) and the sender
 applies `rotate_rows` / `rotate_columns` during the encrypted decode, so the
