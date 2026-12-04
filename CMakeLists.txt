@@ -12,7 +12,7 @@ endif()
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(SEAL 4.1 CONFIG REQUIRED)
+find_package(SEAL 4.4 CONFIG REQUIRED)
 find_package(libOTe CONFIG REQUIRED)
 find_path(XXHASH_INCLUDE_DIR xxhash.h HINTS "${xxHash_ROOT}" PATH_SUFFIXES include REQUIRED)
 find_library(XXHASH_LIBRARY NAMES xxhash HINTS "${xxHash_ROOT}" PATH_SUFFIXES lib lib64 REQUIRED)

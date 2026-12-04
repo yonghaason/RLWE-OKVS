@@ -55,7 +55,7 @@ variants=("$variant")
 if [[ $variant == all ]]; then variants=(prime crt32); fi
 for current in "${variants[@]}"; do
     seal="$src/SEAL-$current"
-    checkout "$seal" https://github.com/microsoft/SEAL.git 7a931d55ba84a40b85938f6ca3ac206f18654093
+    checkout "$seal" https://github.com/microsoft/SEAL.git 356f2e6dcc0520dc9fc14e98674d9a56cba6018c
     if [[ $current == crt32 ]]; then
         patch="$root/patches/seal-crt32.patch"
         if ! git -C "$seal" apply --reverse --check "$patch" 2>/dev/null; then
@@ -66,7 +66,7 @@ for current in "${variants[@]}"; do
         -DSEAL_USE_INTEL_HEXL=ON -DSEAL_BUILD_DEPS=ON
     cmake -S "$root" -B "$output/$current" "${cmake_options[@]}" \
         -DRLWE_VARIANT="$current" \
-        -DSEAL_DIR="$prefix/seal-$current/lib/cmake/SEAL-4.1" \
+        -DSEAL_DIR="$prefix/seal-$current/lib/cmake/SEAL-4.4" \
         -DCMAKE_PREFIX_PATH="$prefix/seal-$current;$prefix/common"
     cmake --build "$output/$current" --parallel "$jobs"
 done

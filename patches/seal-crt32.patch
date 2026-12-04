@@ -1,7 +1,8 @@
 diff --git a/native/src/seal/CMakeLists.txt b/native/src/seal/CMakeLists.txt
+index 8c7e36b..85ef5c2 100644
 --- a/native/src/seal/CMakeLists.txt
 +++ b/native/src/seal/CMakeLists.txt
-@@ -7,6 +7,7 @@
+@@ -7,6 +7,7 @@ set(SEAL_SOURCE_FILES ${SEAL_SOURCE_FILES}
      ${CMAKE_CURRENT_LIST_DIR}/ciphertext.cpp
      ${CMAKE_CURRENT_LIST_DIR}/ckks.cpp
      ${CMAKE_CURRENT_LIST_DIR}/context.cpp
@@ -9,7 +10,7 @@ diff --git a/native/src/seal/CMakeLists.txt b/native/src/seal/CMakeLists.txt
      ${CMAKE_CURRENT_LIST_DIR}/decryptor.cpp
      ${CMAKE_CURRENT_LIST_DIR}/encryptionparams.cpp
      ${CMAKE_CURRENT_LIST_DIR}/encryptor.cpp
-@@ -29,6 +30,7 @@
+@@ -29,6 +30,7 @@ install(
          ${CMAKE_CURRENT_LIST_DIR}/ckks.h
          ${CMAKE_CURRENT_LIST_DIR}/modulus.h
          ${CMAKE_CURRENT_LIST_DIR}/context.h
@@ -18,6 +19,7 @@ diff --git a/native/src/seal/CMakeLists.txt b/native/src/seal/CMakeLists.txt
          ${CMAKE_CURRENT_LIST_DIR}/dynarray.h
          ${CMAKE_CURRENT_LIST_DIR}/encryptionparams.h
 diff --git a/native/src/seal/batchencoder.cpp b/native/src/seal/batchencoder.cpp
+index 41d401c..9efd19a 100644
 --- a/native/src/seal/batchencoder.cpp
 +++ b/native/src/seal/batchencoder.cpp
 @@ -8,6 +8,7 @@
@@ -28,7 +30,7 @@ diff --git a/native/src/seal/batchencoder.cpp b/native/src/seal/batchencoder.cpp
  
  using namespace std;
  using namespace seal::util;
-@@ -35,13 +36,19 @@
+@@ -35,13 +36,19 @@ namespace seal
          // Set the slot count
          slots_ = context_data.parms().poly_modulus_degree();
  
@@ -55,13 +57,10 @@ diff --git a/native/src/seal/batchencoder.cpp b/native/src/seal/batchencoder.cpp
  
          // Populate matrix representation index map
          populate_matrix_reps_index_map();
-@@ -58,6 +65,153 @@
-         for (size_t i = 1; i < slots_; i++)
-         {
-             roots_of_unity_[i] = multiply_uint_mod(roots_of_unity_[i - 1], generator_sq, modulus);
-+        }
-+    }
-+
+@@ -61,6 +68,153 @@ namespace seal
+         }
+     }
+ 
 +    void BatchEncoder::transform_plain(uint64_t *values, bool inverse, MemoryPoolHandle pool) const
 +    {
 +        const auto &data = *context_.first_context_data();
@@ -206,10 +205,22 @@ diff --git a/native/src/seal/batchencoder.cpp b/native/src/seal/batchencoder.cpp
 +            {
 +                destination[i] = value;
 +            }
++        }
++    }
++
+     void BatchEncoder::populate_matrix_reps_index_map()
+     {
+         int logn = get_power_of_two(slots_);
+@@ -117,7 +271,7 @@ namespace seal
+         {
+             throw invalid_argument("values_matrix size is too large");
          }
-     }
- 
-@@ -145,13 +299,13 @@
+-        uint64_t modulus = context_data.parms().plain_modulus().value();
++        uint64_t modulus = context_data.parms().plain_modulus_product();
+         for (auto v : values_matrix)
+         {
+             // Validate the i-th input
+@@ -144,13 +298,13 @@ namespace seal
  
          // Transform destination using inverse of negacyclic NTT
          // Note: We already performed bit-reversal when reading in the matrix
@@ -225,7 +236,16 @@ diff --git a/native/src/seal/batchencoder.cpp b/native/src/seal/batchencoder.cpp
  
          // Validate input parameters
          size_t values_matrix_size = values_matrix.size();
-@@ -229,13 +383,13 @@
+@@ -203,7 +357,7 @@ namespace seal
+         {
+             throw invalid_argument("values_matrix size is too large");
+         }
+-        uint64_t modulus = context_data.parms().plain_modulus().value();
++        uint64_t modulus = context_data.parms().plain_modulus_product();
+         for (auto v : values_matrix)
+         {
+             // Validate the i-th input
+@@ -228,13 +382,13 @@ namespace seal
  
          // Transform destination using inverse of negacyclic NTT
          // Note: We already performed bit-reversal when reading in the matrix
@@ -241,7 +261,7 @@ diff --git a/native/src/seal/batchencoder.cpp b/native/src/seal/batchencoder.cpp
  
          // Validate input parameters
          size_t values_matrix_size = static_cast<size_t>(values_matrix.size());
-@@ -272,7 +426,7 @@
+@@ -272,7 +426,7 @@ namespace seal
  
          // Transform destination using inverse of negacyclic NTT
          // Note: We already performed bit-reversal when reading in the matrix
@@ -250,7 +270,7 @@ diff --git a/native/src/seal/batchencoder.cpp b/native/src/seal/batchencoder.cpp
      }
  #endif
      void BatchEncoder::decode(const Plaintext &plain, vector<uint64_t> &destination, MemoryPoolHandle pool) const
-@@ -290,10 +444,13 @@
+@@ -290,10 +444,13 @@ namespace seal
              throw invalid_argument("pool is uninitialized");
          }
  
@@ -266,7 +286,7 @@ diff --git a/native/src/seal/batchencoder.cpp b/native/src/seal/batchencoder.cpp
  
          // Never include the leading zero coefficient (if present)
          size_t plain_coeff_count = min(plain.coeff_count(), slots_);
-@@ -305,7 +462,7 @@
+@@ -305,7 +462,7 @@ namespace seal
          set_zero_uint(slots_ - plain_coeff_count, temp_dest.get() + plain_coeff_count);
  
          // Transform destination using negacyclic NTT.
@@ -275,7 +295,7 @@ diff --git a/native/src/seal/batchencoder.cpp b/native/src/seal/batchencoder.cpp
  
          // Read top row, then bottom row
          for (size_t i = 0; i < slots_; i++)
-@@ -330,10 +487,15 @@
+@@ -330,10 +487,15 @@ namespace seal
          }
  
          auto &context_data = *context_.first_context_data();
@@ -292,7 +312,7 @@ diff --git a/native/src/seal/batchencoder.cpp b/native/src/seal/batchencoder.cpp
  
          // Never include the leading zero coefficient (if present)
          size_t plain_coeff_count = min(plain.coeff_count(), slots_);
-@@ -345,7 +507,7 @@
+@@ -345,7 +507,7 @@ namespace seal
          set_zero_uint(slots_ - plain_coeff_count, temp_dest.get() + plain_coeff_count);
  
          // Transform destination using negacyclic NTT.
@@ -301,7 +321,7 @@ diff --git a/native/src/seal/batchencoder.cpp b/native/src/seal/batchencoder.cpp
  
          // Read top row, then bottom row
          uint64_t plain_modulus_div_two = modulus >> 1;
-@@ -373,11 +535,14 @@
+@@ -373,12 +535,15 @@ namespace seal
              throw invalid_argument("pool is uninitialized");
          }
  
@@ -310,15 +330,16 @@ diff --git a/native/src/seal/batchencoder.cpp b/native/src/seal/batchencoder.cpp
          if (unsigned_gt(destination.size(), numeric_limits<int>::max()) || unsigned_neq(destination.size(), slots_))
          {
              throw invalid_argument("destination has incorrect size");
-+        }
+         }
 +        if (context_.first_context_data()->parms().plain_modulus_is_crt())
 +        {
 +            decode_crt(plain, destination.data(), std::move(pool));
 +            return;
-         }
++        }
  
          // Never include the leading zero coefficient (if present)
-@@ -390,7 +555,7 @@
+         size_t plain_coeff_count = min(plain.coeff_count(), slots_);
+@@ -390,7 +555,7 @@ namespace seal
          set_zero_uint(slots_ - plain_coeff_count, temp_dest.get() + plain_coeff_count);
  
          // Transform destination using negacyclic NTT.
@@ -327,7 +348,7 @@ diff --git a/native/src/seal/batchencoder.cpp b/native/src/seal/batchencoder.cpp
  
          // Read top row, then bottom row
          for (size_t i = 0; i < slots_; i++)
-@@ -415,11 +580,16 @@
+@@ -415,12 +580,17 @@ namespace seal
          }
  
          auto &context_data = *context_.first_context_data();
@@ -337,15 +358,16 @@ diff --git a/native/src/seal/batchencoder.cpp b/native/src/seal/batchencoder.cpp
          if (unsigned_gt(destination.size(), numeric_limits<int>::max()) || unsigned_neq(destination.size(), slots_))
          {
              throw invalid_argument("destination has incorrect size");
-+        }
+         }
 +        if (context_data.parms().plain_modulus_is_crt())
 +        {
 +            decode_crt(plain, destination.data(), std::move(pool));
 +            return;
-         }
++        }
  
          // Never include the leading zero coefficient (if present)
-@@ -432,7 +602,7 @@
+         size_t plain_coeff_count = min(plain.coeff_count(), slots_);
+@@ -432,7 +602,7 @@ namespace seal
          set_zero_uint(slots_ - plain_coeff_count, temp_dest.get() + plain_coeff_count);
  
          // Transform destination using negacyclic NTT.
@@ -355,6 +377,7 @@ diff --git a/native/src/seal/batchencoder.cpp b/native/src/seal/batchencoder.cpp
          // Read top row, then bottom row
          uint64_t plain_modulus_div_two = modulus >> 1;
 diff --git a/native/src/seal/batchencoder.h b/native/src/seal/batchencoder.h
+index df7a208..402950b 100644
 --- a/native/src/seal/batchencoder.h
 +++ b/native/src/seal/batchencoder.h
 @@ -6,6 +6,7 @@
@@ -365,7 +388,7 @@ diff --git a/native/src/seal/batchencoder.h b/native/src/seal/batchencoder.h
  #include <vector>
  #ifdef SEAL_USE_MSGSL
  #include "gsl/span"
-@@ -234,6 +235,22 @@
+@@ -234,6 +235,22 @@ namespace seal
  
          void reverse_bits(std::uint64_t *input);
  
@@ -388,7 +411,7 @@ diff --git a/native/src/seal/batchencoder.h b/native/src/seal/batchencoder.h
          MemoryPoolHandle pool_ = MemoryManager::GetPool();
  
          SEALContext context_;
-@@ -243,5 +260,9 @@
+@@ -243,5 +260,9 @@ namespace seal
          util::Pointer<std::uint64_t> roots_of_unity_;
  
          util::Pointer<std::size_t> matrix_reps_index_map_;
@@ -400,6 +423,7 @@ diff --git a/native/src/seal/batchencoder.h b/native/src/seal/batchencoder.h
  } // namespace seal
 diff --git a/native/src/seal/compositebgv.cpp b/native/src/seal/compositebgv.cpp
 new file mode 100644
+index 0000000..ce8ac80
 --- /dev/null
 +++ b/native/src/seal/compositebgv.cpp
 @@ -0,0 +1,266 @@
@@ -671,6 +695,7 @@ new file mode 100644
 +}} // namespace seal::util
 diff --git a/native/src/seal/compositebgv.h b/native/src/seal/compositebgv.h
 new file mode 100644
+index 0000000..71df50f
 --- /dev/null
 +++ b/native/src/seal/compositebgv.h
 @@ -0,0 +1,15 @@
@@ -690,11 +715,12 @@ new file mode 100644
 +                       bool reference = false);
 +}}
 diff --git a/native/src/seal/context.cpp b/native/src/seal/context.cpp
+index f2d6791..08823d0 100644
 --- a/native/src/seal/context.cpp
 +++ b/native/src/seal/context.cpp
-@@ -70,6 +70,9 @@
-         case error_type::failed_creating_rns_tool:
-             return "failed_creating_rns_tool";
+@@ -74,6 +74,9 @@ namespace seal
+         case error_type::invalid_coeff_modulus_non_prime:
+             return "invalid_coeff_modulus_non_prime";
  
 +        case error_type::invalid_plain_modulus_crt_factors:
 +            return "invalid_plain_modulus_crt_factors";
@@ -702,17 +728,17 @@ diff --git a/native/src/seal/context.cpp b/native/src/seal/context.cpp
          default:
              return "invalid parameter_error";
          }
-@@ -126,6 +129,9 @@
- 
+@@ -131,6 +134,9 @@ namespace seal
          case error_type::failed_creating_rns_tool:
              return "RNSTool cannot be constructed";
-+
+ 
 +        case error_type::invalid_plain_modulus_crt_factors:
 +            return "composite BGV requires distinct 31- or 32-bit batching primes and P < 2^63";
++
+         case error_type::invalid_coeff_modulus_non_prime:
+             return "coeff_modulus contains a non-prime value";
  
-         default:
-             return "invalid parameter_error";
-@@ -250,7 +256,71 @@
+@@ -271,7 +277,71 @@ namespace seal
              return context_data;
          }
  
@@ -785,7 +811,7 @@ diff --git a/native/src/seal/context.cpp b/native/src/seal/context.cpp
          {
              // Plain modulus must be at least 2 and at most 60 bits
              if (plain_modulus.value() >> SEAL_PLAIN_MOD_BIT_COUNT_MAX ||
-@@ -388,6 +458,8 @@
+@@ -417,6 +487,8 @@ namespace seal
              return context_data;
          }
  
@@ -794,7 +820,7 @@ diff --git a/native/src/seal/context.cpp b/native/src/seal/context.cpp
          // Create RNSTool
          // RNSTool's constructor may fail due to:
          //   (1) auxiliary base being too large
-@@ -478,7 +550,8 @@
+@@ -518,7 +590,8 @@ namespace seal
          // more than one modulus in coeff_modulus. This is equivalent to expanding
          // the chain by one step. Otherwise, we set first_parms_id_ to equal
          // key_parms_id_.
@@ -805,17 +831,18 @@ diff --git a/native/src/seal/context.cpp b/native/src/seal/context.cpp
              first_parms_id_ = key_parms_id_;
          }
 diff --git a/native/src/seal/context.h b/native/src/seal/context.h
+index f67f681..fa32a18 100644
 --- a/native/src/seal/context.h
 +++ b/native/src/seal/context.h
-@@ -112,6 +112,7 @@
+@@ -112,6 +112,7 @@ namespace seal
              RNSTool cannot be constructed
              */
              failed_creating_rns_tool = 14,
 +            invalid_plain_modulus_crt_factors = 16,
-         };
  
-         /**
-@@ -335,6 +336,22 @@
+             /**
+             coeff_modulus contains a non-prime value
+@@ -340,6 +341,22 @@ namespace seal
                  return plain_ntt_tables_.get();
              }
  
@@ -838,7 +865,7 @@ diff --git a/native/src/seal/context.h b/native/src/seal/context.h
              /**
              Returns a constant pointer to the GaloisTool.
              */
-@@ -455,6 +472,12 @@
+@@ -460,6 +477,12 @@ namespace seal
  
              util::Pointer<util::NTTTables> plain_ntt_tables_;
  
@@ -852,6 +879,7 @@ diff --git a/native/src/seal/context.h b/native/src/seal/context.h
  
              util::Pointer<std::uint64_t> total_coeff_modulus_;
 diff --git a/native/src/seal/decryptor.cpp b/native/src/seal/decryptor.cpp
+index c203c10..c7fd9ad 100644
 --- a/native/src/seal/decryptor.cpp
 +++ b/native/src/seal/decryptor.cpp
 @@ -2,6 +2,7 @@
@@ -862,7 +890,7 @@ diff --git a/native/src/seal/decryptor.cpp b/native/src/seal/decryptor.cpp
  #include "seal/valcheck.h"
  #include "seal/util/common.h"
  #include "seal/util/polyarithsmallmod.h"
-@@ -210,6 +211,10 @@
+@@ -210,6 +211,10 @@ namespace seal
  
          inverse_ntt_negacyclic_harvey(tmp_dest_modq, coeff_modulus_size, ntt_tables);
  
@@ -873,20 +901,20 @@ diff --git a/native/src/seal/decryptor.cpp b/native/src/seal/decryptor.cpp
          context_data.rns_tool()->decrypt_modt(tmp_dest_modq, destination.data(), pool);
  
          if (encrypted.correction_factor() != 1)
-@@ -382,6 +387,12 @@
+@@ -407,6 +412,12 @@ namespace seal
+     }
  
      int Decryptor::invariant_noise_budget(const Ciphertext &encrypted)
-     {
++    {
 +        return invariant_noise_budget_with_phase(encrypted, nullptr, nullptr);
 +    }
 +
 +    int Decryptor::invariant_noise_budget_with_phase(
 +        const Ciphertext &encrypted, uint64_t *phase_norm, uint64_t *phase_modulus)
-+    {
+     {
          // Verify that encrypted is valid.
          if (!is_valid_for(encrypted, context_))
-         {
-@@ -451,6 +462,9 @@
+@@ -477,6 +488,9 @@ namespace seal
          StrideIter<const uint64_t *> wide_noise_poly((*noise_poly).ptr(), coeff_modulus_size);
          poly_infty_norm_coeffmod(wide_noise_poly, coeff_count, context_data.total_coeff_modulus(), norm.get(), pool_);
  
@@ -897,9 +925,10 @@ diff --git a/native/src/seal/decryptor.cpp b/native/src/seal/decryptor.cpp
          // note that we already took plain_modulus into account in compose
          // so no need to subtract log(plain_modulus) from this
 diff --git a/native/src/seal/decryptor.h b/native/src/seal/decryptor.h
+index aa3c468..616c73d 100644
 --- a/native/src/seal/decryptor.h
 +++ b/native/src/seal/decryptor.h
-@@ -99,6 +99,14 @@
+@@ -114,6 +114,14 @@ namespace seal
          */
          SEAL_NODISCARD int invariant_noise_budget(const Ciphertext &encrypted);
  
@@ -915,9 +944,10 @@ diff --git a/native/src/seal/decryptor.h b/native/src/seal/decryptor.h
          void bfv_decrypt(const Ciphertext &encrypted, Plaintext &destination, MemoryPoolHandle pool);
  
 diff --git a/native/src/seal/encryptionparams.cpp b/native/src/seal/encryptionparams.cpp
+index 31e0744..7adff9a 100644
 --- a/native/src/seal/encryptionparams.cpp
 +++ b/native/src/seal/encryptionparams.cpp
-@@ -12,6 +12,38 @@
+@@ -12,6 +12,38 @@ namespace seal
  {
      const parms_id_type parms_id_zero = util::HashFunction::hash_zero_block;
  
@@ -956,7 +986,7 @@ diff --git a/native/src/seal/encryptionparams.cpp b/native/src/seal/encryptionpa
      void EncryptionParameters::save_members(ostream &stream) const
      {
          // Throw exceptions on std::ios_base::badbit and std::ios_base::failbit
-@@ -22,9 +54,17 @@
+@@ -22,9 +54,17 @@ namespace seal
  
              uint64_t poly_modulus_degree64 = static_cast<uint64_t>(poly_modulus_degree_);
              uint64_t coeff_modulus_size64 = static_cast<uint64_t>(coeff_modulus_.size());
@@ -975,7 +1005,7 @@ diff --git a/native/src/seal/encryptionparams.cpp b/native/src/seal/encryptionpa
              stream.write(reinterpret_cast<const char *>(&poly_modulus_degree64), sizeof(uint64_t));
              stream.write(reinterpret_cast<const char *>(&coeff_modulus_size64), sizeof(uint64_t));
              for (const auto &mod : coeff_modulus_)
-@@ -34,6 +74,14 @@
+@@ -34,6 +74,14 @@ namespace seal
  
              // Only BFV and BGV uses plain_modulus but save it in any case for simplicity
              plain_modulus_.save(stream, compr_mode_type::none);
@@ -990,7 +1020,7 @@ diff --git a/native/src/seal/encryptionparams.cpp b/native/src/seal/encryptionpa
          }
          catch (const ios_base::failure &)
          {
-@@ -60,6 +108,19 @@
+@@ -60,6 +108,19 @@ namespace seal
              uint8_t scheme;
              stream.read(reinterpret_cast<char *>(&scheme), sizeof(uint8_t));
  
@@ -1010,7 +1040,7 @@ diff --git a/native/src/seal/encryptionparams.cpp b/native/src/seal/encryptionpa
              // This constructor will throw if scheme is invalid
              EncryptionParameters parms(scheme);
  
-@@ -95,13 +156,33 @@
+@@ -95,13 +156,33 @@ namespace seal
              Modulus plain_modulus;
              plain_modulus.load(stream);
  
@@ -1045,7 +1075,7 @@ diff --git a/native/src/seal/encryptionparams.cpp b/native/src/seal/encryptionpa
  
              // Set the loaded parameters
              swap(*this, parms);
-@@ -124,11 +205,12 @@
+@@ -124,11 +205,12 @@ namespace seal
      void EncryptionParameters::compute_parms_id()
      {
          size_t coeff_modulus_size = coeff_modulus_.size();
@@ -1059,11 +1089,10 @@ diff --git a/native/src/seal/encryptionparams.cpp b/native/src/seal/encryptionpa
  
          auto param_data(allocate_uint(total_uint64_count, pool_));
          uint64_t *param_data_ptr = param_data.get();
-@@ -146,6 +228,14 @@
- 
+@@ -147,6 +229,14 @@ namespace seal
          set_uint(plain_modulus_.data(), plain_modulus_.uint64_count(), param_data_ptr);
          param_data_ptr += plain_modulus_.uint64_count();
-+
+ 
 +        if (extended)
 +        {
 +            *param_data_ptr++ = composite_bgv_hash_domain;
@@ -1071,10 +1100,12 @@ diff --git a/native/src/seal/encryptionparams.cpp b/native/src/seal/encryptionpa
 +            *param_data_ptr++ = plain_modulus_factors_[0].value();
 +            *param_data_ptr++ = plain_modulus_factors_[1].value();
 +        }
- 
++
          HashFunction::hash(param_data.get(), total_uint64_count, parms_id_);
  
+         // Did we somehow manage to get a zero block as result? This is reserved for
 diff --git a/native/src/seal/encryptionparams.h b/native/src/seal/encryptionparams.h
+index 9e1fbe4..b851a2c 100644
 --- a/native/src/seal/encryptionparams.h
 +++ b/native/src/seal/encryptionparams.h
 @@ -12,6 +12,7 @@
@@ -1085,7 +1116,7 @@ diff --git a/native/src/seal/encryptionparams.h b/native/src/seal/encryptionpara
  #include <functional>
  #include <iostream>
  #include <memory>
-@@ -229,6 +230,9 @@
+@@ -229,6 +230,9 @@ namespace seal
              }
  
              plain_modulus_ = plain_modulus;
@@ -1095,10 +1126,11 @@ diff --git a/native/src/seal/encryptionparams.h b/native/src/seal/encryptionpara
  
              // Re-compute the parms_id
              compute_parms_id();
-@@ -254,6 +258,30 @@
+@@ -253,6 +257,30 @@ namespace seal
+             set_plain_modulus(Modulus(plain_modulus));
          }
  
-         /**
++        /**
 +        Sets a factored plaintext modulus for the restricted composite BGV mode.
 +        The factors are represented by ordinary small Modulus objects; their
 +        product is never passed to the coefficient-modulus or NTT kernels.
@@ -1122,11 +1154,10 @@ diff --git a/native/src/seal/encryptionparams.h b/native/src/seal/encryptionpara
 +            return plain_modulus_is_crt_ ? plain_modulus_product_ : plain_modulus_.value();
 +        }
 +
-+        /**
+         /**
          Sets the random number generator factory to use for encryption. By default,
          the random generator is set to UniformRandomGeneratorFactory::default_factory().
-         Setting this value allows a user to specify a custom random number generator
-@@ -291,7 +319,9 @@
+@@ -291,7 +319,9 @@ namespace seal
          }
  
          /**
@@ -1137,7 +1168,7 @@ diff --git a/native/src/seal/encryptionparams.h b/native/src/seal/encryptionpara
          */
          SEAL_NODISCARD inline const Modulus &plain_modulus() const noexcept
          {
-@@ -363,7 +393,9 @@
+@@ -363,7 +393,9 @@ namespace seal
                      sizeof(std::uint64_t), // poly_modulus_degree_
                      sizeof(std::uint64_t), // coeff_modulus_size
                      coeff_modulus_total_size,
@@ -1148,20 +1179,21 @@ diff --git a/native/src/seal/encryptionparams.h b/native/src/seal/encryptionpara
                  compr_mode);
  
              return util::safe_cast<std::streamoff>(util::add_safe(sizeof(Serialization::SEALHeader), members_size));
-@@ -500,6 +532,12 @@
-         std::shared_ptr<UniformRandomGeneratorFactory> random_generator_{ nullptr };
+@@ -501,6 +533,12 @@ namespace seal
  
          Modulus plain_modulus_{};
-+
+ 
 +        bool plain_modulus_is_crt_ = false;
 +
 +        std::array<Modulus, 2> plain_modulus_factors_{};
 +
 +        std::uint64_t plain_modulus_product_ = 0;
- 
++
          parms_id_type parms_id_ = parms_id_zero;
      };
+ } // namespace seal
 diff --git a/native/src/seal/encryptor.cpp b/native/src/seal/encryptor.cpp
+index 9626cd7..e514a14 100644
 --- a/native/src/seal/encryptor.cpp
 +++ b/native/src/seal/encryptor.cpp
 @@ -2,6 +2,7 @@
@@ -1172,7 +1204,7 @@ diff --git a/native/src/seal/encryptor.cpp b/native/src/seal/encryptor.cpp
  #include "seal/modulus.h"
  #include "seal/randomtostd.h"
  #include "seal/util/common.h"
-@@ -134,6 +135,12 @@
+@@ -134,6 +135,12 @@ namespace seal
                  Ciphertext temp(pool);
                  util::encrypt_zero_asymmetric(public_key_, context_, prev_parms_id, is_ntt_form, temp);
  
@@ -1185,7 +1217,7 @@ diff --git a/native/src/seal/encryptor.cpp b/native/src/seal/encryptor.cpp
                  // Modulus switching
                  SEAL_ITERATE(iter(temp, destination), temp.size(), [&](auto I) {
                      if (parms.scheme() == scheme_type::ckks)
-@@ -249,6 +256,18 @@
+@@ -249,6 +256,18 @@ namespace seal
  
              auto &context_data = *context_.first_context_data();
              auto &parms = context_data.parms();
@@ -1205,6 +1237,7 @@ diff --git a/native/src/seal/encryptor.cpp b/native/src/seal/encryptor.cpp
              size_t coeff_modulus_size = coeff_modulus.size();
              size_t coeff_count = parms.poly_modulus_degree();
 diff --git a/native/src/seal/evaluator.cpp b/native/src/seal/evaluator.cpp
+index 67a59a7..bdbe965 100644
 --- a/native/src/seal/evaluator.cpp
 +++ b/native/src/seal/evaluator.cpp
 @@ -2,6 +2,7 @@
@@ -1215,7 +1248,7 @@ diff --git a/native/src/seal/evaluator.cpp b/native/src/seal/evaluator.cpp
  #include "seal/util/common.h"
  #include "seal/util/galois.h"
  #include "seal/util/numth.h"
-@@ -34,7 +35,7 @@
+@@ -34,7 +35,7 @@ namespace seal
              {
              case scheme_type::bfv:
              case scheme_type::bgv:
@@ -1224,7 +1257,7 @@ diff --git a/native/src/seal/evaluator.cpp b/native/src/seal/evaluator.cpp
                  break;
              case scheme_type::ckks:
                  scale_bit_count_bound = context_data.total_coeff_modulus_bit_count();
-@@ -196,6 +197,8 @@
+@@ -196,6 +197,8 @@ namespace seal
  
          if (encrypted1.correction_factor() != encrypted2.correction_factor())
          {
@@ -1233,7 +1266,7 @@ diff --git a/native/src/seal/evaluator.cpp b/native/src/seal/evaluator.cpp
              // Balance correction factors and multiply by scalars before addition in BGV
              auto factors = balance_correction_factors(
                  encrypted1.correction_factor(), encrypted2.correction_factor(), plain_modulus);
-@@ -304,6 +307,8 @@
+@@ -304,6 +307,8 @@ namespace seal
  
          if (encrypted1.correction_factor() != encrypted2.correction_factor())
          {
@@ -1242,7 +1275,7 @@ diff --git a/native/src/seal/evaluator.cpp b/native/src/seal/evaluator.cpp
              // Balance correction factors and multiply by scalars before subtraction in BGV
              auto factors = balance_correction_factors(
                  encrypted1.correction_factor(), encrypted2.correction_factor(), plain_modulus);
-@@ -709,6 +714,9 @@
+@@ -709,6 +714,9 @@ namespace seal
  
      void Evaluator::bgv_multiply(Ciphertext &encrypted1, const Ciphertext &encrypted2, MemoryPoolHandle pool) const
      {
@@ -1252,7 +1285,7 @@ diff --git a/native/src/seal/evaluator.cpp b/native/src/seal/evaluator.cpp
          if (!encrypted1.is_ntt_form() || !encrypted2.is_ntt_form())
          {
              throw invalid_argument("encrypted1 or encrypted2 must be in NTT form");
-@@ -1082,6 +1090,9 @@
+@@ -1082,6 +1090,9 @@ namespace seal
  
      void Evaluator::bgv_square(Ciphertext &encrypted, MemoryPoolHandle pool) const
      {
@@ -1262,7 +1295,7 @@ diff --git a/native/src/seal/evaluator.cpp b/native/src/seal/evaluator.cpp
          if (!encrypted.is_ntt_form())
          {
              throw invalid_argument("encrypted must be in NTT form");
-@@ -1144,6 +1155,9 @@
+@@ -1144,6 +1155,9 @@ namespace seal
      void Evaluator::relinearize_internal(
          Ciphertext &encrypted, const RelinKeys &relin_keys, size_t destination_size, MemoryPoolHandle pool) const
      {
@@ -1272,7 +1305,7 @@ diff --git a/native/src/seal/evaluator.cpp b/native/src/seal/evaluator.cpp
          // Verify parameters.
          auto context_data_ptr = context_.get_context_data(encrypted.parms_id());
          if (!context_data_ptr)
-@@ -1203,6 +1217,10 @@
+@@ -1203,6 +1217,10 @@ namespace seal
      {
          // Assuming at this point encrypted is already validated.
          auto context_data_ptr = context_.get_context_data(encrypted.parms_id());
@@ -1283,7 +1316,7 @@ diff --git a/native/src/seal/evaluator.cpp b/native/src/seal/evaluator.cpp
          if (context_data_ptr->parms().scheme() == scheme_type::bfv && encrypted.is_ntt_form())
          {
              throw invalid_argument("BFV encrypted cannot be in NTT form");
-@@ -1820,9 +1838,14 @@
+@@ -1842,9 +1860,14 @@ namespace seal
          case scheme_type::bgv:
          {
              Plaintext plain_copy = plain;
@@ -1301,7 +1334,7 @@ diff --git a/native/src/seal/evaluator.cpp b/native/src/seal/evaluator.cpp
              transform_to_ntt_inplace(plain_copy, encrypted.parms_id(), std::move(pool));
              RNSIter encrypted_iter(encrypted.data(), coeff_count);
              ConstRNSIter plain_iter(plain_copy.data(), coeff_count);
-@@ -1928,9 +1951,14 @@
+@@ -1950,9 +1973,14 @@ namespace seal
          case scheme_type::bgv:
          {
              Plaintext plain_copy = plain;
@@ -1319,7 +1352,7 @@ diff --git a/native/src/seal/evaluator.cpp b/native/src/seal/evaluator.cpp
              transform_to_ntt_inplace(plain_copy, encrypted.parms_id(), std::move(pool));
              RNSIter encrypted_iter(encrypted.data(), coeff_count);
              ConstRNSIter plain_iter(plain_copy.data(), coeff_count);
-@@ -1952,6 +1980,9 @@
+@@ -1974,6 +2002,9 @@ namespace seal
  
      void Evaluator::multiply_plain_inplace(Ciphertext &encrypted, const Plaintext &plain, MemoryPoolHandle pool) const
      {
@@ -1329,7 +1362,7 @@ diff --git a/native/src/seal/evaluator.cpp b/native/src/seal/evaluator.cpp
          // Verify parameters.
          if (!is_metadata_valid_for(encrypted, context_) || !is_buffer_valid(encrypted))
          {
-@@ -2196,6 +2227,10 @@
+@@ -2218,6 +2249,10 @@ namespace seal
          // Extract encryption parameters.
          auto &context_data = *context_data_ptr;
          auto &parms = context_data.parms();
@@ -1340,7 +1373,7 @@ diff --git a/native/src/seal/evaluator.cpp b/native/src/seal/evaluator.cpp
          auto &coeff_modulus = parms.coeff_modulus();
          size_t coeff_count = parms.poly_modulus_degree();
          size_t coeff_modulus_size = coeff_modulus.size();
-@@ -2362,6 +2397,7 @@
+@@ -2384,6 +2419,7 @@ namespace seal
      void Evaluator::apply_galois_inplace(
          Ciphertext &encrypted, uint32_t galois_elt, const GaloisKeys &galois_keys, MemoryPoolHandle pool) const
      {
@@ -1348,7 +1381,7 @@ diff --git a/native/src/seal/evaluator.cpp b/native/src/seal/evaluator.cpp
          // Verify parameters.
          if (!is_metadata_valid_for(encrypted, context_) || !is_buffer_valid(encrypted))
          {
-@@ -2524,6 +2560,7 @@
+@@ -2562,6 +2598,7 @@ namespace seal
          Ciphertext &encrypted, ConstRNSIter target_iter, const KSwitchKeys &kswitch_keys, size_t kswitch_keys_index,
          MemoryPoolHandle pool) const
      {
@@ -1356,7 +1389,7 @@ diff --git a/native/src/seal/evaluator.cpp b/native/src/seal/evaluator.cpp
          auto parms_id = encrypted.parms_id();
          auto &context_data = *context_.get_context_data(parms_id);
          auto &parms = context_data.parms();
-@@ -2714,21 +2751,38 @@
+@@ -2761,21 +2798,38 @@ namespace seal
          SEAL_ITERATE(iter(encrypted, t_poly_prod_iter), key_component_count, [&](auto I) {
              if (scheme == scheme_type::bgv)
              {
@@ -1380,8 +1413,7 @@ diff --git a/native/src/seal/evaluator.cpp b/native/src/seal/evaluator.cpp
 -                negate_poly_coeffmod(k, coeff_count, plain_modulus, k);
 -                if (qk_inv_qp != 1)
 +                if (parms.plain_modulus_is_crt())
-                 {
--                    multiply_poly_scalar_coeffmod(k, coeff_count, qk_inv_qp, plain_modulus, k);
++                {
 +                    // HEXL's polynomial FMA uses an input factor of 8 and
 +                    // cannot accept 63-bit P. Scalar U128 reduction supports
 +                    // the complete composite range without lazy 4P/8P values.
@@ -1393,7 +1425,8 @@ diff --git a/native/src/seal/evaluator.cpp b/native/src/seal/evaluator.cpp
 +                    }
 +                }
 +                else
-+                {
+                 {
+-                    multiply_poly_scalar_coeffmod(k, coeff_count, qk_inv_qp, plain_modulus, k);
 +                    modulo_poly_coeffs(t_last, coeff_count, plain_modulus, k);
 +                    negate_poly_coeffmod(k, coeff_count, plain_modulus, k);
 +                    if (qk_inv_qp != 1)
@@ -1402,9 +1435,10 @@ diff --git a/native/src/seal/evaluator.cpp b/native/src/seal/evaluator.cpp
  
                  SEAL_ALLOCATE_ZERO_GET_COEFF_ITER(delta, coeff_count, pool);
 diff --git a/native/src/seal/keygenerator.cpp b/native/src/seal/keygenerator.cpp
+index c6381b7..d659926 100644
 --- a/native/src/seal/keygenerator.cpp
 +++ b/native/src/seal/keygenerator.cpp
-@@ -121,6 +121,9 @@
+@@ -121,6 +121,9 @@ namespace seal
  
      RelinKeys KeyGenerator::create_relin_keys(size_t count, bool save_seed)
      {
@@ -1414,7 +1448,7 @@ diff --git a/native/src/seal/keygenerator.cpp b/native/src/seal/keygenerator.cpp
          // Check to see if secret key and public key have been generated
          if (!sk_generated_)
          {
-@@ -161,6 +164,7 @@
+@@ -166,6 +169,7 @@ namespace seal
  
      GaloisKeys KeyGenerator::create_galois_keys(const vector<uint32_t> &galois_elts, bool save_seed)
      {
@@ -1423,24 +1457,25 @@ diff --git a/native/src/seal/keygenerator.cpp b/native/src/seal/keygenerator.cpp
          if (!sk_generated_)
          {
 diff --git a/native/src/seal/modulus.cpp b/native/src/seal/modulus.cpp
+index 3683e5b..f208bd0 100644
 --- a/native/src/seal/modulus.cpp
 +++ b/native/src/seal/modulus.cpp
-@@ -74,9 +74,11 @@
+@@ -74,9 +74,11 @@ namespace seal
              const_ratio_ = { { 0, 0, 0 } };
              is_prime_ = false;
          }
 -        else if ((value >> SEAL_MOD_BIT_COUNT_MAX != 0) || (value == 1))
--        {
--            throw invalid_argument("value can be at most 61-bit and cannot be 1");
 +        // The CRT plaintext product may be 63 bits for scalar arithmetic.
 +        // Coefficient moduli and NTT tables retain their context-checked 60-bit limit.
 +        else if ((value >> 63 != 0) || (value == 1))
-+        {
+         {
+-            throw invalid_argument("value can be at most 61-bit and cannot be 1");
 +            throw invalid_argument("value can be at most 63-bit and cannot be 1");
          }
          else
          {
 diff --git a/native/src/seal/modulus.h b/native/src/seal/modulus.h
+index 2ab731f..054de04 100644
 --- a/native/src/seal/modulus.h
 +++ b/native/src/seal/modulus.h
 @@ -18,8 +18,8 @@
@@ -1454,7 +1489,7 @@ diff --git a/native/src/seal/modulus.h b/native/src/seal/modulus.h
      the encryption parameter plain_modulus, and the primes in coeff_modulus, are
      represented by instances of Modulus. The purpose of this class is to
      perform and store the pre-computation required by Barrett reduction.
-@@ -38,7 +38,7 @@
+@@ -38,7 +38,7 @@ namespace seal
          the given value, or to zero by default.
  
          @param[in] value The integer modulus
@@ -1463,7 +1498,7 @@ diff --git a/native/src/seal/modulus.h b/native/src/seal/modulus.h
          */
          Modulus(std::uint64_t value = 0)
          {
-@@ -77,7 +77,7 @@
+@@ -77,7 +77,7 @@ namespace seal
          Sets the value of the Modulus.
  
          @param[in] value The new integer modulus
@@ -1473,9 +1508,10 @@ diff --git a/native/src/seal/modulus.h b/native/src/seal/modulus.h
          inline Modulus &operator=(std::uint64_t value)
          {
 diff --git a/native/src/seal/util/rlwe.cpp b/native/src/seal/util/rlwe.cpp
+index 68075c2..6ebc256 100644
 --- a/native/src/seal/util/rlwe.cpp
 +++ b/native/src/seal/util/rlwe.cpp
-@@ -258,8 +258,15 @@
+@@ -259,8 +259,15 @@ namespace seal
                      {
                          ntt_negacyclic_harvey_lazy(gaussian_iter, coeff_modulus_size, ntt_tables);
                      }
@@ -1493,7 +1529,7 @@ diff --git a/native/src/seal/util/rlwe.cpp b/native/src/seal/util/rlwe.cpp
                  }
                  else
                  {
-@@ -374,7 +381,7 @@
+@@ -375,7 +382,7 @@ namespace seal
                  {
                      // noise = pe instead of e in BGV
                      multiply_poly_scalar_coeffmod(
@@ -1503,6 +1539,7 @@ diff --git a/native/src/seal/util/rlwe.cpp b/native/src/seal/util/rlwe.cpp
                  }
  
 diff --git a/native/src/seal/valcheck.cpp b/native/src/seal/valcheck.cpp
+index 235e34a..4a408ec 100644
 --- a/native/src/seal/valcheck.cpp
 +++ b/native/src/seal/valcheck.cpp
 @@ -11,6 +11,7 @@
@@ -1510,10 +1547,10 @@ diff --git a/native/src/seal/valcheck.cpp b/native/src/seal/valcheck.cpp
  #include "seal/util/common.h"
  #include "seal/util/defines.h"
 +#include "seal/util/numth.h"
+ #include <cmath>
  
  using namespace std;
- using namespace seal::util;
-@@ -112,11 +113,23 @@
+@@ -126,13 +127,25 @@ namespace seal
  
          // Check that correction factor is 1 in BFV and CKKS or within the right bound in BGV
          uint64_t correction_factor = in.correction_factor();
@@ -1524,8 +1561,8 @@ diff --git a/native/src/seal/valcheck.cpp b/native/src/seal/valcheck.cpp
              ((correction_factor == 0 || correction_factor >= plain_modulus) && scheme == scheme_type::bgv))
          {
              return false;
-+        }
-+
+         }
+ 
 +        if (plain_parms.plain_modulus_is_crt())
 +        {
 +            for (const auto &factor : plain_parms.plain_modulus_factors())
@@ -1535,10 +1572,12 @@ diff --git a/native/src/seal/valcheck.cpp b/native/src/seal/valcheck.cpp
 +                    return false;
 +                }
 +            }
-         }
- 
++        }
++
          return true;
-@@ -284,7 +297,7 @@
+     }
+ 
+@@ -305,7 +318,7 @@ namespace seal
          else
          {
              auto &parms = context.first_context_data()->parms();
