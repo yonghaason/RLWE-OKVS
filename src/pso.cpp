@@ -1,5 +1,6 @@
 #include "pso.h"
 
+#include <cstring>
 #include <memory>
 #include <numeric>
 #include <set>
@@ -18,6 +19,25 @@ namespace {
 constexpr u64 kShareBits = 32;
 
 constexpr u64 kThresholdInstances = 128;
+
+// Bit length l of a PSU item. The final transfer sends l + 1 bits per item
+// (ssOTd of Hao et al., USENIX Security 2026): one masked l-bit message and
+// the sender's share of the membership bit.
+constexpr u64 kItemBits = 128;
+constexpr u64 kItemBytes = (kItemBits + 7) / 8;
+
+inline void packItem(const block &b, u8 *dst)
+{
+    memcpy(dst, &b, kItemBytes);
+    if (kItemBits % 8) dst[kItemBytes - 1] &= (u8)((1u << (kItemBits % 8)) - 1);
+}
+
+inline block unpackItem(const u8 *src)
+{
+    block b = ZeroBlock;
+    memcpy(&b, src, kItemBytes);
+    return b;
+}
 }
 
 Proto genRotSender(SilentOtExtSender &ot, PRNG &prng, Socket &chl, u64 count,
@@ -158,13 +178,16 @@ Proto PsuSender::run(const std::vector<oc::block> &Y, Socket &chl)
     BitVector flip(mN);
     co_await chl.recv(flip);
 
-    vector<block> otp(mN);
+    // t_j = y_j xor m_{j,[b_j]_0}, truncated to l bits, sent with [b_j]_0.
+    vector<u8> otp(mN * kItemBytes);
     for (u64 j = 0; j < mN; j++) {
         const bool swap = flip[j];
-        otp[j] = mRot.mSend[j][(bits[j] ^ swap) ? 1 : 0] ^ Y[order[j]];
+        packItem(mRot.mSend[j][(bits[j] ^ swap) ? 1 : 0] ^ Y[order[j]],
+                 otp.data() + j * kItemBytes);
     }
 
     co_await chl.send(std::move(otp));
+    co_await chl.send(bits);
 
     comm = chl.bytesSent() + chl.bytesReceived() - comm;
     cout << "PermuteShare + FinalOT(PSU) takes " << comm << " bytes" << endl;
@@ -218,14 +241,19 @@ Proto PsuReceiver::run(const std::vector<oc::block> &X,
     for (u64 j = 0; j < mNother; ++j) flip[j] = mRot.mChoices[j] ^ bits[j];
     co_await chl.send(flip);
 
-    vector<block> otp;
-    co_await chl.recvResize(otp);
+    vector<u8> otp(mNother * kItemBytes);
+    co_await chl.recv(otp);
+    BitVector senderBits(mNother);
+    co_await chl.recv(senderBits);
 
-    for (size_t i = 0; i < otp.size(); i++) {
-        auto tmp = otp[i] ^ mRot.mRecv[i];
-        if (tmp.mData[1] == 0) {
-            D.push_back(tmp);
-        }
+    // b_j = [b_j]_0 xor [b_j]_1; the item is transferred iff b_j = 0.
+    vector<u8> mask(kItemBytes);
+    for (u64 j = 0; j < mNother; j++) {
+        if (senderBits[j] != bits[j]) continue;
+        packItem(mRot.mRecv[j], mask.data());
+        u8 *t = otp.data() + j * kItemBytes;
+        for (u64 k = 0; k < kItemBytes; ++k) t[k] ^= mask[k];
+        D.push_back(unpackItem(t));
     }
 
     setTimePoint("Receiver::Final OT PSU");

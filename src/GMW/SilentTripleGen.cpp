@@ -15,34 +15,47 @@ namespace volePSI
 	void SilentTripleGen::init(u64 n, u64 batchSize, u64 numThreads, Mode mode, block seed)
 	{
 		mBatchSize = batchSize;
-
-		u64 numBatchs = oc::divCeil(n, mBatchSize);
-
-		mNumPer = mBatchSize;
-
-		mN = numBatchs * mNumPer;
 		mMode = mode;
 		mPrng.SetSeed(seed);
 
 		if (mode & Mode::Sender)
 		{
-			mBackingSenderOT.reset(new oc::SilentOtExtSender[numBatchs]);
-			mSenderOT = span<oc::SilentOtExtSender>(mBackingSenderOT.get(), numBatchs);
+			mBackingSenderOT.reset(new oc::SilentOtExtSender[1]);
+			mSenderOT = span<oc::SilentOtExtSender>(mBackingSenderOT.get(), 1);
 		}
 
 		if (mode & Mode::Receiver)
 		{
-			mBackingRecverOT.reset(new oc::SilentOtExtReceiver[numBatchs]);
-			mRecverOT = span<oc::SilentOtExtReceiver>(mBackingRecverOT.get(), numBatchs);
+			mBackingRecverOT.reset(new oc::SilentOtExtReceiver[1]);
+			mRecverOT = span<oc::SilentOtExtReceiver>(mBackingRecverOT.get(), 1);
 		}
 
-		auto noise = SdNoiseDistribution::Regular;
+		// Stationary noise: the PPRF base OTs are set once and reused by
+		// every batch. Each silent-OT call still produces exactly mBatchSize
+		// correlations (a power of two keeps the fast encoder path); the last
+		// mReserved of them are withheld as the next batch's base VOLE.
+		auto noise = SdNoiseDistribution::Stationary;
 		auto sectype = SilentSecType::SemiHonest;
 
+		u64 voleCount = 0;
 		for (u64 i = 0; i < mSenderOT.size(); i++)
-			mSenderOT[i].configure(mNumPer, 2, numThreads, sectype, noise);
+		{
+			mSenderOT[i].configure(mBatchSize, 2, numThreads, sectype, noise);
+			voleCount = mSenderOT[i].baseCount().mBaseVoleCount;
+		}
 		for (u64 i = 0; i < mRecverOT.size(); i++)
-			mRecverOT[i].configure(mNumPer, 2, numThreads, sectype, noise);
+		{
+			mRecverOT[i].configure(mBatchSize, 2, numThreads, sectype, noise);
+			voleCount = mRecverOT[i].baseCount().mBaseVoleCount;
+		}
+
+		mReserved = oc::roundUpTo(voleCount, 128);
+		if (mBatchSize % 128 || mBatchSize < 2 * mReserved)
+			throw std::runtime_error("SilentTripleGen: batch size too small for bootstrapping");
+
+		mNumPer = mBatchSize - mReserved;
+		u64 numBatchs = oc::divCeil(n, mNumPer);
+		mN = numBatchs * mNumPer;
 	}
 
 	Proto SilentTripleGen::generateBaseCors(oc::PRNG& prng, coproto::Socket& chl) {
@@ -56,6 +69,15 @@ namespace volePSI
 
 			BitVector globChoice(length);
 			globChoice.randomize(prng);
+			// The PPRF base-OT choice bits encode noise positions and must
+			// lie inside the PPRF domain, so take them from the generator.
+			for (u64 i = 0, pos = 0; i < mRecverOT.size(); i++) {
+				auto count = mRecverOT[i].baseCount();
+				auto c = mRecverOT[i].sampleBaseChoiceBits(prng);
+				for (u64 k = 0; k < c.size(); ++k)
+					globChoice[pos + k] = c[k];
+				pos += count.mBaseOtCount + count.mBaseVoleCount;
+			}
 			AlignedUnVector<block> globMsg(length);
 
 			oc::SoftSpokenMalOtReceiver mOtExtRecver;
@@ -208,12 +230,21 @@ namespace volePSI
 			bIter = oc::BitIterator((u8*)mBVec.data(), 0);
 
 			assert(mNumPer % 16 == 0);
-			sendMsg.resize(mNumPer);
-			for (j = 0; j < mSenderOT.size(); ++j)
+			sendMsg.resize(mNumPer + mReserved);
+			for (j = 0; j < mN / mNumPer; ++j)
 			{
-				co_await(mSenderOT[j].silentSend(sendMsg, mPrng, chl));
+				auto& ot = mSenderOT[0];
+				const u64 voleNum = ot.baseCount().mBaseVoleCount;
+				if (j != 0)
+				{
+					// Bootstrap: the PPRF state is stationary, only the
+					// base VOLE is refreshed from the previous batch.
+					ot.setBaseCors({}, mBaseBNext, *ot.mDelta);
+				}
+				co_await(ot.silentSend(sendMsg, mPrng, chl));
+				mBaseBNext.assign(ot.mB.end() - voleNum, ot.mB.end());
 
-				for (u64 i = 0; i < sendMsg.size(); i += 16)
+				for (u64 i = 0; i < mNumPer; i += 16)
 				{
 
 					block a00 = _mm_shuffle_epi8(sendMsg[i + 0][0], shuffle[0]);
@@ -309,19 +340,28 @@ namespace volePSI
 			mCBitVec.reserve(mN);
 			mAdd = mDVec;
 			mMult = span<block>((block*)mCBitVec.data(), mAdd.size());
-			recvMsg.resize(mNumPer);
-			recvOtChoiceBits.resize(mNumPer);
+			recvMsg.resize(mNumPer + mReserved);
+			recvOtChoiceBits.resize(mNumPer + mReserved);
 			aIter = oc::BitIterator((u8*)mAdd.data(), 0);
 			aIter16 = (u16*)mAdd.data();
 
-			for (j = 0; j < mRecverOT.size(); ++j)
+			for (j = 0; j < mN / mNumPer; ++j)
 			{
+				auto& ot = mRecverOT[0];
+				const u64 voleNum = ot.baseCount().mBaseVoleCount;
+				if (j != 0)
+				{
+					ot.setBaseCors({}, {}, mBaseANext, mBaseCNext);
+				}
+				co_await(ot.silentReceive(recvOtChoiceBits, recvMsg, mPrng, chl));
 
-				co_await(mRecverOT[j].silentReceive(recvOtChoiceBits, recvMsg, mPrng, chl));
+				mBaseANext.assign(ot.mA.end() - voleNum, ot.mA.end());
+				mBaseCNext.resize(0);
+				mBaseCNext.append(recvOtChoiceBits.data(), voleNum, mNumPer + mReserved - voleNum);
 
-				mCBitVec.append(recvOtChoiceBits);
+				mCBitVec.append(recvOtChoiceBits.data(), mNumPer);
 
-				for (u64 i = 0; i < recvMsg.size(); i += 16)
+				for (u64 i = 0; i < mNumPer; i += 16)
 				{
 
 					block a00 = _mm_shuffle_epi8(recvMsg[i + 0], shuffle[0]);

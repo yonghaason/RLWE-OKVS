@@ -113,6 +113,8 @@ ExactNoise exactNoise(const seal::Ciphertext& ciphertext,
 
 struct TrialResult {
     uint64_t preMax = 0, maskMax = 0, postMax = 0, checkedSlots = 0;
+    uint64_t mainPreMax = 0, ovfPreMax = 0;
+    uint32_t ovfMaxRotations = 0;
     int preBudget = std::numeric_limits<int>::max();
     int postBudget = std::numeric_limits<int>::max();
 };
@@ -259,11 +261,20 @@ struct NoiseProfileTestAccess {
                 slots[slot] = item == UINT32_MAX ? 0 : expected[item];
             }
             sender.mBatchEncoder->encode(slots, expectedPlain);
-            if (layer < sender.mNumRealLayers) {
+            if (!sender.mLayerIsPadding[layer]) {
                 auto computation = outputs[layer];
                 sender.mEvaluator->sub_inplace(computation, sender.mFloodedMasks[layer]);
                 const auto measured = exactNoise(computation, secret, *sender.mContext, expectedPlain);
                 result.preMax = std::max(result.preMax, measured.maximum);
+                const bool isOverflow = sender.mOverflowLayers &&
+                    layer >= sender.mNumLayers - sender.mOverflowLayers;
+                if (isOverflow) {
+                    result.ovfPreMax = std::max(result.ovfPreMax, measured.maximum);
+                    for (const auto& term : sender.mDecodeTerms[layer])
+                        result.ovfMaxRotations = std::max(result.ovfMaxRotations, term.wrap);
+                } else {
+                    result.mainPreMax = std::max(result.mainPreMax, measured.maximum);
+                }
                 result.preBudget = std::min(result.preBudget, decryptor.invariant_noise_budget(computation));
             }
             for (uint32_t slot = 0; slot < sender.mNumSlots; ++slot)
@@ -291,7 +302,10 @@ struct NoiseProfileTestAccess {
         requireNoise(result.preBudget > 0 && result.postBudget > 0, "noise budget exhausted");
         const auto ret = sender.mContext->get_context_data(sender.mReturnParms);
         const auto fresh = sender.mContext->first_context_data();
-        const long double ratio = 1.0L / fresh->parms().coeff_modulus().back().value();
+        // Every data prime beyond the return primes is removed before flooding.
+        long double ratio = 1.0L;
+        for (size_t i = params.heReturnModuli; i < fresh->parms().coeff_modulus().size(); ++i)
+            ratio /= fresh->parms().coeff_modulus()[i].value();
         const long double tail = std::sqrt(2.0L * ((42.0L * std::log(2.0L)) +
             std::log(static_cast<long double>(sender.mNumSlots) * sender.mNumLayers)));
         const long double amplitude = static_cast<long double>(t) * 0.5L *
@@ -307,6 +321,9 @@ struct NoiseProfileTestAccess {
             << " Lprime=" << sender.mNumLayers << " real=" << sender.mNumRealLayers
             << " coeff_bits=" << coeffText(params.heCoeffModulus) << " flood_bits=" << params.floodBits
             << " pre_max_abs_e=" << result.preMax << " pre_ceil_log2_e=" << ceilLog2(result.preMax)
+            << " main_pre_log2_e=" << std::log2(static_cast<long double>(result.mainPreMax))
+            << " ovf_pre_log2_e=" << (result.ovfPreMax ? std::log2(static_cast<long double>(result.ovfPreMax)) : 0.0L)
+            << " ovf_max_rotations=" << result.ovfMaxRotations
             << " mask_max_abs_e=" << result.maskMax << " post_max_abs_e=" << result.postMax
             << " pre_min_budget=" << result.preBudget << " post_min_budget=" << result.postBudget
             << " paper_B=" << paperB << " cbd_B=" << cbdB
@@ -366,10 +383,18 @@ void noise_profile_test(const oc::CLP& cmd) {
             params.heCoeffModulus.push_back(bits);
         }
     }
-    requireNoise(params.heCoeffModulus.size() == 4 && params.heReturnModuli == 2,
-                 "noise profiler requires three fresh primes and two return primes");
+    requireNoise(params.heCoeffModulus.size() >= 4 && params.heReturnModuli == 2,
+                 "noise profiler requires at least three fresh primes and two return primes");
     params.span_blocks = params.resolveSpanBlocks(n);
     const uint64_t m = oc::roundUpTo(params.bandExpansion * n, params.heNumSlots);
+    if (cmd.isSet("layers")) params.layerBudget = cmd.get<uint32_t>("layers");
+    if (cmd.isSet("w") || cmd.isSet("m_r") || cmd.isSet("seq_span") || cmd.isSet("he_nn") ||
+        (cmd.isSet("layers") && !cmd.isSet("ovf_layers")))
+        params.overflowLayers = cmd.getOr<uint32_t>("ovf_layers", 0);
+    params.overflowLayers = cmd.getOr<uint32_t>("ovf_layers", params.overflowLayers);
+    params.overflowShift = cmd.getOr<uint32_t>("ovf_shift", params.overflowShift);
+    params.overflowDebugDelay = cmd.getOr<uint32_t>("ovf_debug_delay", 0);
+    params.overflowFloodBits = cmd.getOr<uint32_t>("ovf_flood_bits", params.overflowFloodBits);
     const auto budget = params.resolveOutputBudget(n, m, params.span_blocks);
     seal::EncryptionParameters he(seal::scheme_type::bgv);
     he.set_poly_modulus_degree(params.heNumSlots);

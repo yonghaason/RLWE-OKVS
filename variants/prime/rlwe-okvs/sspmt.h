@@ -43,6 +43,47 @@ namespace rlweOkvs
         // dense init uses resolveOutputBudget(); an explicit override is for
         // experiments and has no automatically certified overflow bound.
         u32 layerBudget = 0;
+        // EXPERIMENTAL. An item of column c may be placed in output columns
+        // c, c-1, ..., c-columnShift (cyclic); the decode undoes the offset
+        // with the same +1 row rotations as OutputWrap. No overflow bound is
+        // certified for this placement: pair it with an explicit layerBudget.
+        u32 columnShift = 0;
+        // Two-tier layout. The first mainLayers outputs are main layers on a
+        // public, evenly spaced window schedule with no column shift; an item
+        // that finds no free slot of its own column there goes to one of the
+        // overflowLayers full-range outputs, where it may sit up to
+        // overflowShift columns to the left. initialize() sets the deployed
+        // triple for the sender set size twoTierQueries; its failure bound is
+        // twoTierOverflowLogBound(). An explicit layerBudget replaces
+        // mainLayers by layerBudget - overflowLayers (experiments only).
+        u32 mainLayers = 0;
+        u32 overflowLayers = 0;
+        u32 overflowShift = 0;
+        u64 twoTierQueries = 0;
+        bool twoTierActive(u64 queryCount) const {
+            return overflowLayers && (layerBudget || queryCount == twoTierQueries);
+        }
+        // Natural logarithm of the bound on the probability that the two-tier
+        // sequencing of queryCount uniformly placed items fails:
+        //   2 * [ sum_{k=1}^{H-D} H * Pr(S_k > 2*Lo*(k+D)) + Pr(S_H > 2*Lo*H) + H*delta ],
+        // where S_k sums k independent per-column overflows under Poisson
+        // cell counts of rate queryCount / (okvsLength - bandWidth + 1), each
+        // probability is bounded by Chernoff, and delta is the probability
+        // mass that the finite tables drop. Public parameters only.
+        long double twoTierOverflowLogBound(u64 queryCount, u64 okvsLength,
+                                            u32 spanBlocks, u32 mainLayerCount,
+                                            u32 overflowLayerCount,
+                                            u32 shift) const;
+        // Flooding width of the overflow outputs; 0 means floodBits. They
+        // sum more diagonals than a main output, so their bound is larger.
+        u32 overflowFloodBits = 0;
+        // Overflow placement: 0 own column first, shifted items in the high
+        // layers (falls back to 2); 1 queue order, shifted items in the high
+        // layers; 2 plain queue order.
+        u32 overflowPolicy = 2;
+        // Diagnostics only: hold every overflow item back this many columns,
+        // so the overflow outputs exercise that many chained row rotations.
+        u32 overflowDebugDelay = 0;
         // Statistical security parameter for the layer budget.
         u32 layerBudgetLambda = 40;
         // Masks share the computation's
@@ -139,6 +180,10 @@ namespace rlweOkvs
         std::vector<uint32_t> mItemToLayerIdx;
         std::vector<uint32_t> mItemToBlockIdx;
         std::vector<uint8_t> mItemToRowIdx;
+        uint32_t mColumnShift = 0;
+        uint32_t mOverflowLayers = 0, mOverflowShift = 0, mOverflowDebugDelay = 0;
+        void sequenceTwoTier(const std::vector<uint32_t>& itemBin);
+        std::vector<uint8_t> mItemToShift;
         std::vector<uint32_t> mLayerMinBlock;
         std::vector<uint32_t> mLayerMaxBlock;
         std::vector<uint8_t> mLayerIsPadding;
@@ -181,7 +226,7 @@ namespace rlweOkvs
         // known -- see setup().
         volePSI::Gmw mGmw;
         bool mSetupDone = false;
-        uint64_t mOTeBatchSize = 1ull << 19;
+        uint64_t mOTeBatchSize = 1ull << 18;
 
         unique_ptr<Encryptor> mEncryptor;
         seal::parms_id_type mReturnParms;
@@ -190,7 +235,8 @@ namespace rlweOkvs
 
         void initGmw();
         // c0 += t * e with e uniform over [-2^floodBits, 2^floodBits).
-        void addFloodingNoise(seal::Ciphertext& ct);
+        void addFloodingNoise(seal::Ciphertext& ct, uint32_t floodBits);
+        uint32_t mOverflowFloodBits = 0, mOverflowPolicy = 0;
         void buildFloodedMasks();
 
     public:
@@ -200,6 +246,19 @@ namespace rlweOkvs
             uint32_t rowSlots, uint32_t spanBlocks,
             std::vector<uint32_t>& itemToPair,
             std::vector<uint8_t>& itemToRow,
+            std::vector<uint32_t>& pairMinBlock,
+            std::vector<uint32_t>& pairMaxBlock);
+
+        // EXPERIMENTAL column-shift variant of sequencePairs: each item picks
+        // the least advanced lane among both rows of columns bin-d,
+        // d = 0..maxShift (cyclic), preferring the smaller d on ties.
+        static uint32_t sequencePairsShift(
+            const std::vector<uint32_t>& itemBin,
+            const std::vector<uint32_t>& itemBlock,
+            uint32_t rowSlots, uint32_t spanBlocks, uint32_t maxShift,
+            std::vector<uint32_t>& itemToPair,
+            std::vector<uint8_t>& itemToRow,
+            std::vector<uint8_t>& itemToShift,
             std::vector<uint32_t>& pairMinBlock,
             std::vector<uint32_t>& pairMaxBlock);
 
@@ -321,7 +380,7 @@ namespace rlweOkvs
 
         volePSI::Gmw mGmw;
         bool mSetupDone = false;
-        uint64_t mOTeBatchSize = 1ull << 19;
+        uint64_t mOTeBatchSize = 1ull << 18;
 
         void initGmw();
 

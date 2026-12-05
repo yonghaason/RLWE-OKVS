@@ -33,6 +33,9 @@ void benchmarkConfig(const oc::CLP& cmd, sspmtParams& params, u64 n) {
     if (cmd.isSet("plain_crt")) params.setPlainCrt(cmd.get<int>("plain_crt") != 0);
 #endif /* RLWE_CRT32 */
     // Public experiment overrides; the production default uses the H-spacing bound.
+    params.bandWidth = cmd.getOr<u32>("w", params.bandWidth);
+    params.bandExpansion = cmd.getOr<double>("m_r", params.bandExpansion);
+    params.span_blocks = cmd.getOr<u32>("seq_span", params.span_blocks);
     if (cmd.isSet("decode_mode")) {
         const auto mode = cmd.get<std::string>("decode_mode");
         if (mode == "swap") params.decodeMode = DecodeMode::OutputSwap;
@@ -93,6 +96,18 @@ void benchmarkConfig(const oc::CLP& cmd, sspmtParams& params, u64 n) {
         throw std::invalid_argument("invalid returned ciphertext modulus count");
     while (returned->parms().coeff_modulus().size() > params.heReturnModuli)
         returned = returned->next_context_data();
+    // The deployed two-tier triple is certified for the deployed geometry
+    // only: any geometry or policy override returns to the interval budget.
+    if (cmd.isSet("ovf_layers")) {
+        params.overflowLayers = cmd.get<u32>("ovf_layers");
+        params.overflowShift = cmd.getOr<u32>("ovf_shift", params.overflowShift);
+    } else if (cmd.isSet("padding_policy") || cmd.isSet("layers") || cmd.isSet("w") ||
+               cmd.isSet("m_r") || cmd.isSet("seq_span") || cmd.isSet("he_nn") ||
+               cmd.isSet("col_shift") || params.decodeMode != DecodeMode::OutputWrap) {
+        params.overflowLayers = 0;
+    }
+    params.overflowFloodBits = cmd.getOr<u32>("ovf_flood_bits", params.overflowFloodBits);
+    params.overflowPolicy = cmd.getOr<u32>("ovf_policy", params.overflowPolicy);
     const auto paddingPolicy = cmd.getOr<std::string>("padding_policy", "tight_h");
     if (paddingPolicy != "integrated" && paddingPolicy != "paper_n" &&
         paddingPolicy != "tight_n" && paddingPolicy != "tight_h")
@@ -111,7 +126,19 @@ void benchmarkConfig(const oc::CLP& cmd, sspmtParams& params, u64 n) {
     const auto paperBudget = paperParams.resolveLayerBudget(n);
     const auto tightBudget = paperParams.resolveIntervalBudget(n, m, span, 1);
     const auto tightPairBudget = paperParams.resolveIntervalBudget(n, m, span, 2);
-    if (paddingPolicy == "tight_h") {
+    if (params.overflowLayers) {
+        // Two-tier: the budget is mainLayers + overflowLayers, or -layers.
+        if (cmd.isSet("layers")) params.layerBudget = cmd.get<u32>("layers");
+        const auto outputs = params.resolveOutputBudget(n, m, span);
+        std::cout << "SSPMT_TWO_TIER main=" << outputs - params.overflowLayers
+                  << " overflow=" << params.overflowLayers
+                  << " shift=" << params.overflowShift
+                  << " overflow_flood_bits=" << params.overflowFloodBits
+                  << " log2_bound=" << params.twoTierOverflowLogBound(
+                         n, m, span, outputs - params.overflowLayers,
+                         params.overflowLayers, params.overflowShift) / std::log(2.0L)
+                  << std::endl;
+    } else if (paddingPolicy == "tight_h") {
         params.layerBudget = tightPairBudget;
     } else if (paddingPolicy == "paper_n") {
         // Keep the established bound for the actual integrated geometry:
@@ -178,7 +205,7 @@ void benchmarkConfig(const oc::CLP& cmd, sspmtParams& params, u64 n) {
 
 void refreshSelectedBudget(const oc::CLP& cmd, sspmtParams& params, u64 n) {
     const auto policy = cmd.getOr<std::string>("padding_policy", "tight_h");
-    if (policy == "integrated") return;
+    if (policy == "integrated" || cmd.isSet("layers") || params.overflowLayers) return;
     // Count one evaluation of the selected public formula inside timed init,
     // just as init normally evaluates the integrated formula. Preflight
     // validation and the conservative comparison stay outside the timer.
@@ -215,6 +242,9 @@ void sspmt_test(const oc::CLP& cmd)
     params.span_blocks = cmd.getOr("seq_span", params.span_blocks);
     params.heReturnModuli = cmd.getOr("return_moduli", params.heReturnModuli);
     benchmarkConfig(cmd, params, n);
+    // EXPERIMENTAL column-shift placement; needs an explicit -layers budget.
+    params.columnShift = cmd.getOr("col_shift", 0);
+    if (cmd.isSet("layers")) params.layerBudget = cmd.get<u32>("layers");
     if (cmd.isSet("params_only") || cmd.isSet("print_config")) return;
 
     PRNG prng(block(9871234, 1276353 + cmd.getOr<u64>("seed", 0)));
@@ -327,6 +357,9 @@ void sspmt_net_test(const oc::CLP& cmd)
     params.span_blocks = cmd.getOr("seq_span", params.span_blocks);
     params.heReturnModuli = cmd.getOr("return_moduli", params.heReturnModuli);
     benchmarkConfig(cmd, params, n);
+    // EXPERIMENTAL column-shift placement; needs an explicit -layers budget.
+    params.columnShift = cmd.getOr("col_shift", 0);
+    if (cmd.isSet("layers")) params.layerBudget = cmd.get<u32>("layers");
     if (cmd.isSet("params_only") || cmd.isSet("print_config")) return;
 
     // Same fixed seed as sspmt_test: both processes regenerate identical

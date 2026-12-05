@@ -237,6 +237,150 @@ uint32_t SspmtSender::sequenceLayersOptimal(
   return kept;
 }
 
+void SspmtSender::sequenceTwoTier(const std::vector<uint32_t>& itemBin) {
+  if (mOverflowLayers >= mLayerBudget) {
+    throw std::invalid_argument("overflowLayers must be below the layer budget");
+  }
+  const uint32_t Lm = mLayerBudget - mOverflowLayers;
+  const uint32_t Lo = mOverflowLayers;
+  const uint32_t b = mNumBlocks;
+  const uint32_t z = std::min(mSpanBlocks, b);
+  // Public schedule: Lm windows of z blocks, starts evenly spaced over
+  // [-(z-1), b).
+  std::vector<int64_t> starts(Lm);
+  for (uint32_t j = 0; j < Lm; ++j) {
+    starts[j] = int64_t(uint64_t(j) * (b + z - 1) / Lm) - int64_t(z - 1);
+  }
+  std::vector<std::vector<uint32_t>> items(b);
+  for (uint32_t i = 0; i < mN; ++i) items[mItemToBlockIdx[i]].push_back(i);
+
+  mItemToRowIdx.assign(mN, 0);
+  mItemToShift.assign(mN, 0);
+  mLayerMinBlock.assign(mNumLayers, UINT32_MAX);
+  mLayerMaxBlock.assign(mNumLayers, 0);
+  auto place = [&](uint32_t item, uint32_t layer, uint8_t row, uint32_t shift) {
+    mItemToLayerIdx[item] = layer;
+    mItemToRowIdx[item] = row;
+    mItemToShift[item] = static_cast<uint8_t>(shift);
+    const uint32_t block = mItemToBlockIdx[item];
+    mLayerMinBlock[layer] = std::min(mLayerMinBlock[layer], block);
+    mLayerMaxBlock[layer] = std::max(mLayerMaxBlock[layer], block);
+  };
+
+  // Main tier: each column fills its own two slots of the earliest-expiring
+  // active window. Earlier windows are full or expired, so one cursor per
+  // column is enough.
+  std::vector<uint32_t> cursor(mRowSlots, 0);
+  std::vector<uint8_t> used(mRowSlots, 0);
+  std::vector<std::vector<uint32_t>> overflow(mRowSlots);
+  uint64_t overflowCount = 0;
+  for (uint32_t block = 0; block < b; ++block) {
+    for (uint32_t item : items[block]) {
+      const uint32_t col = itemBin[item];
+      uint32_t& wdw = cursor[col];
+      while (wdw < Lm && starts[wdw] + int64_t(z) <= int64_t(block)) {
+        ++wdw;
+        used[col] = 0;
+      }
+      if (wdw < Lm && starts[wdw] <= int64_t(block)) {
+        place(item, wdw, used[col], 0);
+        if (++used[col] == 2) { ++wdw; used[col] = 0; }
+      } else {
+        overflow[col].push_back(item);
+        ++overflowCount;
+      }
+    }
+  }
+
+  // Overflow tier: Lo full-range layers, 2*Lo slots per column, an item of
+  // column tau may use columns tau, tau-1, ..., tau-overflowShift (cyclic).
+  // Sweeping the columns downwards and serving the oldest pending items first
+  // is the work-conserving FIFO queue; it meets every deadline iff a feasible
+  // placement exists. Start the sweep where that queue is empty.
+  const uint32_t cap = 2 * Lo;
+  uint64_t backlog = 0;
+  int64_t startCol = -1;
+  for (uint32_t step = 0; step < 2 * mRowSlots && startCol < 0; ++step) {
+    const uint32_t col = (2 * mRowSlots - 1 - step) % mRowSlots;
+    backlog += overflow[col].size();
+    backlog -= std::min<uint64_t>(backlog, cap);
+    if (step >= mRowSlots && backlog == 0) {
+      startCol = (col + mRowSlots - 1) % mRowSlots;
+    }
+  }
+  if (startCol < 0) {
+    std::cout << "two-tier sequencing: overflow tier is overloaded ("
+              << overflowCount << " items)" << std::endl;
+    throw RTE_LOC;
+  }
+  // Any placement with shifts <= overflowShift is valid. The queue order
+  // (policy 2) is the one the budget is proven for. Policy 0 first tries to
+  // keep every column's own items at shift zero in the low overflow layers
+  // and to put only the excess, shifted, into the high ones: a layer then
+  // sees few distinct rotation amounts. It falls back to the queue order.
+  struct Placement { uint32_t item, slot, shift; };
+  std::vector<Placement> placements;
+  const auto sweep = [&](uint32_t policy) -> bool {
+    placements.clear();
+    std::vector<std::pair<uint32_t, uint32_t>> queue;  // (item, source column)
+    size_t head = 0;
+    std::vector<uint32_t> slotsUsed(mRowSlots, 0);
+    const uint32_t steps =
+        mRowSlots + (mOverflowDebugDelay ? mOverflowShift : 0);
+    for (uint32_t step = 0; step < steps; ++step) {
+      const uint32_t col =
+          (uint32_t(startCol) + 2 * mRowSlots - step) % mRowSlots;
+      uint32_t low = slotsUsed[col], high = cap;
+      if (step < mRowSlots) {
+        for (uint32_t item : overflow[col]) {
+          if (policy == 0 && low < high) placements.push_back({item, low++, 0});
+          else queue.push_back({item, col});
+        }
+      }
+      while (low < high && head < queue.size()) {
+        const uint32_t shift =
+            (queue[head].second + mRowSlots - col) % mRowSlots;
+        if (shift < mOverflowDebugDelay) break;
+        if (shift > mOverflowShift) return false;
+        const uint32_t slot = (policy == 2 || shift == 0) ? low++ : --high;
+        placements.push_back({queue[head].first, slot, shift});
+        ++head;
+      }
+      slotsUsed[col] = low;
+    }
+    return head == queue.size();
+  };
+  uint32_t policyUsed = mOverflowDebugDelay ? 2 : mOverflowPolicy;
+  if (!sweep(policyUsed)) {
+    policyUsed = 2;
+    if (!sweep(2)) {
+      std::cout << "two-tier sequencing: an overflow item needs a shift above "
+                << mOverflowShift << std::endl;
+      throw RTE_LOC;
+    }
+  }
+  uint32_t maxShift = 0;
+  uint64_t nearShift = 0, shiftedItems = 0;
+  for (const auto& pl : placements) {
+    maxShift = std::max(maxShift, pl.shift);
+    nearShift += pl.shift <= 2;
+    shiftedItems += pl.shift != 0;
+    place(pl.item, Lm + pl.slot / 2, static_cast<uint8_t>(pl.slot % 2), pl.shift);
+  }
+  mNumRealLayers = 0;
+  for (uint32_t l = 0; l < mNumLayers; ++l) {
+    mNumRealLayers += mLayerMinBlock[l] != UINT32_MAX;
+  }
+  std::cout << "TWO_TIER main=" << Lm << " overflow_layers=" << Lo
+            << " overflow_shift=" << mOverflowShift
+            << " overflow_items=" << overflowCount
+            << " max_shift_used=" << maxShift
+            << " items_with_shift_le2=" << nearShift
+            << " shifted_items=" << shiftedItems
+            << " policy=" << policyUsed
+            << " nonempty_layers=" << mNumRealLayers << std::endl;
+}
+
 void SspmtSender::sequencing(const std::vector<uint32_t> &start_pos_spacing) {
   std::vector<uint32_t> item_binidx(mN);
   for (uint32_t i = 0; i < mN; ++i) {
@@ -245,6 +389,25 @@ void SspmtSender::sequencing(const std::vector<uint32_t> &start_pos_spacing) {
     mItemToBlockIdx[i] = pos / mRowSlots;
   }
 
+  if (mOverflowLayers) {
+    sequenceTwoTier(item_binidx);
+  } else if (mColumnShift) {
+    mNumRealLayers = sequencePairsShift(
+        item_binidx, mItemToBlockIdx, mRowSlots, mSpanBlocks, mColumnShift,
+        mItemToLayerIdx, mItemToRowIdx, mItemToShift, mLayerMinBlock,
+        mLayerMaxBlock);
+    uint64_t shifted = 0;
+    for (auto d : mItemToShift) shifted += d != 0;
+    std::cout << "COLUMN_SHIFT max=" << mColumnShift << " real_pairs="
+              << mNumRealLayers << " budget=" << mLayerBudget
+              << " shifted_items=" << shifted << std::endl;
+    if (mNumRealLayers > mLayerBudget) {
+      std::cout << "sequencing: " << mNumRealLayers << " layers exceed the "
+                << mLayerBudget << " layer budget" << std::endl;
+      throw RTE_LOC;
+    }
+  } else {
+  mItemToShift.assign(mN, 0);
   mNumRealLayers = sequencePairs(item_binidx, mItemToBlockIdx, mRowSlots,
                                 mSpanBlocks, mItemToLayerIdx, mItemToRowIdx,
                                 mLayerMinBlock, mLayerMaxBlock);
@@ -266,6 +429,7 @@ void SspmtSender::sequencing(const std::vector<uint32_t> &start_pos_spacing) {
               << mLayerBudget << " layer budget" << std::endl;
     throw RTE_LOC;
   }
+  }
 
   // The layout. Padding layers hold no item; their anchor is bookkeeping only.
   // They are left where the sequencer put them, in a suffix: the sequencer
@@ -277,13 +441,29 @@ void SspmtSender::sequencing(const std::vector<uint32_t> &start_pos_spacing) {
   // be enough either; that needs the permute+share step noted in pso.h.)
   mSlotToItem.assign(static_cast<size_t>(mNumLayers) * mNumSlots, UINT32_MAX);
   for (uint32_t i = 0; i < mN; ++i) {
-    const uint32_t slot = mItemToRowIdx[i] * mRowSlots + item_binidx[i];
+    const uint32_t outCol =
+        (item_binidx[i] + mRowSlots - mItemToShift[i]) % mRowSlots;
+    const uint32_t slot = mItemToRowIdx[i] * mRowSlots + outCol;
     mSlotToItem[static_cast<size_t>(mItemToLayerIdx[i]) * mNumSlots + slot] = i;
   }
 
   mLayerMinBlock.resize(mNumLayers);
   mLayerMaxBlock.resize(mNumLayers);
   mLayerIsPadding.assign(mNumLayers, 0);
+  if (mOverflowLayers) {
+    // Two-tier: layer indices are fixed by the public schedule, so an empty
+    // layer can sit anywhere, not only in a suffix.
+    std::vector<uint8_t> used(mNumLayers, 0);
+    for (uint32_t i = 0; i < mN; ++i) used[mItemToLayerIdx[i]] = 1;
+    for (uint32_t l = 0; l < mNumLayers; ++l) {
+      if (!used[l]) {
+        mLayerMinBlock[l] = 0;
+        mLayerMaxBlock[l] = 0;
+        mLayerIsPadding[l] = 1;
+      }
+    }
+    return;
+  }
   for (uint32_t l = mNumRealLayers; l < mNumLayers; ++l) {
     mLayerMinBlock[l] = 0;
     mLayerMaxBlock[l] = 0;
@@ -311,6 +491,19 @@ void SspmtSender::init(uint32_t n, uint32_t nReceiver, sspmtParams ssParams,
   mSpanBlocks = ssParams.resolveSpanBlocks(mN);
   mFloodBits = ssParams.floodBits;
   mDecodeMode = ssParams.decodeMode;
+  mColumnShift = ssParams.columnShift;
+  mOverflowLayers = ssParams.twoTierActive(mN) ? ssParams.overflowLayers : 0;
+  mOverflowShift = ssParams.overflowShift;
+  mOverflowDebugDelay = ssParams.overflowDebugDelay;
+  mOverflowFloodBits = ssParams.overflowFloodBits;
+  mOverflowPolicy = ssParams.overflowPolicy;
+  if (mOverflowFloodBits > 62) throw std::invalid_argument("overflowFloodBits");
+  if ((mColumnShift || mOverflowLayers) && mDecodeMode != DecodeMode::OutputWrap) {
+    throw std::invalid_argument("column shifts require the OutputWrap decode");
+  }
+  if (mOverflowShift > 255 || (mOverflowLayers && mColumnShift)) {
+    throw std::invalid_argument("invalid two-tier parameters");
+  }
   mPrng.SetSeed(seed);
 
   // The layout is fixed by the public parameters, not by the sequencing --
@@ -357,7 +550,7 @@ void SspmtSender::init(uint32_t n, uint32_t nReceiver, sspmtParams ssParams,
   mReturnParms = level->parms_id();
 };
 
-void SspmtSender::addFloodingNoise(seal::Ciphertext &ct) {
+void SspmtSender::addFloodingNoise(seal::Ciphertext &ct, uint32_t floodBits) {
   // BGV keeps the message in the low bits: c0 + c1*s = m + t*e, so the noise
   // has to be added as a multiple of t. Ciphertexts are stored in NTT form,
   // hence the transform before accumulating.
@@ -366,8 +559,8 @@ void SspmtSender::addFloodingNoise(seal::Ciphertext &ct) {
   const auto ntt = ctxData->small_ntt_tables();
   const size_t N = ctxData->parms().poly_modulus_degree();
   const uint64_t t = mModulus.value();
-  const uint64_t bound = uint64_t(1) << mFloodBits;
-  const uint64_t mask = (uint64_t(1) << (mFloodBits + 1)) - 1;
+  const uint64_t bound = uint64_t(1) << floodBits;
+  const uint64_t mask = (uint64_t(1) << (floodBits + 1)) - 1;
 
   std::vector<uint64_t> raw(N), tmp(N);
   mPrng.get<uint64_t>(raw);
@@ -409,7 +602,11 @@ void SspmtSender::buildFloodedMasks() {
     // Both real and padding outputs use this same public factor.
     mFloodedMasks[lay].correction_factor() = mReturnCorrectionFactor;
     mEvaluator->add_plain_inplace(mFloodedMasks[lay], ptxt);
-    addFloodingNoise(mFloodedMasks[lay]);
+    const bool overflowLayer =
+        mOverflowLayers && lay >= mNumLayers - mOverflowLayers;
+    addFloodingNoise(mFloodedMasks[lay], overflowLayer && mOverflowFloodBits
+                                             ? mOverflowFloodBits
+                                             : mFloodBits);
   }
 }
 
@@ -519,6 +716,7 @@ void SspmtSender::preprocess(const std::vector<oc::block> &Y) {
     uint32_t slot;
     const uint64_t* band;
     uint32_t start;
+    uint32_t shift;
   };
   struct Contrib {
     uint32_t slot;
@@ -533,6 +731,8 @@ void SspmtSender::preprocess(const std::vector<oc::block> &Y) {
   vector<uint32_t> counts(PAIR_CHUNK), offsets(PAIR_CHUNK + 1), next(PAIR_CHUNK);
   vector<Contrib> contributions;
   vector<uint64_t> direct(mNumSlots, 0), cross(mNumSlots, 0);
+  vector<uint8_t> shiftSeen(256, 0);
+  vector<uint32_t> layerShifts;
   mDecodeTerms.clear();
   mDecodeTerms.resize(mNumLayers);
 
@@ -543,12 +743,21 @@ void SspmtSender::preprocess(const std::vector<oc::block> &Y) {
       const uint32_t item = mSlotToItem[size_t(layer) * mNumSlots + slot];
       if (item != UINT32_MAX) {
         metadata.push_back({slot, bands_flat.data() + size_t(item) * mW,
-                            mItemToBlockIdx[item]});
+                            mItemToBlockIdx[item], mItemToShift[item]});
       }
     }
 
     const uint64_t firstPair = uint64_t(mLayerMinBlock[layer]) / 2;
     const uint64_t lastPair = (uint64_t(mLayerMaxBlock[layer]) + mW - 1) / 2;
+    // One pass per output-column shift d: an item placed d columns to the
+    // left of its inputs joins rotation bucket (wrap + d).
+    layerShifts.clear();
+    std::fill(shiftSeen.begin(), shiftSeen.end(), 0);
+    for (const auto& bm : metadata) shiftSeen[bm.shift] = 1;
+    for (uint32_t d = 0; d < shiftSeen.size(); ++d) {
+      if (shiftSeen[d]) layerShifts.push_back(d);
+    }
+    for (uint32_t d : layerShifts)
     for (uint64_t beginPair = firstPair; beginPair <= lastPair; beginPair += PAIR_CHUNK) {
       const uint64_t endPair = std::min(lastPair + 1, beginPair + PAIR_CHUNK);
       const uint32_t len = endPair - beginPair;
@@ -556,6 +765,7 @@ void SspmtSender::preprocess(const std::vector<oc::block> &Y) {
 
       // Two passes retain the baseline's compact flat contribution buffer.
       for (const auto& bm : metadata) {
+        if (bm.shift != d) continue;
         const uint64_t lo = std::max<uint64_t>(bm.start, 2 * beginPair);
         const uint64_t hi = std::min<uint64_t>(uint64_t(bm.start) + mW, 2 * endPair);
         for (uint64_t B = lo; B < hi; ++B) {
@@ -568,6 +778,7 @@ void SspmtSender::preprocess(const std::vector<oc::block> &Y) {
       contributions.resize(offsets[len]);
 
       for (const auto& bm : metadata) {
+        if (bm.shift != d) continue;
         const uint32_t outRow = bm.slot / mRowSlots;
         const uint32_t col = bm.slot % mRowSlots;
         const uint64_t lo = std::max<uint64_t>(bm.start, 2 * beginPair);
@@ -581,7 +792,7 @@ void SspmtSender::preprocess(const std::vector<oc::block> &Y) {
           // rotate_rows moves left, so move the plaintext coefficient right.
           // Store the shifted slot here so scratch clearing uses it too.
           const uint32_t inputCol = mDecodeMode == DecodeMode::OutputWrap
-              ? uint32_t((uint64_t(col) + B / mNumBlocks) % mRowSlots)
+              ? uint32_t((uint64_t(col) + B / mNumBlocks + d) % mRowSlots)
               : col;
           contributions[next[j]++] = {
               inputRow * mRowSlots + inputCol, coefficient, inputRow != outRow};
@@ -591,7 +802,7 @@ void SspmtSender::preprocess(const std::vector<oc::block> &Y) {
       for (uint32_t j = 0; j < len; ++j) {
         if (offsets[j] == offsets[j + 1]) continue;
         const uint64_t v = beginPair + j;
-        DecodeTerm term{uint32_t(v % mNumBatch), uint32_t(v / mNumBatch),
+        DecodeTerm term{uint32_t(v % mNumBatch), uint32_t(v / mNumBatch) + d,
                         std::nullopt, std::nullopt};
         bool hasDirect = false, hasCross = false;
         for (uint32_t c = offsets[j]; c < offsets[j + 1]; ++c) {

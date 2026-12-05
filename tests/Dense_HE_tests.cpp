@@ -27,6 +27,7 @@ void requireDense(bool condition, const std::string& message) {
 rlweOkvs::sspmtParams fixtureParams(const oc::CLP& cmd) {
     rlweOkvs::sspmtParams params;
     params.initialize(1 << 20);
+    params.overflowLayers = 0;  // these checks drive the interval-budget sequencer
     if (cmd.isSet("he_nn")) {
         const auto degreeLog = cmd.get<int>("he_nn");
         requireDense(degreeLog == 13 || degreeLog == 14, "he_nn must be 13 or 14");

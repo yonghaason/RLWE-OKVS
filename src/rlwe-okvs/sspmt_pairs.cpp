@@ -4,6 +4,7 @@
 #include <cmath>
 #include <limits>
 #include <stdexcept>
+#include <vector>
 
 namespace rlweOkvs {
 namespace {
@@ -252,6 +253,62 @@ uint32_t SspmtSender::sequencePairs(
   return static_cast<uint32_t>(pairMinBlock.size());
 }
 
+uint32_t SspmtSender::sequencePairsShift(
+    const std::vector<uint32_t>& itemBin,
+    const std::vector<uint32_t>& itemBlock, uint32_t rowSlots,
+    uint32_t spanBlocks, uint32_t maxShift, std::vector<uint32_t>& itemToPair,
+    std::vector<uint8_t>& itemToRow, std::vector<uint8_t>& itemToShift,
+    std::vector<uint32_t>& pairMinBlock,
+    std::vector<uint32_t>& pairMaxBlock) {
+  checkPairInput(itemBin, itemBlock, rowSlots, spanBlocks);
+  if (maxShift >= rowSlots || maxShift > 255) {
+    throw std::invalid_argument("invalid column shift");
+  }
+  resetPairOutput(itemBin.size(), itemToPair, itemToRow, pairMinBlock,
+                  pairMaxBlock);
+  itemToShift.assign(itemBin.size(), 0);
+  if (itemBin.empty()) return 0;
+  const uint32_t last = *std::max_element(itemBlock.begin(), itemBlock.end());
+  std::vector<std::vector<uint32_t>> items(size_t(last) + 1);
+  for (size_t i = 0; i < itemBin.size(); ++i) {
+    items[itemBlock[i]].push_back(static_cast<uint32_t>(i));
+  }
+  // cursor[row * rowSlots + col]: first pair this lane has not used yet.
+  std::vector<uint32_t> cursor(size_t(rowSlots) * 2, 0);
+  uint32_t firstActive = 0;
+  for (uint32_t block = 0; block <= last; ++block) {
+    while (firstActive < pairMinBlock.size() &&
+           uint64_t(pairMinBlock[firstActive]) + spanBlocks <= block) {
+      ++firstActive;
+    }
+    for (uint32_t item : items[block]) {
+      const uint32_t bin = itemBin[item];
+      uint32_t bestPair = UINT32_MAX, bestLane = 0, bestShift = 0;
+      uint8_t bestRow = 0;
+      for (uint32_t d = 0; d <= maxShift; ++d) {
+        const uint32_t col = (bin + rowSlots - d) % rowSlots;
+        for (uint8_t row = 0; row < 2; ++row) {
+          const uint32_t lane = uint32_t(row) * rowSlots + col;
+          const uint32_t pair = std::max(cursor[lane], firstActive);
+          if (pair < bestPair) {
+            bestPair = pair; bestLane = lane; bestShift = d; bestRow = row;
+          }
+        }
+      }
+      if (bestPair == pairMinBlock.size()) {
+        pairMinBlock.push_back(block);
+        pairMaxBlock.push_back(block);
+      }
+      itemToPair[item] = bestPair;
+      itemToRow[item] = bestRow;
+      itemToShift[item] = static_cast<uint8_t>(bestShift);
+      pairMaxBlock[bestPair] = block;
+      cursor[bestLane] = bestPair + 1;
+    }
+  }
+  return static_cast<uint32_t>(pairMinBlock.size());
+}
+
 uint32_t SspmtSender::sequencePairsOptimal(
     const std::vector<uint32_t>& itemBin,
     const std::vector<uint32_t>& itemBlock, uint32_t rowSlots,
@@ -297,8 +354,131 @@ uint32_t SspmtSender::sequencePairsOptimal(
       numBlocks, span, itemToPair, pairMinBlock, pairMaxBlock);
 }
 
+long double sspmtParams::twoTierOverflowLogBound(u64 queryCount,
+                                                 u64 okvsLength, u32 spanBlocks,
+                                                 u32 mainLayerCount,
+                                                 u32 overflowLayerCount,
+                                                 u32 shift) const {
+  const uint64_t H = heNumSlots / 2;
+  if (!H || okvsLength % H || bandWidth == 0 || bandWidth > okvsLength ||
+      !mainLayerCount || !overflowLayerCount || shift + 1 >= H) {
+    throw std::invalid_argument("invalid two-tier geometry");
+  }
+  const uint32_t b = static_cast<uint32_t>(okvsLength / H);
+  const uint32_t z = std::min(spanBlocks, b);
+  const long double rate = static_cast<long double>(queryCount) /
+                           static_cast<long double>(okvsLength - bandWidth + 1);
+  constexpr uint32_t maxArrivals = 48, maxOverflow = 320;
+  std::vector<long double> arrive(maxArrivals);
+  long double arriveTail = 1.0L;  // upper bound on Pr(count >= maxArrivals)
+  {
+    long double term = std::exp(-rate), sum = 0.0L;
+    for (uint32_t a = 0; a < maxArrivals; ++a) {
+      arrive[a] = term;
+      sum += term;
+      term *= rate / (a + 1);
+    }
+    // Geometric domination of the remaining Poisson terms.
+    arriveTail = term / (1.0L - rate / (maxArrivals + 1));
+    (void)sum;
+  }
+  // Window j covers blocks [start_j, start_j + z) with
+  // start_j = floor(j (b + z - 1) / Lm) - (z - 1).
+  std::vector<uint32_t> opens(b, 0), closes(b + z + 1, 0);
+  uint32_t maxActive = 0;
+  for (uint32_t j = 0; j < mainLayerCount; ++j) {
+    const int64_t start =
+        int64_t(uint64_t(j) * (b + z - 1) / mainLayerCount) - int64_t(z - 1);
+    ++opens[start < 0 ? 0 : start];
+    ++closes[start + z];
+  }
+  {
+    uint32_t active = 0;
+    for (uint32_t y = 0; y < b; ++y) {
+      active += opens[y];
+      active -= closes[y];
+      maxActive = std::max(maxActive, active);
+    }
+  }
+  const uint32_t states = 2 * maxActive + 1;
+  // P[u][o]: u used slots among the active windows, o overflow so far.
+  std::vector<long double> P(size_t(states) * maxOverflow, 0.0L), Q;
+  P[0] = 1.0L;
+  long double dropped = 0.0L;
+  uint32_t active = 0;
+  for (uint32_t y = 0; y < b; ++y) {
+    for (uint32_t e = 0; e < closes[y]; ++e) {
+      // The earliest window closes: its (at most two) used slots leave.
+      Q.assign(P.size(), 0.0L);
+      for (uint32_t u = 0; u < states; ++u) {
+        const uint32_t nu = u >= 2 ? u - 2 : 0;
+        for (uint32_t o = 0; o < maxOverflow; ++o) {
+          Q[size_t(nu) * maxOverflow + o] += P[size_t(u) * maxOverflow + o];
+        }
+      }
+      P.swap(Q);
+      --active;
+    }
+    active += opens[y];
+    const uint32_t cap = 2 * active;
+    Q.assign(P.size(), 0.0L);
+    for (uint32_t u = 0; u <= cap; ++u) {
+      const long double* row = &P[size_t(u) * maxOverflow];
+      long double mass = 0.0L;
+      for (uint32_t o = 0; o < maxOverflow; ++o) mass += row[o];
+      if (mass == 0.0L) continue;
+      dropped += arriveTail * mass;
+      for (uint32_t a = 0; a < maxArrivals; ++a) {
+        const uint32_t nu = std::min(u + a, cap);
+        const uint32_t over = u + a - nu;
+        long double* out = &Q[size_t(nu) * maxOverflow];
+        for (uint32_t o = 0; o < maxOverflow; ++o) {
+          if (o + over < maxOverflow) out[o + over] += arrive[a] * row[o];
+          else dropped += arrive[a] * row[o];
+        }
+      }
+    }
+    P.swap(Q);
+  }
+  std::vector<long double> pmf(maxOverflow, 0.0L);
+  for (uint32_t u = 0; u < states; ++u) {
+    for (uint32_t o = 0; o < maxOverflow; ++o) {
+      pmf[o] += P[size_t(u) * maxOverflow + o];
+    }
+  }
+  // log E[exp(theta O')] on a grid; a truncated column counts as O' = 0.
+  constexpr uint32_t grid = 240;
+  std::vector<long double> theta(grid), logMgf(grid);
+  for (uint32_t i = 0; i < grid; ++i) {
+    theta[i] = 0.01L * (i + 1);
+    long double sum = dropped;
+    for (uint32_t o = 0; o < maxOverflow; ++o) {
+      sum += pmf[o] * std::exp(theta[i] * o);
+    }
+    logMgf[i] = std::log(sum);
+  }
+  const auto chernoff = [&](uint64_t columns, uint64_t limit) {
+    long double best = 0.0L;  // probabilities are clipped at one
+    for (uint32_t i = 0; i < grid; ++i) {
+      best = std::min(best, columns * logMgf[i] - theta[i] * (limit + 1));
+    }
+    return std::exp(best);
+  };
+  const uint64_t capacity = 2ULL * overflowLayerCount;
+  long double arcs = 0.0L;
+  for (uint64_t k = 1; k + shift <= H; ++k) {
+    arcs += chernoff(k, capacity * (k + shift));
+  }
+  const long double total =
+      H * arcs + chernoff(H, capacity * H) + H * dropped;
+  return std::log(2.0L * total);
+}
+
 u32 sspmtParams::resolveOutputBudget(u64 queryCount, u64 okvsLength,
                                     u32 spanBlocks) const {
+  if (!layerBudget && twoTierActive(queryCount)) {
+    return mainLayers + overflowLayers;
+  }
   return useIntervalPairBudget
       ? resolveIntervalBudget(queryCount, okvsLength, spanBlocks, 2)
       : resolvePairBudget(queryCount, okvsLength, spanBlocks);
