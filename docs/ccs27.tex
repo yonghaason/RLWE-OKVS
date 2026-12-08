@@ -46,6 +46,10 @@
 %%
 \documentclass[sigconf,anonymous]{acmart}
 \usepackage{kotex}
+% Show a placeholder while a figure file is missing from the local checkout.
+\newcommand{\paperfigure}[2][]{%
+  \IfFileExists{#2}{\includegraphics[#1]{#2}}{\fbox{\strut\quad?\quad}}%
+}
 \usepackage{bm}       % for bold math
 \usepackage{mathtools}
 \usepackage{algorithm}
@@ -448,14 +452,14 @@ Its columns correspond to $N$ entries of $\vec p$, packed in order into one ciph
     % 왼쪽 그림
     \begin{subfigure}[h]{0.23\textwidth}
         \centering
-        \includegraphics[width=\textwidth]{images/RB matrix2.jpg}
+        \paperfigure[width=\textwidth]{images/RB matrix2.jpg}
         \caption{(Diagonalized) Random bands}
     \end{subfigure}
     \hfill
     % 오른쪽 그림
     \begin{subfigure}[h]{0.23\textwidth}
         \centering
-        \includegraphics[width=\textwidth]{images/RSB matrix2.jpg}
+        \paperfigure[width=\textwidth]{images/RSB matrix2.jpg}
         \caption{(Diagonalized) Random spaced bands}
     \end{subfigure}
     \caption{Under our RSB matrix definition based on the column permutation, each row boundary cross of the $N$-spacing band induces one right shift. This is represented as a green super-diagonal in (b).}
@@ -495,7 +499,7 @@ the boundary and interior slots.
 %%%%%%%%%%%%%%%%%%%fig%%%%%%%%%%%%%%%%%%
 \begin{figure}[h]
     \centering
-    \includegraphics[width=0.45\textwidth]{images/BGV packing.png}
+    \paperfigure[width=0.45\textwidth]{images/BGV packing.png}
     \caption{The column rotation cyclically shifts each row one slot to the left, while the row swap exchanges the two rows.}
     \label{fig:BGV packing}
 \end{figure}
@@ -517,7 +521,7 @@ We construct the spacing of the RB matrix and pack its diagonals to match the tw
 %%%%%%%%%%%%%%%%%%%fig%%%%%%%%%%%%%%%%%%
 \begin{figure}[h]
     \centering
-    \includegraphics[width=0.4\textwidth]{images/rsb_block_packing.png}
+    \paperfigure[width=0.4\textwidth]{images/rsb_block_packing.png}
     \caption{Structure and packing of an $N\times N$ block after $H$-spacing. In a BGV ciphertext, the top row holds the first $H$ packed entries of the encoding vector and the bottom row holds the next $H$. Products from the blue blocks are already in the correct rows. For the orange blocks, one row swap after multiplication moves the $B_{10}$ products to the bottom row and the $B_{01}$ products to the top row.}
     \label{fig:rsb-block-packing}
 \end{figure}
@@ -542,19 +546,19 @@ We construct the spacing of the RB matrix and pack its diagonals to match the tw
     \centering
     \begin{subfigure}[t]{0.26\textwidth}
         \centering
-        \includegraphics[width=\linewidth,height=\seqfigheight,keepaspectratio]{images/seq1.png}
+        \paperfigure[width=\linewidth,height=\seqfigheight,keepaspectratio]{images/seq1.png}
         \caption{Original Random Spaced Matrix}
         \label{fig:sequencing_overview_a}
     \end{subfigure}\hfill
     \begin{subfigure}[t]{0.465\textwidth}
         \centering
-        \includegraphics[width=\linewidth,height=\seqfigheight,keepaspectratio]{images/seq2.png}
+        \paperfigure[width=\linewidth,height=\seqfigheight,keepaspectratio]{images/seq2.png}
         \caption{Diagonal $m\times m$ matrices}
         \label{fig:sequencing_overview_b}
     \end{subfigure}\hfill
     \begin{subfigure}[t]{0.25\textwidth}
         \centering
-        \includegraphics[width=\linewidth,height=\seqfigheight,keepaspectratio]{images/seq3.png}
+        \paperfigure[width=\linewidth,height=\seqfigheight,keepaspectratio]{images/seq3.png}
         \caption{Block-diagonal $N\times m$ matrices}
         \label{fig:sequencing_overview_c}
     \end{subfigure}
@@ -885,7 +889,7 @@ resolve this alignment issue.
 
 \begin{figure}[ht]
   \centering
-  \includegraphics[width=\linewidth]{images/rsb_h_shift.pdf}
+  \paperfigure[width=\linewidth]{images/rsb_h_shift.pdf}
   \caption{A diagonalized $H\times m$ submatrix with $H=4$,
     $m=16$, and $w=3$.
     Dashed lines mark the main diagonal of each $H\times H$ block.
@@ -3099,7 +3103,7 @@ At $n=2^{20}$, our ssPMT is faster than the online-optimized protocol of~\cite{W
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 \bibliographystyle{ACM-Reference-Format}
-\bibliography{mybibliography}
+\bibliography{mybib}
 
 \appendix
 
@@ -3179,21 +3183,21 @@ Finally, to seek the parameters for our implementation~\Cref{sec:performance}, w
     % ------- 1st row -------
     \begin{subfigure}[htbp]{0.32\textwidth}
         \centering
-        \includegraphics[width=\textwidth]{images/1.05comp.png}
+        \paperfigure[width=\textwidth]{images/1.05comp.png}
         \caption{Failure probability for $\varepsilon = 0.05$}
         \label{fig:ratio-1.05}
     \end{subfigure}
     \hfill
     \begin{subfigure}[h]{0.32\textwidth}
         \centering
-        \includegraphics[width=\textwidth]{images/1.1comp.png}
+        \paperfigure[width=\textwidth]{images/1.1comp.png}
         \caption{Failure probability for $\varepsilon = 0.1$}
         \label{fig:ratio-1.1}
     \end{subfigure}
     \hfill
     \begin{subfigure}[h]{0.32\textwidth}
         \centering
-        \includegraphics[width=\textwidth]{images/1.3comp.png}
+        \paperfigure[width=\textwidth]{images/1.3comp.png}
         \caption{Failure probability for $\varepsilon = 0.3$}
         \label{fig:ratio-1.15}
     \end{subfigure}
@@ -3256,14 +3260,14 @@ For example, the second row starting point $i=9$ in RB matrix corresponds to $(i
     %%%%%
     \begin{subfigure}[b]{0.23\textwidth}
         \centering
-        \includegraphics[width=\textwidth]{images/1.png}
+        \paperfigure[width=\textwidth]{images/1.png}
         \caption{Random band matrix}\label{fig:RBa}
     \end{subfigure}
     \hfill
     %%%%
     \begin{subfigure}[b]{0.23\textwidth}
         \centering
-        \includegraphics[width=\textwidth]{images/2.png}
+        \paperfigure[width=\textwidth]{images/2.png}
         \caption{Random spaced band matrix}\label{fig:PermutedRSB}
     \end{subfigure}
     \caption{Structural comparison between a RB matrix and RSB matrix under the column permutation $\pi_N$.}
@@ -3283,15 +3287,15 @@ This is because it collides with the first row in $\mat{\bar{M}}_1$, and cannot 
     \begin{subfigure}[c]{0.48\textwidth}
      \vspace{0pt}
         \centering
-        \includegraphics[width=\textwidth]{images/our seq1.JPG}
+        \paperfigure[width=\textwidth]{images/our seq1.JPG}
         \vspace{5pt}
         % \caption{The second row starts a new layer, as it fits in no existing layer.}
     \end{subfigure}\hfill
     \begin{subfigure}[c]{0.48\textwidth}
      \vspace{0pt}
         \centering
-        \includegraphics[width=0.61\textwidth]{images/our seq2.JPG}
-        \includegraphics[width=0.37\textwidth]{images/our seq3.JPG}
+        \paperfigure[width=0.61\textwidth]{images/our seq2.JPG}
+        \paperfigure[width=0.37\textwidth]{images/our seq3.JPG}
         \vspace{5pt}
     \end{subfigure}\hfill
     \caption{Our compact sequencing process.}
