@@ -72,7 +72,8 @@
 \algnewcommand{\InlineComment}[1]{\hspace{1em}\(\triangleright\) #1}
 
 % Use the native ACM paragraph heading and preserve existing call sites.
-\newcommand{\paragrap}[1]{\paragraph{#1}}
+% run-in heading: no indent, bold (replaces the italic, indented \paragraph of acmart)
+\newcommand{\paragrap}[1]{\par\addvspace{\smallskipamount}\noindent\textbf{#1.}\hspace{0.5em}\ignorespaces}
 
 % \usepackage{titlesec}
 % \titleformat{\paragraph}[runin]
@@ -109,6 +110,7 @@
 
 \newcommand{\red}[1]{{\color{red}#1}}
 \newcommand{\blue}[1]{{\color{blue}#1}}
+\newcommand{\magenta}[1]{{\color{magenta}#1}} % text written by Claude
 
 
 
@@ -198,15 +200,22 @@
 
 \textbf{Todo}
 \begin{itemize}
-    \item 알고리즘 형식으로 수정
+    \item (진행중) 4장 rotation 버전 내용으로 수정 및 알고리즘 수정, 서술 디테일 깊이 고민
+    \item 5장 HWY+26 형식으로 프로토콜 수정(functionality 정의 및 프로토콜 서술)
+    \item 5장 PSO 프로토콜들 증명
     \item union bound로 correctness 수정
     \item Column permutation은 full rank랑 obliviousness보존돤다고 remark 수준으로 작성
+    \item sspmt 프로토콜 증명에 correctness와 security 반영하여 수정
+    \item Technical overview 수정
+    \item \sout{PSO 프로토콜 설명 본문으로 가져오기} \blue{5.3절로 가져옴 + 6절에 PSO 성능 배치}, PSO 프로토콜 설계 framework 적당히 어필되도록 서술
+    \item \magenta{[merge 12/9] Overleaf 판과 로컬 판을 합침. 6절의 PSU, PSI 연산 문단은 새 표(HWY+26 행 포함) 기준으로 다시 써야 함. HWY+26 수치는 기본 batch 측정값이고, WCS 통신량은 표마다 MB/MiB 환산이 다름.}
+    \item \magenta{[표기 12/9] 집합 이름을 WCS+26, HWY+26과 같게 바꾸기로 함: sender가 $X=(x_1,\dots,x_{n_x})$, receiver가 $Y$, 판정은 $\mathbf 1[x_i\in Y]$. 지금은 반대(sender $Y$, receiver $X$, $\mathbf 1[y_j\in X]$)임. 본문이 굳은 뒤 한 번에 바꿈. 바꿀 것: $X,Y$, $x_i,y_j$, $n_x,n_y$, $\vec b_X,\vec b_Y$ (functionality 상자, 2절, 5--6절, 그림, 증명, 평가 표). 주의: RLWE 쪽의 다항식 변수 $X$는 그대로 두어야 하므로 일괄 치환 금지, 현지와 시점 맞춰서 진행.}
 \end{itemize}
 \newpage
 %%
 %% The "title" command has an optional parameter,
 %% allowing the author to define a "short title" to be used in page headers.
-\title[Private Set Union from Homomorphic OKVS Decoding]{Private Set Union from Homomorphic OKVS Decoding}
+\title[Private Set Operations from Homomorphic OKVS Decoding]{Private Set \texorpdfstring{\magenta{Operations}}{Operations} from Homomorphic OKVS Decoding}
 % \title{Batch-Decodable RLWE-Based Oblivious Key-Value Stores and Application to Private Set Union}
 
 
@@ -259,7 +268,7 @@ Private set operations (PSOs) compute set functions on private inputs. A common 
 In this work, we propose a substantially faster ssPMT protocol leveraging RLWE encryption.
 Our starting point is the Oblivious Key-Value Store (OKVS) based RPMT framework of Zhang et al.~(USENIX Security~2023), whose direct adaptation to RLWE is obstructed by the batching structure of RLWE encryption. To address this, we co-design a batching-friendly variant of OKVS and a homomorphic batched decoding procedure tailored to its structure, requiring minimal, lightweight homomorphic operations.
 
-For sets of size $n=2^{20}$, our ssPMT reduces total communication by a factor of $21.68$ compared with Wu et al.~(IEEE S\&P~2026). Across four network settings from 10\,Gbps to 10\,Mbps, the total runtime speedup ranges from $4.37\times$ to $23.00\times$.
+For sets of size $n=2^{20}$, our ssPMT \magenta{reduces total communication by a factor of $33.59$ compared with Wu et al.~(IEEE S\&P~2026). Across four network settings from 10\,Gbps to 10\,Mbps, the total runtime speedup ranges from $5.32\times$ to $38.60\times$.}
 \end{abstract}
 
 %%
@@ -309,7 +318,7 @@ For sets of size $n=2^{20}$, our ssPMT reduces total communication by a factor o
 %%
 %% Keywords. The author(s) should pick words that accurately describe
 %% the work being presented. Separate the keywords with commas.
-\keywords{Oblivious Key-Value Stores, Private Set Union, Ring Learning with Errors}
+\keywords{\magenta{Private Set Operations, Secret-Shared Private Membership Test,} Oblivious Key-Value Stores, Ring Learning with Errors}
 
 
 % \received{}
@@ -323,59 +332,39 @@ For sets of size $n=2^{20}$, our ssPMT reduces total communication by a factor o
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%%%%%%%%%%%%%%%%Intro%%%%%%%%%%%%%%%%%%%%%%%
 \section{Introduction} \label{sec:introduction}
-Private set operations (PSOs) allow two parties to compute set-theoretic functionalities on their private inputs without revealing additional information beyond the prescribed output. One framework that has shaped much of the development of PSO protocols is the reverse private set membership test (RPMT) framework~\cite{KRTW19}, in which the party holding a set $X$ obtains the membership bit \(\vec{1}(y\in X)\) for each element \(y\) held by the other party, which receives no output. RPMT constructions have been continuously developed because the resulting membership vector can be combined with oblivious transfer (OT) or secure-computation modules to construct various PSO protocols~\cite{ZCL+23,CZZ+24}.
+Private set operations (PSOs) allow two parties to compute set-theoretic functionalities on their private inputs without revealing additional information beyond the prescribed output. \magenta{Besides private set intersection (PSI), they include private set union (PSU) and functions of the intersection such as its cardinality (PSI-Cardinality), a sum over associated values (PSI-Sum), and a threshold test on its size (PSI-Threshold).}
 
-However, in RPMT-based PSO protocols, the party holding $X$ obtains an intermediate membership indication vector before the PSO protocol terminates. Consequently, that party can learn at least the intersection cardinality before obtaining the prescribed output, and such intermediate information leakage was identified as \emph{during-execution leakage} (DEL) in \cite{JSZG24}.\footnote{\cite{PGT26} argued that enhanced PSU and standard PSU are equivalent in the semi-honest setting, but \cite[Appendix~B]{JSZG24} subsequently rebutted this equivalence claim.} Enhanced PSU protocols have been proposed to prevent such DEL~\cite{JSZG24,TBZ+25}.
+\magenta{A common building block of PSO protocols is the reverse private membership test (RPMT)~\cite{KRTW19,ZCL+23,CZZ+24}, in which the party holding a set $X$ obtains the membership bit \(\vec{1}(y\in X)\) for each element \(y\) of the other party. However, this party thereby learns at least the intersection cardinality before the protocol terminates. Such intermediate leakage was identified as \emph{during-execution leakage} (DEL) in \cite{JSZG24}.}\footnote{\cite{PGT26} argued that enhanced PSU and standard PSU are equivalent in the semi-honest setting, but \cite[Appendix~B]{JSZG24} subsequently rebutted this equivalence claim.} \magenta{In response, enhanced PSU protocols~\cite{JSZG24,TBZ+25} and, more generally, protocols built on the secret-shared private membership test (ssPMT)~\cite{LG23} and its variants~\cite{DZBC25,WCS+26,HWY+26} have been proposed. Instead of revealing the membership bit to one party, an ssPMT gives the two parties secret shares of it, which can then be passed to a subsequent OT or secure-computation step. Most of these constructions follow the cuckoo-hashing-based paradigm of circuit-PSI~\cite{PSTY19}.\footnote{These works do not state this relation explicitly. \Cref{app:decomposition} gives the correspondence.}}
 
-Meanwhile, beyond PSU, the question of constructing a DEL-secure framework for PSOs naturally arises, and the secret-shared membership test (ssPMT)~\cite{LG23,WCS+26} has attracted attention.
 % \footnote{In fact, \cite{WCS+26} introduce the permuted-batch ssPMT, which incorporates a permutation phase. To keep the concepts simple, we uniformly use the term ssPMT.} 
-Instead of directly revealing the membership bit $\vec 1(y\in X)$ to one party, ssPMT outputs XOR shares \(b_S\) and \(b_R\) such that $b_S \oplus b_R = \vec 1(y\in X).$
-Thus, each share alone hides the membership bit. In addition to this security advantage, ssPMT also has a functional advantage over RPMT, which inevitably reveals the intersection cardinality to one party. The two shares can be passed to a subsequent PSO or generic secure-computation module without revealing the membership bits to either party.
-
-The ssPMT proposed by \cite{WCS+26} achieves a highly efficient online phase, but requires a substantial offline phase. Moving expensive operations to an input-independent offline phase is useful for reducing online latency, but this offline phase is not a one-time setup that can be reused across multiple executions. The correlated state generated offline is consumed once in each PSO execution and must therefore be regenerated and communicated for every new execution. Consequently, the total communication and computation costs required per execution remain large, leaving substantial room for improvement from a practical perspective.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Our Contributions}
-Our goal is to replace the expensive elliptic-curve core in membership testing based on oblivious key-value stores (OKVS) with a much lighter ring learning with errors (RLWE) based one.
-Our starting point is the RPMT framework of Zhang et al.~\cite{ZCL+23}, whose core operation is OKVS decoding over ElGamal-encrypted state.
-% Their construction encrypts each value separately before OKVS encoding. We first encode the values and then encrypt blocks of the encoding. 
-The main challenge in adapting their framework is the batching property of RLWE-based encryption: multiple messages are encrypted into a single ciphertext, which hinders direct, row-wise homomorphic decoding of conventional OKVS constructions. 
-To overcome this without incurring the high rotation overhead of generic homomorphic matrix--vector multiplication (e.g.,~\cite{HS18}), we co-design a batching-friendly OKVS matrix and a structure-tailored homomorphic decoding procedure.
+\magenta{In this work, we present a new ssPMT that departs from this paradigm, based on RLWE homomorphic OKVS decoding, and PSO protocols built on it.}
 
-\paragrap{Batching-friendly homomorphic OKVS decoding}
-We present \emph{RSB-OKVS}, a batching-friendly variant of Random-Band OKVS~\cite{BPSY23} tailored to the SIMD layout of RLWE encryption.
-Concretely, we construct RSB-OKVS by applying a column permutation, equivalently a linear transformation, to the original RB matrix. This preserves the encoding procedure and failure-probability analysis of RB-OKVS, while restructuring the decoding pattern so that it aligns with RLWE batching.
-By our efficient sequencing technique and homomorphic batched decoding procedure for RSB-OKVS, we
-resolve the above problems and allow OKVS decoding to be evaluated efficiently using lightweight slot-wise homomorphic operations with only the ciphertexts encrypting the packed OKVS encoding and two reusable rotation keys.
+\paragrap{\magenta{ssPMT from homomorphic OKVS decoding}}
+\magenta{Our construction builds on the framework of Zhang et al.~\cite{ZCL+23}, which decodes an oblivious key-value store (OKVS) over ElGamal-encrypted state, and replaces its heavy elliptic-curve core with a much lighter one based on ring learning with errors (RLWE).
+However, this is not merely a switch of the encryption scheme: RLWE-based encryption packs multiple messages into a single ciphertext, and the technical core of this work is a new homomorphic decoding procedure that accounts for this packing, applied to a batching-friendly modification of the state-of-the-art random-band OKVS~\cite{BPSY23}.}
 
-\paragrap{Private set operations without permutation}
-Our ssPMT outputs the membership shares in a public layout, in the same manner as circuit-PSI. \Cref{sec:pso} derives PSI-Cardinality, PSI-Sum, and PSI-Threshold from these shares with one OT per position and no permutation, following the practice of the circuit-PSI literature. Only PSU applies a permutation to the shares.
+\paragrap{\magenta{Relaxed ssPMT}}
+\magenta{As a side contribution, we revisit the ssPMT functionality with respect to the order of its output shares. The ssPMT of \cite{LG23} returns the shares in the input order, and the PSO framework of \cite{WCS+26} applies a secret permutation to them. However, most PSOs need neither, and we call the functionality without a requirement on the order a \emph{relaxed ssPMT}.\footnote{This functionality coincides exactly with circuit-PSI~\cite{PSTY19,RS21} without payloads, on whose shares functions of the intersection are computed without a permutation. We nevertheless call it a relaxed ssPMT to indicate its relation to the ssPMT.}}
 
 \paragrap{Implementation and Performance}
 We implement our ssPMT and the resulting PSO protocols, and evaluate them for set sizes $2^{16}$--$2^{22}$ over networks ranging from 10~Gbps to 10~Mbps.
-At $n=2^{20}$, compared with the DEL-free PSO framework of \cite{WCS+26}, our ssPMT reduces total communication from $3738.84$~MB to $172.45$~MB, a $21.68\times$ reduction. It also achieves $4.37\times$--$23.00\times$ total-runtime speedups. For complete PSU, including permutation and sharing and OT, our protocol reduces communication from $3778.18$~MB to $199.29$~MB, an $18.96\times$ reduction, and achieves $3.43\times$--$19.48\times$ speedups. \cite{WCS+26} optimizes online latency through costly single-use preprocessing. For ssPMT, this preprocessing sends $3{,}607.71$~MB in~\cite{WCS+26} and $28.25$~MB in ours. Our online phase sends $13.07$~MB more, but finishes sooner on all four networks, taking $2.80$ versus $4.13$~s on LAN and $114.90$ versus $116.10$~s at 10~Mbps.
+At $n=2^{20}$, compared with the DEL-free PSO framework of \cite{WCS+26}, our ssPMT \magenta{reduces total communication from $3920.46$~MB to $116.72$~MB, a $33.59\times$ reduction, and achieves $5.32\times$--$38.60\times$ total-runtime speedups.} \magenta{Adding a permutation on top of our relaxed ssPMT gives a PSU protocol, which reduces communication from $3961.71$~MB to $141.00$~MB, a $28.10\times$ reduction, and achieves $4.17\times$--$30.68\times$ speedups.} \cite{WCS+26} optimizes online latency through costly single-use preprocessing. For ssPMT, this preprocessing sends $3{,}607.71$~MB in~\cite{WCS+26} \magenta{and $4.85$~MB in ours, and our online phase also finishes sooner on all four networks, taking $3.97$ versus $4.13$~s on LAN and $76.93$ versus $116.10$~s at 10~Mbps.}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%% sec2 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Technical Overview}
-\label{sec:overview}
-This section provides a technical overview of the main part of our new construction of secret-shared private membership test (ssPMT), whose simplified definition is given as \Cref{fig:simple-ss}, using OKVS and RLWE-batched PKE.
+\label{sec:overview}\label{sec:tech_overview}
+
+\subsection{\texorpdfstring{\magenta{Encrypted Membership Test}}{Encrypted Membership Test}}\label{subsec:overview-rlwe}
+\magenta{This section gives a technical overview of the main part of our construction of the relaxed ssPMT, using OKVS and RLWE-batched PKE.}
 
 We begin with the encrypted membership test of Zhang et al.~\cite{ZCL+23} and explain how to instantiate its ssPMT adaptation with packed RLWE encryption. We then identify the alignment problem in batched OKVS
 decoding and derive a matrix layout that needs few homomorphic rotations.
 Finally, we explain why the number of returned ciphertexts must be padded.
 
-\begin{figure}[htbp]
-\centering
-\fbox{%
-\begin{minipage}{0.95\linewidth}
-\textbf{Parameters:} Sender $\mathcal{S}$, Receiver $\mathcal{R}$, set sizes $n_y$ and $n_x$.\\
-\textbf{Input:} $X\subset\{0,1\}^*$ of $\receiver$, and $Y = \{y_i\} \subset\{0,1\}^*$ of $\sender$\\
-\textbf{Functionality:} Define $\vec b = (\vec 1(y_i \in X))_{i \in [n_y]}$, and return $\vec b_\sender$ and $\vec b_\receiver$ to each party such that $\vec b_\sender \oplus \vec b_\receiver = \vec b$.
-\end{minipage}
-}
-\caption{(Simplified) Ideal functionality $\mathcal{F}_{\mathsf{ssPMT}}$.}
-\label{fig:simple-ss}
-\end{figure}
 
 
 \paragrap{Review of ZCLZL encrypted PMT}
@@ -572,7 +561,7 @@ We achieve only a constant-factor computational overhead compared to the ideally
 
 
 \subsection{Padding Sequencing Outputs}
-The random-spaced-band transformation and matrix sequencing described above enable an efficient homomorphic evaluation of $\mat M\vec p$. In other words, they provide an RLWE-based realization of the encrypted OKVS decoding step 3 in \Cref{fig:zcl_pke_framework}. However, sequencing introduces a new security issue absent from the entry-wise ElGamal instantiation, which must be resolved to complete the ssPMT construction.
+The random-spaced-band transformation and matrix sequencing described above enable an efficient homomorphic evaluation of $\mat M\vec p$. In other words, they provide an RLWE-based realization of the encrypted OKVS decoding step 3 in \Cref{fig:zcl_pke_framework}. However, sequencing introduces a new security issue absent from the entry-wise ElGamal instantiation, which must be resolved to complete the \magenta{relaxed} ssPMT construction.
 
 The query matrix $\mat M$, whose rows are generated from the sender's input $Y$, is partitioned by the sequencing
 algorithm into $L$ layer matrices of dimension $N\times m$.
@@ -583,6 +572,72 @@ also depend on the sender's input. Therefore, returning exactly these $L$ cipher
 To hide the input-dependent layer count, we set an upper bound $L'$ derived only from public parameters of $L$, and let the sender pad the resulting ciphertexts up to $L'$ ciphertexts.\footnote{This follows the same high-level rationale as cuckoo-hashing-based protocols that choose a fixed public capacity so that the hashing overflow probability is below $2^{-40}$.} 
 This clearly incurs larger return communication and more equality tests, but does not affect the main homomorphic decoding cost, which depends only on the actual number of layers $L$. 
 The concrete choice of $L'$ is analyzed in \Cref{lemma:Lprime}.
+
+\subsection{\texorpdfstring{\magenta{The Relaxed ssPMT Functionality}}{The Relaxed ssPMT Functionality}}\label{sec:framework}
+\magenta{The sequencing above determines the position of each result, and the output shares therefore do not follow the input order. We formalize this output as the relaxed ssPMT of \Cref{fig:F-sspmt}, and \Cref{fig:output-order} compares it with the existing functionalities. The ssPMT of \cite{LG23,HWY+26} outputs the shares in the order of the sender's input (\Cref{fig:output-order}(a)), and the permuted batch ssPMT (pbssPMT) of \cite{WCS+26} outputs them under a secret permutation chosen by the sender (\Cref{fig:output-order}(b)). In a relaxed ssPMT, a placement map $\phi$ that the sender knows determines the position of each share, and the unused positions hold shares of zero (\Cref{fig:output-order}(c)). The operations of \Cref{sec:pso} other than PSU are computed on these shares directly, and PSU applies a permutation on top. This functionality is the circuit-PSI functionality of \cite[Fig.~9]{RS21} without payloads, and \Cref{app:decomposition} relates the existing ssPMT variants to it.}
+
+\begin{figure}[htbp]
+\centering
+\color{magenta}\captionsetup{font+={color=magenta}}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,
+  cell/.style={draw,minimum width=0.52cm,minimum height=0.40cm,inner sep=0pt,outer sep=0pt},
+  pad/.style={cell,fill=magenta!15},
+  map/.style={-{Stealth[length=1.3mm,width=1.0mm]},line width=0.35pt},
+  hid/.style={map,densely dashed}]
+% (a) input order
+\begin{scope}
+  \foreach \i in {1,...,4}{
+    \node[cell] (aL\i) at (0,{-0.40*(\i+1)}) {$y_\i$};
+    \node[cell] (aR\i) at (1.5,{-0.40*(\i+1)}) {$b_\i$};
+    \draw[map] (aL\i.east)--(aR\i.west);}
+  \node[anchor=north,align=center] at (0.75,-2.75) {(a) Input order\\(ssPMT)};
+\end{scope}
+% (b) secret permutation
+\begin{scope}[xshift=2.8cm]
+  \foreach \i in {1,...,4}{\node[cell] (bL\i) at (0,{-0.40*(\i+1)}) {$y_\i$};}
+  \foreach \p/\t in {1/2,2/4,3/1,4/3}{\node[cell] (bR\p) at (1.5,{-0.40*(\p+1)}) {$b_\t$};}
+  \foreach \i/\p in {1/3,2/1,3/4,4/2}{\draw[hid] (bL\i.east)--(bR\p.west);}
+  \node at (0.75,-0.40) {$\pi$};
+  \node[anchor=north,align=center] at (0.75,-2.75) {(b) Secret permutation\\(pbssPMT)};
+\end{scope}
+% (c) public placement
+\begin{scope}[xshift=5.6cm]
+  \foreach \i in {1,...,4}{\node[cell] (cL\i) at (0,{-0.40*(\i+1)}) {$y_\i$};}
+  \foreach \p/\t/\s in {1/b_2/cell,2/0/pad,3/b_1/cell,4/b_4/cell,5/0/pad,6/b_3/cell}{\node[\s] (cR\p) at (1.5,{-0.40*\p}) {$\t$};}
+  \foreach \i/\p in {1/3,2/1,3/6,4/4}{\draw[map] (cL\i.east)--(cR\p.west);}
+  \node at (0.75,-0.40) {$\phi$};
+  \node[anchor=north,align=center] at (0.75,-2.75) {(c) Public placement\\(relaxed ssPMT)};
+\end{scope}
+\end{tikzpicture}
+\caption{Order of the output shares, where $b_j$ denotes the shares of $\mathbf 1[y_j\in X]$.}
+\label{fig:output-order}
+\Description{Three panels. In the first, each input element maps to the output position with the same index. In the second, the input elements map to permuted positions through a hidden permutation. In the third, four input elements map to four of six output positions through a placement map, and the two unused positions hold zero.}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\color{blue}
+\captionsetup{font+={color=blue}}
+\fbox{%
+\begin{minipage}{0.95\linewidth}
+\small
+{\centering \textbf{\magenta{Functionality $\mathcal F_{\mathsf{rssPMT}}$ (relaxed ssPMT)}}\par}
+\smallskip\hrule height 0.4pt\relax\smallskip
+\textbf{Parameters.} Set sizes $n_x,n_y$, capacity $\ell_b\ge n_y$, and a public placement rule $\mathsf{Reorder}$.
+
+\textbf{Inputs.} $\sender$ supplies a sequence $Y$ of $n_y$ distinct items. $\receiver$ supplies a set $X$ of size $n_x$.
+\begin{enumerate}
+\item Using the public coins for this execution, compute the injection $\phi=\mathsf{Reorder}(Y)$ from $[n_y]$ to $[\ell_b]$.
+\item Initialize $\vec b=0^{\ell_b}$. For each $j\in[n_y]$, set $b_{\phi(j)}=\mathbf1[y_j\in X]$.
+\item Sample $\vec b_Y$ uniformly from $\{0,1\}^{\ell_b}$ and set $\vec b_X=\vec b_Y\oplus\vec b$.
+\end{enumerate}
+\textbf{Outputs.} Give $(\vec b_Y,\phi)$ to $\sender$ and $\vec b_X$ to $\receiver$.
+\end{minipage}%
+}
+\caption{\magenta{Relaxed ssPMT:} secret-shared membership test with sender-known placement.}
+\label{fig:F-sspmt}
+\Description{The functionality places membership bits in a padded vector and gives each party one XOR share. Only the sender also learns the placement map.}
+\end{figure}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Preliminaries}\label{sec:prelim}
@@ -701,135 +756,93 @@ The details of the $(\varepsilon,w)$ parameter-selection methodology of~\cite{BP
 
 
 %%%%%%%%%%%%%%%%
-\subsection{Secret-Shared Private Membership Tests}\label{subsec:sspmt}
-A secret-shared private membership test (ssPMT)~\cite{JSZG24} is a two-party functionality between a sender holding a sequence of distinct elements $Y=(y_1,\cdots,y_{n_y})$ and a receiver holding a set $X$. Its goal is to provide the parties with XOR shares of the membership indicators $\mathbf 1[y_j\in X]$, without revealing the individual
-indicators to either party. The formal functionality used in this paper is given in \Cref{fig:F-sspmt}.
+\subsection{\texorpdfstring{\magenta{Equality Test and Auxiliary Functionalities}}{Equality Test and Auxiliary Functionalities}}\label{subsec:sspmt}
+{\hypersetup{linkcolor=blue}\blue{\Cref{fig:sspmt-auxiliary} specifies the equality test used by ssPMT and the auxiliary functionalities used by the PSO protocols.}}
 
-Circuit-PSI protocols~\cite{PSTY19,RS21,RR22} realize a functionality of the same form, in which the positions of the output shares are the bins of a cuckoo hash table. We use the term ssPMT because it names the output of the primitive. \Cref{sec:pso} discusses the relation further.
-
-\paragrap{Variants of ssPMT}
-The ssPMT functionality appears in the literature in several variants, which differ in how the output shares are ordered.
-The simplest formulation~\cite{LG23} outputs the membership shares in the original order of the sender's input, as in \Cref{fig:F-sspmt}; while conceptually clean, only relatively inefficient constructions of this version are known.
-At the other extreme, the permuted-batch ssPMT of \cite{WCS+26} lets one party additionally inject a secret permutation, so that the shares are output in the permuted order. This variant is designed for the security of the PSO applications built on top; however, realizing it, and in particular the permutation, makes the protocol considerably heavier.
-
-Our formulation lies in between: the output ordering is exposed as an additional public parameter $\mathsf{Reorder}$, which deterministically derives the placement map from the sender's input and public randomness. The output becomes slightly longer, but by not supporting a secret permutation, a much more efficient protocol becomes possible; our main protocol is exactly such an example. Importantly, this variant already suffices for several PSO applications; see \Cref{sec:pso} for details. Except PSU, the overhead is about $O(n)$ numbers of oblivious transfer (OT), whose cost is tiny compared to the ssPMT cost. 
-% Note that, introducing such an output-reordering notion to admit efficient protocols is not so new concept: cuckoo-hashing based protocols~\cite{RS21}, in which the cuckoo hash table generated from the input determines the output shape.
-
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \begin{figure}[htbp]
 \centering
+\color{blue}
+\captionsetup{font+={color=blue}}
 \fbox{%
 \begin{minipage}{0.95\linewidth}
-\textbf{Parameters:}
-Sender $\mathcal S$, receiver $\mathcal R$, set sizes $n_y$ and $n_x$, and an output ordering rule $\mathsf{Reorder}$ that maps the sender's input to an injective placement map $\phi:[n_y]\rightarrow[\ell_b]$, for some $\ell_b > n_y$. \\
-\textbf{Input:}
-\(X\subseteq\{0,1\}^*\) of $\receiver$, $Y=\{y_i\} \subset \{0,1\}^*$ of $\sender$.
-\textbf{Functionality:}
-For $\phi \leftarrow \mathsf{Reorder}(Y)$, define $\vec b \in \{0,1\}^{\ell_b}$ 
-$$ b_k = \begin{cases}
-    \vec1(y_j\in X) & \textrm{~if~} k = \phi(j) \\
-    0 & \textrm{~otherwise,~}\end{cases} $$
-and return $\vec b_\sender$ and $\vec b_\receiver$ for each party s.t. $\vec b_\sender \oplus \vec b_\receiver = \vec b$, and additionally $\phi$ to $\sender$.
-\end{minipage}
+\small
+{\centering \textbf{Functionality $\mathcal F_{\mathsf{ss\mbox{-}peqt}}$}\par}
+\smallskip\hrule height 0.4pt\relax\smallskip
+\textbf{Parameters.} Batch size $s$ and input bit length $a$.
+
+\textbf{Inputs.} $\sender$ supplies $(u_k)_{k\in[s]}$ and $\receiver$ supplies $(v_k)_{k\in[s]}$, each entry an $a$-bit string.
+\begin{enumerate}
+\item Draw independent uniform bits $t_k$.
+\item Give $(t_k)_k$ to $\sender$ and $(t_k\oplus\mathbf1[u_k=v_k])_k$ to $\receiver$.
+\end{enumerate}
+\end{minipage}%
 }
-\caption{Ideal functionality $\mathcal{F}_{\mathsf{ssPMT}}$.}
-\label{fig:F-sspmt}
+\par\smallskip
+\fbox{%
+\begin{minipage}{0.95\linewidth}
+\small
+{\centering \textbf{Functionality $\mathcal F_{\mathsf{ot}}$}\par}
+\smallskip\hrule height 0.4pt\relax\smallskip
+\textbf{Parameter.} Message length $a$.
+
+\textbf{Inputs.} $\sender$ supplies $m_0,m_1\in\{0,1\}^a$ and $\receiver$ supplies $c\in\{0,1\}$.
+
+\textbf{Output.} Give $m_c$ to $\receiver$. The sender receives no output.
+\end{minipage}%
+}
+\par\smallskip
+\fbox{%
+\begin{minipage}{0.95\linewidth}
+\small
+{\centering \textbf{Functionality $\mathcal F_{\mathsf{P\&S}}$}\par}
+\smallskip\hrule height 0.4pt\relax\smallskip
+\textbf{Parameter.} Vector length $s$.
+
+\textbf{Inputs.} $\sender$ supplies a permutation $\pi$ of $[s]$ and $\receiver$ supplies $\vec c\in\{0,1\}^s$.
+\begin{enumerate}
+\item Sample $\vec u$ uniformly from $\{0,1\}^s$.
+\item Give $\vec u$ to $\sender$ and $(u_i\oplus c_{\pi(i)})_{i\in[s]}$ to $\receiver$.
+\end{enumerate}
+\end{minipage}%
+}
+\caption{Auxiliary functionalities. We use fixed-length canonical encodings for field elements and residues. Only the union protocol calls permutation and sharing.}
+\label{fig:sspmt-auxiliary}
+\Description{Three boxes specify secret-shared equality testing, one-out-of-two oblivious transfer, and permutation and sharing.}
 \end{figure}
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
+% \paragrap{Private set operations derived from ssPMT}
+% It is known that ssPMT (or RPMT) easily extends to several private set operations~\cite{PSTY19,CGS22,CZZ+24}; see \Cref{app:pso} for details. 
 
-
-
-
-
-% We write $[n]=\{0,\ldots,n-1\}$ and use zero-based indices throughout. The computational and statistical security parameters are denoted by $\kappa$ and $\lambda$. The receiver $\mathcal R$ holds a set $X$ of size $n_x$, and the sender $\mathcal S$ holds a set $Y=(y_j)_{j\in[n_y]}$ of distinct elements. Vectors and matrices are denoted by bold lowercase and uppercase letters, respectively. The symbol $\odot$ denotes componentwise multiplication. Unless specified otherwise, arithmetic on plaintexts is over the prime field $\mathbb F_p$.
-
-% \subsection{RLWE-based Encryptions and Batching}
-% We use an exact-arithmetic RLWE encryption scheme~\cite{LPR10}, instantiated with BGV~\cite{BGV14}. Let $N$ be a power of two and let $p$ be a prime satisfying $p\equiv1\pmod{2N}$. The plaintext ring $R_p=\mathbb F_p[Z]/(Z^N+1)$ is then isomorphic to $\mathbb F_p^N$. A ciphertext at modulus $q$ consists of two elements of $R_q=\mathbb Z_q[Z]/(Z^N+1)$ and encrypts a vector of $N$ field elements. We use the usual encoding isomorphism between slot vectors and plaintext polynomials; bounds on plaintext coefficients refer to the latter representation.
-
-% \paragraph{Slotwise arithmetic.}
-% For ciphertexts $c_1,c_2$ encrypting $\mathbf v_1,\mathbf v_2$, and a plaintext vector $\mathbf d$, the operations $\mathsf{CtxtAdd}$, $\mathsf{PlainAdd}$, and $\mathsf{PlainMult}$ decrypt to $\mathbf v_1+\mathbf v_2$, $\mathbf v_1+\mathbf d$, and $\mathbf d\odot\mathbf v_1$, respectively, whenever the decryption-noise bound is satisfied. Our evaluation uses these operations and automorphisms, but no ciphertext--ciphertext multiplication.
-
-% \paragraph{Native two-row layout.}
-% Set $H=N/2$. The batching layout is a pair of rows indexed by $(r,u)\in\{0,1\}\times[H]$. We define
-% \[
-%  (\rho\mathbf v)_{r,u}=v_{r,(u+1)\bmod H},\qquad
-%  (\sigma\mathbf v)_{r,u}=v_{1-r,u}.
-% \]
-% Thus $\rho$ rotates both rows by one position and $\sigma$ exchanges the rows. They commute and are implemented by two corresponding automorphisms followed by key switching. The receiver supplies evaluation keys for these two automorphisms. A rotation key is a reusable public evaluation object: supplying two keys does not mean that the evaluation invokes only two rotations in total. In particular, a cyclic shift of a flattened length-$N$ vector is not, in general, one native BGV automorphism.
-
-% For either native permutation $\tau$ and plaintext mask $\mathbf d$, the identity
-% \[
-%  \mathbf d\odot\tau(\mathbf v)
-%  =\tau\bigl(\tau^{-1}(\mathbf d)\odot\mathbf v\bigr)
-% \]
-% allows a permutation to be moved from the input to an accumulated output. The right-hand side requires the corresponding inverse permutation of the plaintext mask. This identity underlies the output-wrap evaluation. Its algebraic correctness does not remove the additional noise introduced by key switching.
-
-% \paragraph{Encryption security and output privacy.}
-% The encryption assumption covers the public key and the two evaluation keys together. We also require circuit privacy for the entire returned ciphertext vector, including its dependence on the receiver's secret key and original encryption randomness. Plaintext masking alone does not provide this property. The protocol uses rerandomization, noise flooding, and a smaller return modulus $q'$; their correctness and joint privacy requirements are stated separately from the algebraic decoding argument.
-
-% \subsection{Oblivious Key-Value Stores}
-% An oblivious key-value store (OKVS)~\cite{GPR+21} encodes a table $T=\{(k_i,v_i)\}_{i\in[n]}$ of distinct keys and field values into a vector $\mathbf p\in\mathbb F_p^m$, where $m\approx(1+\varepsilon)n$. Its decoding algorithm returns $v_i$ on $k_i$ except when encoding fails. Our construction uses the linear correctness of the store; it does not require the encoding itself to hide its key set because the encoding is encrypted before transmission.
-
-% \paragraph{Random-band construction.}
-% Let $D=m-w+1$. The random-band (RB) construction~\cite{BPSY23} associates a key $k$ with a start $a(k)\in[D]$ and a coefficient vector $\mathbf h(k)\in\mathbb F_p^w$. The row $\operatorname{row}(k)\in\mathbb F_p^m$ has coefficient $h_j(k)$ at column $a(k)+j$ and zero elsewhere. In the full-field variant used here, the start and coefficients are modeled as independent random-oracle outputs. A coefficient is allowed to be zero; $w$ is the length of the containing band, not necessarily its number of nonzero entries.
-
-% Encoding solves $\mathbf M\mathbf p=\mathbf v$, where the rows of $\mathbf M$ are the rows associated with the table's keys. Decoding is
-% \[
-%  \operatorname{Decode}(k,\mathbf p)
-%  =\langle\operatorname{row}(k),\mathbf p\rangle
-%  =\sum_{j=0}^{w-1}h_j(k)p_{a(k)+j}.
-% \]
-% The band structure permits efficient elimination and $O(w)$ field operations for a single decoding. Encoding succeeds whenever the key matrix has full row rank. A fixed column permutation preserves this rank condition and transforms an existing solution by the inverse permutation. It therefore preserves the encoding-failure probability of the chosen RB instance, without establishing a new numerical failure bound for the RB parameters themselves.
-
-% The submitted implementation selected full-field widths by fitting failure probabilities in a measurable regime and extrapolating to its target statistical level. We retain that empirical parameter methodology as a baseline and distinguish it from a proved tail bound. An implementation intended to certify an overall failure target must account separately for encoding failure, false matches, sequencing overflow, and decryption failure.
-
-% \subsection{Secret-Shared Private Membership Tests}
-% An ssPMT gives the two parties XOR shares of membership indicators rather than disclosing the indicators to either party~\cite{JSZG24,LG23,WCS+26}. We use the submitted protocol's placement-aware interface. Public parameters specify a deterministic rule $\mathsf{Reorder}$ and an output capacity $\ell_b$. On input $Y$, this rule produces an injective placement map $\phi:[n_y]\rightarrow[\ell_b]$. Define
-% \[
-%  b_k=\begin{cases}
-%   1[y_j\in X],&k=\phi(j),\\
-%   0,&k\notin\operatorname{Im}(\phi).
-%  \end{cases}
-% \]
-% The functionality returns uniformly distributed shares $\mathbf b_Y,\mathbf b_X$ subject to $\mathbf b_Y\oplus\mathbf b_X=\mathbf b$. The sender additionally receives $\phi$; the receiver does not. The public capacity satisfies $\ell_b\geq n_y$. To define the ideal functionality on every random-oracle outcome, if integrated sequencing overflows its capacity, $\mathsf{Reorder}$ uses the canonical placement $\phi(j)=j$; the real protocol aborts on that event, which is charged to its statistical error. On all other outcomes the integrated placement is used. In the new construction, $L$ is the number of actual packed output ciphertexts, $L'$ is a public upper capacity, and $\ell_b=NL'$.
-
-% This interface differs from permuted-batch ssPMT~\cite{WCS+26}, which includes a secret permutation in its output definition. The distinction matters when comparing the costs of intermediate protocols. It also matters for applications: PSI cardinality and weighted sums can be computed on the shares, whereas PSU additionally hides the placement through a suitable oblivious permutation-and-sharing step before releasing selected elements. We retain this application layer from the submitted construction.
-
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%sec4%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{RSB Matrices with Homomorphic Decoding}\label{sec:matrices}\label{sec:rsb}
 This section proposes a variant of the Random Band Oblivious Key-Value Stores (RB-OKVS) construction~\cite{BPSY23} that is compatible with RLWE batching, together with a tailored algorithm for efficient homomorphic OKVS decoding. 
 Specifically, given encryptions of the OKVS encoding vector $\vec p$, the algorithm homomorphically evaluates $\mat M\vec p$ where $\mat M$ is a plain random-band matrix induced by $K=\{k_i\}_{i\in[n]}$.
-More precisely, to obtain the variant RB matrix compatible with batching and the minimal rotation, \Cref{subsec:spacing} introduces a matrix family based on \emph{spacing} random bands by the half of the batching slot size $N/2$. 
+
+To obtain the variant RB matrix compatible with batching and the minimal heavy homomorphic operations, \Cref{subsec:spacing} introduces a matrix family based on \emph{spacing} random bands by the half of the batching slot size $N/2$. 
 Then, \Cref{subsec:sequencing} addresses collisions among starting positions via a sequencing technique that produces multiple matrices, each of which admits an efficient diagonal-block evaluation. Finally, \Cref{subsec:decode} describes how we pack the sequenced matrices and use them for homomorphic OKVS decoding.
 Throughout this section, we assume that the OKVS encoding length $m$ is a multiple of the RLWE slot size $N$.
-% Our decoding procedure has three steps. We first permute the columns of a
-% random-band matrix to match the two rows of BGV slots. We then assign the
-% queries to output ciphertexts, keeping their block positions close together.
-% Finally, we evaluate each output by multiplying the encrypted input blocks
-% by plaintext masks and rotating the accumulated results. The last step is
-% the output-wrap construction: both kinds of key switching take place after
-% the plaintext multiplications.
+
 
 \subsection{Random Spaced Band}\label{subsec:spacing}
+\blue{동형연산에 친화적인 sparse OKVS 행렬을 사용하면, 연산 비용이 큰 rotation 연산 횟수를 효과적으로 최소화할 수 있다. 즉, \cite{BPSY23}과 같이 full rank, Decode correctness를 만족함과 동시에 동형연산에 최적화된 대각행렬꼴을 만족하는 \emph{random spaced band} (RSB) matrix by permuting the columns of an RB matrix에 대한 설명은 as follows.}
+% [merge] English opening of this subsection kept from the local version; the blue note above is the Overleaf rewrite in progress.
 We introduce the \emph{random spaced band} (RSB) matrix family by applying $N/2$-spacing to the columns of RB matrices. Assuming collision-free band starts, a row permutation of the
 $N\times m$ matrix $\mat M$ aligns its band entries along diagonals in each $(N/2)\times(N/2)$ block. This layout lets us evaluate $\mat M\cdot\vec p$ homomorphically using only the
 $m/N$ ciphertexts encrypting the length-$N$ blocks of $\vec p$ and two rotation keys.
+% so that consecutive band coefficients occupy the same slot in successive BGV rows. When a band wraps from the last block to the first, the slot advances by one and the next coefficient lies on a shifted diagonal. \Cref{subsec:decode} shows how to combine these contributions using the $m/N$ input ciphertexts and two rotation keys.}
 
 \paragrap{Definition of RSB matrix family}
 Let $H := N/2$ and $b = m/H=2m/N$.
 % Each ciphertext packs two rows of $H$ slots.
 The $H$-spacing idea distributes consecutive band entries across blocks of $H$ columns, starting with the following column remapping:
+{\color{blue}
 \begin{equation}\label{eq:spacing_idea}
-1 \mapsto 1, \qquad
-2 \mapsto H+1, \qquad
-3 \mapsto 2H+1, \qquad \cdots
-\end{equation}
+0\mapsto 0,\quad 1\mapsto H,\quad 2\mapsto 2H,\quad\ldots,\quad b-1\mapsto (b-1)H.
+\end{equation}}
 
-To extend the idea in Equation~\ref{eq:spacing_idea} to a column-wise
-bijection, we write each column index $i \in [m]$ uniquely as
-$i=i_s b+i_b$, where $i_s \in [H]$ and $i_b \in [b]$.
-We define the column-index permutation $\pi_H:[m]\rightarrow[m]$ by
+\blue{ Write each index uniquely as $i=i_s b+i_b$, with $0\le i_s<H$ and $0\le i_b<b$. The $H$-spacing permutation sends column $i$ to}
 \begin{equation}\label{eq:spacing}
 \pi_H(i_s b+i_b)
     := i_b H+i_s.
@@ -895,43 +908,46 @@ resolve this alignment issue.
 %%%%%%%%%%%%%%%%%%%Genmat%%%%%%%%%%%%%%%%%%%%%%%%%5
 \begin{algorithm}[t]
 \caption{RSB-OKVS.GenMat}\label{alg:genmat}
+{\color{blue}
 \begin{algorithmic}[1]
-\Input A key set $\mathcal K=\{k_i\}_{i\in[n]}$ and a spacing length $H$
-\Output Spaced random matrix $\mat{\hat{M}}$
-\State Generate a random-band matrix $\vec{M}$ using $\mathcal K$
-% \State Form the permutation $C_H$ of Equation~\eqref{eq:hspacing}
-\State \Return $\mat{\hat M}\gets \mat{MC_H}$ where $\mat{C_H}$ is the $H$-spacing matrix defined as Equation~\eqref{eq:N_perm_mat}
-\end{algorithmic}
+\Input Keys $(k_i)_{i\in[n]}$, spacing $H$, public RB parameters and row functions
+\Output Sparse spaced rows $\widehat{\mat M}$ and band starts $(a_i)_{i\in[n]}$
+\For{$i\in[n]$}
+  \State $a_i\gets\mathsf H_1(k_i)-1$ \InlineComment{Zero-based start}
+  \State $(h_0,\ldots,h_{w-1})\gets\mathsf H_2(k_i)$
+  \State Initialize $\widehat{\mat M}[i]$ as an empty sparse row
+  \For{$t=0,\ldots,w-1$}
+    \State $\widehat{\mat M}[i][\pi_H(a_i+t)]\gets h_t$
+  \EndFor
+\EndFor
+\State \Return $\widehat{\mat M}$ and $(a_i)_{i\in[n]}$
+\end{algorithmic}}
 \end{algorithm}
 
 
 \paragrap{OKVS Encoding}
-\Cref{alg:encode} gives the RSB encoding procedure, and $H$-spacing preserves full row rank because it only permutes the columns of the underlying RB matrix.
-\begin{lemma}[Rank preservation under $H$-spacing]
-\label{lem:h-spacing-rank}
-Let $\mat M\in\mathbb F_p^{n\times m}$ be an RB matrix, and let
-$\widehat{\mat M}=\mat M\mat C_H$ be its $H$-spaced matrix, where
-$\mat C_H$ is the permutation matrix defined in \Cref{eq:N_perm_mat}.
-Then $\operatorname{rank}(\widehat{\mat M})=\operatorname{rank}(\mat M)$.
-\end{lemma}
-\begin{proof}
-Right multiplication cannot increase rank, so
-$\widehat{\mat M}=\mat M\mat C_H$ gives
-$\operatorname{rank}(\widehat{\mat M})\leq\operatorname{rank}(\mat M)$.
-Since $\mat C_H$ is invertible, applying the same argument to
-$\mat M=\widehat{\mat M}\mat C_H^{-1}$ gives the reverse inequality.
-\end{proof}
+{\hypersetup{linkcolor=blue,citecolor=blue}\blue{In \Cref{alg:encode}, the receiver solves the banded system in its original column order and permutes the solution once. In \Cref{alg:genmat}, the sender constructs each sparse query row directly from its band start and coefficients. Neither party needs to store $\mat C_H$.}}
+
+{\color{blue}
+\begin{remark}[Properties preserved by $H$-spacing]\label{lem:h-spacing-rank}
+Since $\mat C_H$ is invertible, $\mat M$ and $\mat M\mat C_H$ have the same rank and hence the same probability of full row rank. For every RB query row $\vec r$, the spaced row and encoding give $(\vec r\mat C_H)(\mat C_H^{-1}\vec p)=\vec r\vec p$, so decoding returns the same value. Finally, the fixed public coordinate permutation $\vec p\mapsto\mat C_H^{-1}\vec p$ preserves indistinguishability and maps a uniform encoding to a uniform encoding. Thus RSB-OKVS inherits the obliviousness guarantee of the underlying RB-OKVS.
+\end{remark}}
 
 %%%%%%%%%%%%%%%Encode%%%%%%%%%%%%%%%%%
 \begin{algorithm}[t]
 \caption{RSB-OKVS.Encode}\label{alg:encode}
+{\color{blue}\hypersetup{citecolor=blue}
 \begin{algorithmic}[1]
-\Input A key-value set $\{(k_i, v_i)\}_{i \in [n]}$, a spacing length $H$
-\Output Encoding $\hat{\vec p}$
-\State Generate a random band matrix $\mat M$ using $K = \{k_i\}_{i \in [n]}$
-\State Solve the linear system $\mat M\vec p = \vec v$ (using the efficient method of~\cite{BPSY23})
-\State \Return $\hat{\vec p}=\mat C_H^{-1} \vec p$ where $\mat C_H$ is defined as \Cref{eq:N_perm_mat}.
-\end{algorithmic}
+\Input Key--value pairs $(k_i,v_i)_{i\in[n]}$ with distinct keys, spacing $H$, public RB parameters and row functions
+\Output Spaced encoding $\widehat{\vec p}$ or failure $\bot$
+\State Generate the unpermuted RB matrix $\mat M$ for $(k_i)_{i\in[n]}$
+\State Apply band elimination~\cite{BPSY23} to $\mat M\vec p=\vec v$
+\If{$\operatorname{rank}(\mat M)<n$}
+  \State \Return $\bot$
+\EndIf
+\State Sample the free entries of $\vec p$ independently and uniformly from $\F$, then back-substitute
+\State \Return $\widehat{\vec p}=\mat C_H^{-1}\vec p$
+\end{algorithmic}}
 \end{algorithm}
 
 
@@ -944,7 +960,7 @@ A naive remedy is to distribute rows with colliding starting positions across mu
 The number of matrices produced, denoted $L$, equals the maximum number of keys mapped to the same starting position, which can be modeled as the maximum load in the standard balls-into-bins process with $n$ balls and $m-w+1$ bins. 
 For $m = O(n)$, the maximum load is $O(\log n)$ with high probability (e.g.,~\cite{RS98}), so the naive method produces $O(\log n)$ diagonal matrices and incurs $O(\log n)$ multiplicative computational overhead.
 
-\paragraph{Compact sequencing into $N\times m$ matrices.}
+\paragrap{Compact sequencing into $N\times m$ matrices}
 To address this overhead, we adapt our sequencing method to the
 $H$-spaced layout shown in \Cref{fig:matrix-layout}. For diagonal
 alignment, we group rows by their starting positions modulo $H=N/2$
@@ -968,191 +984,6 @@ blocks (\Cref{alg:sequencing}).
 \paragrap{Optimality of our greedy sequencing}
 For fixed band starting positions and span limit $\zeta$, \Cref{alg:sequencing} produces the minimum number $L$ of
 $N\times m$ layers among assignments that place each row at its prescribed position within either half and satisfy the shared span constraint. The formal statement and proof appear in \Cref{prop:opt-Lprime}.
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%Fig%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\begin{figure*}[t]
-\centering
-\begin{tikzpicture}[x=1cm,y=1cm,>=stealth,
- every node/.style={font=\small},
- flow/.style={->,draw=OWline,line width=.8pt},
- plus/.style={circle,draw=OWline,fill=white,inner sep=1.5pt}]
-\path[use as bounding box] (0,-.2) rectangle (17.5,10.45);
-\node[font=\small\bfseries] at (4.4,10.12) {(a) Before spacing: $M$};
-\node[font=\small\bfseries] at (13.2,10.12) {(b) After spacing: $\widehat M=MC_H$};
-\node[font=\scriptsize,text=OWline] at (4.4,9.57) {Column labels are original coordinates $u$};
-\begin{scope}[shift={(1.2,9.1)},x=0.4cm,y=0.36cm]
-\fill[black!1] (0,0) rectangle (16,-8);
-\foreach \mi/\mj/\mv/\mc in {0/0/2/OWblue,0/1/3/OWgreen,0/2/5/OWorange,1/1/2/OWblue,1/2/3/OWgreen,1/3/5/OWorange,2/2/2/OWblue,2/3/3/OWgreen,2/4/5/OWorange,3/3/2/OWblue,3/4/3/OWgreen,3/5/5/OWorange,4/4/2/OWblue,4/5/3/OWgreen,4/6/5/OWorange,5/5/2/OWblue,5/6/3/OWgreen,5/7/5/OWorange,6/6/2/OWblue,6/7/3/OWgreen,6/8/5/OWorange,7/7/2/OWblue,7/8/3/OWgreen,7/9/5/OWorange}{
- \fill[\mc!15] (\mj,-\mi) rectangle ++(1,-1);
- \node[font=\small,text=\mc] at ({\mj+.5},{-\mi-.5}) {$\mv$};}
-\foreach \mj in {0,...,16}\draw[draw=OWline!45,line width=.25pt] (\mj,0)--(\mj,-8);
-\foreach \mi in {0,...,8}\draw[draw=OWline!45,line width=.25pt] (0,-\mi)--(16,-\mi);
-\draw[draw=OWline,line width=.65pt] (0,0) rectangle (16,-8);
-\node[font=\scriptsize,text=OWline] at (0.5,0.43) {$0$};
-\node[font=\scriptsize,text=OWline] at (1.5,0.43) {$1$};
-\node[font=\scriptsize,text=OWline] at (2.5,0.43) {$2$};
-\node[font=\scriptsize,text=OWline] at (3.5,0.43) {$3$};
-\node[font=\scriptsize,text=OWline] at (4.5,0.43) {$4$};
-\node[font=\scriptsize,text=OWline] at (5.5,0.43) {$5$};
-\node[font=\scriptsize,text=OWline] at (6.5,0.43) {$6$};
-\node[font=\scriptsize,text=OWline] at (7.5,0.43) {$7$};
-\node[font=\scriptsize,text=OWline] at (8.5,0.43) {$8$};
-\node[font=\scriptsize,text=OWline] at (9.5,0.43) {$9$};
-\node[font=\scriptsize,text=OWline] at (10.5,0.43) {$10$};
-\node[font=\scriptsize,text=OWline] at (11.5,0.43) {$11$};
-\node[font=\scriptsize,text=OWline] at (12.5,0.43) {$12$};
-\node[font=\scriptsize,text=OWline] at (13.5,0.43) {$13$};
-\node[font=\scriptsize,text=OWline] at (14.5,0.43) {$14$};
-\node[font=\scriptsize,text=OWline] at (15.5,0.43) {$15$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-0.5) {$y_0$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-1.5) {$y_1$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-2.5) {$y_2$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-3.5) {$y_3$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-4.5) {$y_4$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-5.5) {$y_5$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-6.5) {$y_6$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-7.5) {$y_7$};
-\draw[black,line width=1pt] (0,-3) rectangle (16,-4);
-\end{scope}
-\begin{scope}[shift={(10.0,9.1)},x=0.4cm,y=0.36cm]
-\fill[black!1] (0,0) rectangle (16,-8);
-\foreach \mi/\mj/\mv/\mc in {0/0/2/OWblue,0/4/3/OWgreen,0/8/5/OWorange,1/4/2/OWblue,1/8/3/OWgreen,1/12/5/OWorange,2/1/5/OWorange,2/8/2/OWblue,2/12/3/OWgreen,3/1/3/OWgreen,3/5/5/OWorange,3/12/2/OWblue,4/1/2/OWblue,4/5/3/OWgreen,4/9/5/OWorange,5/5/2/OWblue,5/9/3/OWgreen,5/13/5/OWorange,6/2/5/OWorange,6/9/2/OWblue,6/13/3/OWgreen,7/2/3/OWgreen,7/6/5/OWorange,7/13/2/OWblue}{
- \fill[\mc!15] (\mj,-\mi) rectangle ++(1,-1);
- \node[font=\small,text=\mc] at ({\mj+.5},{-\mi-.5}) {$\mv$};}
-\foreach \mj in {0,...,16}\draw[draw=OWline!45,line width=.25pt] (\mj,0)--(\mj,-8);
-\foreach \mi in {0,...,8}\draw[draw=OWline!45,line width=.25pt] (0,-\mi)--(16,-\mi);
-\draw[draw=OWline,line width=.65pt] (0,0) rectangle (16,-8);
-\node[font=\scriptsize,text=OWline] at (0.5,0.43) {$0$};
-\node[font=\scriptsize,text=OWline] at (1.5,0.43) {$4$};
-\node[font=\scriptsize,text=OWline] at (2.5,0.43) {$8$};
-\node[font=\scriptsize,text=OWline] at (3.5,0.43) {$12$};
-\node[font=\scriptsize,text=OWline] at (4.5,0.43) {$1$};
-\node[font=\scriptsize,text=OWline] at (5.5,0.43) {$5$};
-\node[font=\scriptsize,text=OWline] at (6.5,0.43) {$9$};
-\node[font=\scriptsize,text=OWline] at (7.5,0.43) {$13$};
-\node[font=\scriptsize,text=OWline] at (8.5,0.43) {$2$};
-\node[font=\scriptsize,text=OWline] at (9.5,0.43) {$6$};
-\node[font=\scriptsize,text=OWline] at (10.5,0.43) {$10$};
-\node[font=\scriptsize,text=OWline] at (11.5,0.43) {$14$};
-\node[font=\scriptsize,text=OWline] at (12.5,0.43) {$3$};
-\node[font=\scriptsize,text=OWline] at (13.5,0.43) {$7$};
-\node[font=\scriptsize,text=OWline] at (14.5,0.43) {$11$};
-\node[font=\scriptsize,text=OWline] at (15.5,0.43) {$15$};
-\node[font=\small] at (2,1.2) {$P_0$};
-\node[font=\small] at (6,1.2) {$P_1$};
-\node[font=\small] at (10,1.2) {$P_2$};
-\node[font=\small] at (14,1.2) {$P_3$};
-\draw[draw=OWline,line width=0.7pt] (4,0)--(4,-8);
-\draw[draw=OWline,line width=1pt] (8,0)--(8,-8);
-\draw[draw=OWline,line width=0.7pt] (12,0)--(12,-8);
-\node[anchor=east,font=\scriptsize] at (-0.23,-0.5) {$y_0$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-1.5) {$y_1$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-2.5) {$y_2$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-3.5) {$y_3$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-4.5) {$y_4$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-5.5) {$y_5$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-6.5) {$y_6$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-7.5) {$y_7$};
-\draw[black,line width=1pt] (0,-3) rectangle (16,-4);
-\end{scope}
-\draw[flow] (7.85,7.65)--node[above,font=\small]{spacing} (9.35,7.65);
-\draw[draw=OWline,line width=.8pt] (13.2,6.1)--(13.2,5.74)--(4.4,5.74);
-\draw[flow] (4.4,5.74)--(4.4,5.39);
-\draw[flow] (13.2,5.74)--(13.2,5.39);
-\node[font=\small\bfseries,anchor=west] at (0,5.08) {(c) After sequencing: place whole rows into output slots; insert zero rows};
-\node[font=\small] at (4.4,4.56) {$M^{(0)}$: start-block window $[0,1]$};
-\node[font=\small] at (13.2,4.56) {$M^{(1)}$: start-block window $[2,3]$};
-\begin{scope}[shift={(1.2,3.88)},x=0.4cm,y=0.36cm]
-\fill[black!1] (0,0) rectangle (16,-8);
-\foreach \mi/\mj/\mv/\mc in {0/0/2/OWblue,0/4/3/OWgreen,0/8/5/OWorange,1/1/2/OWblue,1/5/3/OWgreen,1/9/5/OWorange,4/4/2/OWblue,4/8/3/OWgreen,4/12/5/OWorange,5/5/2/OWblue,5/9/3/OWgreen,5/13/5/OWorange}{
- \fill[\mc!15] (\mj,-\mi) rectangle ++(1,-1);
- \node[font=\small,text=\mc] at ({\mj+.5},{-\mi-.5}) {$\mv$};}
-\foreach \mj in {0,...,16}\draw[draw=OWline!45,line width=.25pt] (\mj,0)--(\mj,-8);
-\foreach \mi in {0,...,8}\draw[draw=OWline!45,line width=.25pt] (0,-\mi)--(16,-\mi);
-\draw[draw=OWline,line width=.65pt] (0,0) rectangle (16,-8);
-\node[font=\scriptsize,text=OWline] at (0.5,0.43) {$0$};
-\node[font=\scriptsize,text=OWline] at (1.5,0.43) {$4$};
-\node[font=\scriptsize,text=OWline] at (2.5,0.43) {$8$};
-\node[font=\scriptsize,text=OWline] at (3.5,0.43) {$12$};
-\node[font=\scriptsize,text=OWline] at (4.5,0.43) {$1$};
-\node[font=\scriptsize,text=OWline] at (5.5,0.43) {$5$};
-\node[font=\scriptsize,text=OWline] at (6.5,0.43) {$9$};
-\node[font=\scriptsize,text=OWline] at (7.5,0.43) {$13$};
-\node[font=\scriptsize,text=OWline] at (8.5,0.43) {$2$};
-\node[font=\scriptsize,text=OWline] at (9.5,0.43) {$6$};
-\node[font=\scriptsize,text=OWline] at (10.5,0.43) {$10$};
-\node[font=\scriptsize,text=OWline] at (11.5,0.43) {$14$};
-\node[font=\scriptsize,text=OWline] at (12.5,0.43) {$3$};
-\node[font=\scriptsize,text=OWline] at (13.5,0.43) {$7$};
-\node[font=\scriptsize,text=OWline] at (14.5,0.43) {$11$};
-\node[font=\scriptsize,text=OWline] at (15.5,0.43) {$15$};
-% \node[font=\small] at (2,1.2) {$P_0$};
-% \node[font=\small] at (6,1.2) {$P_1$};
-% \node[font=\small] at (10,1.2) {$P_2$};
-% \node[font=\small] at (14,1.2) {$P_3$};
-\draw[draw=OWline,line width=0.7pt] (4,0)--(4,-8);
-\draw[draw=OWline,line width=1pt] (8,0)--(8,-8);
-\draw[draw=OWline,line width=0.7pt] (12,0)--(12,-8);
-\node[anchor=east,font=\scriptsize] at (-0.23,-0.5) {$(0,0):\ y_0$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-1.5) {$(0,1):\ y_4$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-2.5) {$(0,2):\ \mathbf 0$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-3.5) {$(0,3):\ \mathbf 0$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-4.5) {$(1,0):\ y_1$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-5.5) {$(1,1):\ y_5$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-6.5) {$(1,2):\ \mathbf 0$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-7.5) {$(1,3):\ \mathbf 0$};
-\draw[draw=OWline,line width=1pt] (0,-4)--(16,-4);
-\end{scope}
-\begin{scope}[shift={(10.0,3.88)},x=0.4cm,y=0.36cm]
-\fill[black!1] (0,0) rectangle (16,-8);
-\foreach \mi/\mj/\mv/\mc in {0/1/5/OWorange,0/8/2/OWblue,0/12/3/OWgreen,1/2/5/OWorange,1/9/2/OWblue,1/13/3/OWgreen,4/1/3/OWgreen,4/5/5/OWorange,4/12/2/OWblue,5/2/3/OWgreen,5/6/5/OWorange,5/13/2/OWblue}{
- \fill[\mc!15] (\mj,-\mi) rectangle ++(1,-1);
- \node[font=\small,text=\mc] at ({\mj+.5},{-\mi-.5}) {$\mv$};}
-\foreach \mj in {0,...,16}\draw[draw=OWline!45,line width=.25pt] (\mj,0)--(\mj,-8);
-\foreach \mi in {0,...,8}\draw[draw=OWline!45,line width=.25pt] (0,-\mi)--(16,-\mi);
-\draw[draw=OWline,line width=.65pt] (0,0) rectangle (16,-8);
-\node[font=\scriptsize,text=OWline] at (0.5,0.43) {$0$};
-\node[font=\scriptsize,text=OWline] at (1.5,0.43) {$4$};
-\node[font=\scriptsize,text=OWline] at (2.5,0.43) {$8$};
-\node[font=\scriptsize,text=OWline] at (3.5,0.43) {$12$};
-\node[font=\scriptsize,text=OWline] at (4.5,0.43) {$1$};
-\node[font=\scriptsize,text=OWline] at (5.5,0.43) {$5$};
-\node[font=\scriptsize,text=OWline] at (6.5,0.43) {$9$};
-\node[font=\scriptsize,text=OWline] at (7.5,0.43) {$13$};
-\node[font=\scriptsize,text=OWline] at (8.5,0.43) {$2$};
-\node[font=\scriptsize,text=OWline] at (9.5,0.43) {$6$};
-\node[font=\scriptsize,text=OWline] at (10.5,0.43) {$10$};
-\node[font=\scriptsize,text=OWline] at (11.5,0.43) {$14$};
-\node[font=\scriptsize,text=OWline] at (12.5,0.43) {$3$};
-\node[font=\scriptsize,text=OWline] at (13.5,0.43) {$7$};
-\node[font=\scriptsize,text=OWline] at (14.5,0.43) {$11$};
-\node[font=\scriptsize,text=OWline] at (15.5,0.43) {$15$};
-% \node[font=\small] at (2,1.2) {$P_0$};
-% \node[font=\small] at (6,1.2) {$P_1$};
-% \node[font=\small] at (10,1.2) {$P_2$};
-% \node[font=\small] at (14,1.2) {$P_3$};
-\draw[draw=OWline,line width=0.7pt] (4,0)--(4,-8);
-\draw[draw=OWline,line width=1pt] (8,0)--(8,-8);
-\draw[draw=OWline,line width=0.7pt] (12,0)--(12,-8);
-\node[anchor=east,font=\scriptsize] at (-0.23,-0.5) {$(0,0):\ y_2$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-1.5) {$(0,1):\ y_6$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-2.5) {$(0,2):\ \mathbf 0$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-3.5) {$(0,3):\ \mathbf 0$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-4.5) {$(1,0):\ y_3$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-5.5) {$(1,1):\ y_7$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-6.5) {$(1,2):\ \mathbf 0$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-7.5) {$(1,3):\ \mathbf 0$};
-\draw[draw=OWline,line width=1pt] (0,-4)--(16,-4);
-\draw[black,line width=1pt] (0,-4) rectangle (16,-5);
-\end{scope}
-\node[font=\scriptsize] at (4.4,0.65) {Rows $(0,\tau)$ above the thick line; $(1,\tau)$ below it.};
-\node[font=\scriptsize] at (13.2,0.65) {$y_3$ moves to output 1, row 1, slot 0.};
-\node[font=\scriptsize] at (8.75,0.16) {Blank cells are zero.\quad Colors follow coefficients: \textcolor{OWblue}{$2$}, \textcolor{OWgreen}{$3$}, \textcolor{OWorange}{$5$}.};
-\end{tikzpicture}
-\caption{Column spacing and row sequencing with $N=8$, $H=4$, $m=16$, $w=3$, and $\zeta=2$.
-Each query $y_i$ starts at $a_i=i$ with coefficients $(2,3,5)$. Spacing reorders columns, while sequencing places whole rows into output slots. Column labels retain their original indices.
-The outline tracks $y_3$; $M^{(1)}$ is evaluated in ~\Cref{fig:matrix-he}.}
-\label{fig:matrix-layout}
-\end{figure*}
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%Alg%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -1194,7 +1025,7 @@ We compute $M^{(\mu)}\mathbf p$ using $\mathsf{PlainMult}$ and $\mathsf{CtxtAdd}
 Since $\mathsf{CtxtAdd}$ adds values slotwise, these products must be aligned with the output positions specified by the sequenced matrix. We use column rotations and row swaps as needed to achieve this alignment.
 The packing and rotation rules are described below.
 
-\paragraph{Packing the sequenced matrices.}
+\paragrap{Packing the sequenced matrices}
 Fix one sequenced matrix $M^{(\mu)}$ and write it in $H\times H$ blocks as
 \[
  M^{(\mu)}=
@@ -1206,7 +1037,7 @@ Fix one sequenced matrix $M^{(\mu)}$ and write it in $H\times H$ blocks as
 
 \begin{itemize}
     \item \textbf{Row swap.}
-    In block column $g\in[b]$, both $M_{0,g}$ and $M_{1,g}$ multiply the same input block $P_g$. Products from $M_{0,g}$ contribute to the top ciphertext output row, while those from $M_{1,g}$ contribute to the bottom row. In the input ciphertexts, $P_g$ is packed in the top row when $g$ is even and in the bottom row when $g$ is odd. A row swap is therefore needed when a product's input and output rows differ as shown in \Cref{fig:rsb-block-packing}.
+    In block column $g\in[b]$, both $M_{0,g}$ and $M_{1,g}$ multiply the same input block $P_g$. Products from $M_{0,g}$ contribute to the top ciphertext output row, while those from $M_{1,g}$ contribute to the bottom row. In the input ciphertexts, $P_g$ is packed in the top row when $g$ is even and in the bottom row when $g$ is odd. A row swap is therefore needed when a product's input and output rows differ as shown in \Cref{fig:matrix-he}.
     \item \textbf{Column rotation.}
     Within each nonempty block, the coefficients lie on the main diagonal or on diagonals to its right.
     Let $u\in[H]$ denote a row index within the block, and let $r\ge0$ denote a diagonal's offset to the
@@ -1235,7 +1066,7 @@ The following table identifies the block supplying theo ffset-$r$ coefficients f
 \end{remark}
 
 
-\paragraph{Multiplying and accumulating.}
+\paragrap{Multiplying and accumulating}
 The sender multiplies each nonzero mask by its corresponding input
 ciphertext $C_t$. It uses $\mathsf{CtxtAdd}$ to accumulate products
 with the same diagonal offset $r$ and mask type $c$, obtaining
@@ -1249,7 +1080,7 @@ to exchange rows. Let $\sigma$ denote the BGV row swap, which
 exchanges the upper and lower rows at every slot position. The
 main-diagonal contribution is then $A_{0,0}+\sigma(A_{0,1})$.
 
-\paragraph{Optimized homomorphic operations for the shifted diagonal.}
+\paragrap{Optimized homomorphic operations for the shifted diagonal}
 For $r=1$, the product destined for slot $u$ is computed in slot
 $u+1$. Rotating it after adding the main-diagonal terms would move
 those terms out of place. The sender therefore first aligns the rows
@@ -1319,346 +1150,23 @@ RB-OKVS~\cite{BPSY23} uses binary band coefficients to enable efficient XOR-base
 
 Our experimental estimates indicate that, for the same $n$, expansion ratio $\varepsilon$, and target full-rank probability $1-2^{-\lambda}$, full-field bands allow a smaller width $w$ (\Cref{sec:OKVS experiment}). This reduces the computation and communication costs of our homomorphic decoding procedure (\Cref{alg:homdecode}).
 
-
-% %%%%%%%%%%%%%%%%%%%%%%Fig%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%5
-\begin{figure*}[t]
-\centering
-\begin{tikzpicture}[x=1cm,y=1cm,>=stealth,
- every node/.style={font=\small},
- flow/.style={->,draw=OWline,line width=.8pt},
- plus/.style={circle,draw=OWline,fill=white,inner sep=1.5pt}]
-\path[use as bounding box] (0,-.2) rectangle (17.5,18.1);
-\node[font=\small\bfseries,anchor=west] at (0,17.82) {(a) Take the sequenced matrix $M^{(1)}$ and pair its input blocks};
-\begin{scope}[shift={(1.2,16.85)},x=0.53cm,y=0.34cm]
-\fill[black!1] (0,0) rectangle (16,-8);
-\foreach \mi/\mj/\mv/\mc in {0/1/5/OWorange,0/8/2/OWblue,0/12/3/OWgreen,1/2/5/OWorange,1/9/2/OWblue,1/13/3/OWgreen,4/1/3/OWgreen,4/5/5/OWorange,4/12/2/OWblue,5/2/3/OWgreen,5/6/5/OWorange,5/13/2/OWblue}{
- \fill[\mc!15] (\mj,-\mi) rectangle ++(1,-1);
- \node[font=\small,text=\mc] at ({\mj+.5},{-\mi-.5}) {$\mv$};}
-\foreach \mj in {0,...,16}\draw[draw=OWline!45,line width=.25pt] (\mj,0)--(\mj,-8);
-\foreach \mi in {0,...,8}\draw[draw=OWline!45,line width=.25pt] (0,-\mi)--(16,-\mi);
-\draw[draw=OWline,line width=.65pt] (0,0) rectangle (16,-8);
-\node[font=\scriptsize,text=OWline] at (0.5,0.43) {$0$};
-\node[font=\scriptsize,text=OWline] at (1.5,0.43) {$4$};
-\node[font=\scriptsize,text=OWline] at (2.5,0.43) {$8$};
-\node[font=\scriptsize,text=OWline] at (3.5,0.43) {$12$};
-\node[font=\scriptsize,text=OWline] at (4.5,0.43) {$1$};
-\node[font=\scriptsize,text=OWline] at (5.5,0.43) {$5$};
-\node[font=\scriptsize,text=OWline] at (6.5,0.43) {$9$};
-\node[font=\scriptsize,text=OWline] at (7.5,0.43) {$13$};
-\node[font=\scriptsize,text=OWline] at (8.5,0.43) {$2$};
-\node[font=\scriptsize,text=OWline] at (9.5,0.43) {$6$};
-\node[font=\scriptsize,text=OWline] at (10.5,0.43) {$10$};
-\node[font=\scriptsize,text=OWline] at (11.5,0.43) {$14$};
-\node[font=\scriptsize,text=OWline] at (12.5,0.43) {$3$};
-\node[font=\scriptsize,text=OWline] at (13.5,0.43) {$7$};
-\node[font=\scriptsize,text=OWline] at (14.5,0.43) {$11$};
-\node[font=\scriptsize,text=OWline] at (15.5,0.43) {$15$};
-\node[font=\small] at (2,1.2) {$P_0$};
-\node[font=\small] at (6,1.2) {$P_1$};
-\node[font=\small] at (10,1.2) {$P_2$};
-\node[font=\small] at (14,1.2) {$P_3$};
-\draw[draw=OWline,line width=0.7pt] (4,0)--(4,-8);
-\draw[draw=OWline,line width=1pt] (8,0)--(8,-8);
-\draw[draw=OWline,line width=0.7pt] (12,0)--(12,-8);
-\node[anchor=east,font=\scriptsize] at (-0.23,-0.5) {$(0,0):\ y_2$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-1.5) {$(0,1):\ y_6$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-2.5) {$(0,2):\ \mathbf 0$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-3.5) {$(0,3):\ \mathbf 0$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-4.5) {$(1,0):\ y_3$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-5.5) {$(1,1):\ y_7$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-6.5) {$(1,2):\ \mathbf 0$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-7.5) {$(1,3):\ \mathbf 0$};
-\draw[draw=OWline,line width=1pt] (0,-4)--(16,-4);
-\draw[black,line width=1pt] (0,-4) rectangle (16,-5);
-\end{scope}
-\draw[OWline,line width=.7pt] (1.2,14.02)--(1.2,13.88)--(5.44,13.88)--(5.44,14.02);
-\node[font=\scriptsize] at (3.3200000000000003,13.64) {$P_0\Vert P_1\ \longleftrightarrow\ C_0$};
-\draw[OWline,line width=.7pt] (5.44,14.02)--(5.44,13.88)--(9.68,13.88)--(9.68,14.02);
-\node[font=\scriptsize] at (7.5600000000000005,13.64) {$P_2\Vert P_3\ \longleftrightarrow\ C_1$};
-\node[font=\small\bfseries] at (13.4,17.3) {Pack encoding values, then encrypt};
-\begin{scope}[shift={(11.7,16.62)}]
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (0.41,-0.185) {$1$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.185) {$5$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (2.05,-0.185) {$9$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (2.8699999999999997,-0.185) {$13$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (0.41,-0.5549999999999999) {$2$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.5549999999999999) {$6$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (2.05,-0.5549999999999999) {$10$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (2.8699999999999997,-0.5549999999999999) {$14$};
-\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
-\node[font=\small] at (1.64,0.27) {$C_0=\operatorname{Enc}(P_0\Vert P_1)$};
-\end{scope}
-\begin{scope}[shift={(11.7,15.28)}]
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (0.41,-0.185) {$3$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.185) {$7$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (2.05,-0.185) {$11$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (2.8699999999999997,-0.185) {$15$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (0.41,-0.5549999999999999) {$4$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.5549999999999999) {$8$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (2.05,-0.5549999999999999) {$12$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (2.8699999999999997,-0.5549999999999999) {$16$};
-\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
-\node[font=\small] at (1.64,0.27) {$C_1=\operatorname{Enc}(P_2\Vert P_3)$};
-\end{scope}
-\node[font=\scriptsize] at (13.35,14.1) {$z_j=j+1$ over $\mathbb F_{257}$};
-\draw[flow] (8.75,13.24)--(8.75,12.77);
-\node[font=\small\bfseries,anchor=west] at (0,12.47) {(b) Pack the block diagonals as plaintext masks; multiply the unrotated ciphertexts};
-\node[font=\small\bfseries] at (2.19,11.94) {Wrap / same row};
-\begin{scope}[shift={(0.55,11.12)}]
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=OWorange!13,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small,text=OWorange] at (1.23,-0.185) {$5$};
-\draw[draw=OWline!60,fill=OWorange!13,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small,text=OWorange] at (2.05,-0.185) {$5$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=OWorange!13,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small,text=OWorange] at (1.23,-0.5549999999999999) {$5$};
-\draw[draw=OWline!60,fill=OWorange!13,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small,text=OWorange] at (2.05,-0.5549999999999999) {$5$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
-\draw[black,line width=1pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.64,0.27) {$E_{0,1,0}$};
-\end{scope}
-\node[font=\normalsize] at (2.19,9.97) {$\odot\ C_0$};
-\draw[flow] (2.19,9.71)--(2.19,9.32);
-\begin{scope}[shift={(0.55,8.83)}]
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.185) {$25$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (2.05,-0.185) {$45$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.5549999999999999) {$30$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (2.05,-0.5549999999999999) {$50$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
-\draw[black,line width=1pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.64,0.27) {$A_{10}$};
-\end{scope}
-\node[font=\small\bfseries] at (6.529999999999999,11.94) {Wrap / cross row};
-\begin{scope}[shift={(4.89,11.12)}]
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=OWgreen!13,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small,text=OWgreen] at (1.23,-0.185) {$3$};
-\draw[draw=OWline!60,fill=OWgreen!13,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small,text=OWgreen] at (2.05,-0.185) {$3$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
-\draw[black,line width=1pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.64,0.27) {$E_{0,1,1}$};
-\end{scope}
-\node[font=\normalsize] at (6.529999999999999,9.97) {$\odot\ C_0$};
-\draw[flow] (6.529999999999999,9.71)--(6.529999999999999,9.32);
-\begin{scope}[shift={(4.89,8.83)}]
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.185) {$15$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (2.05,-0.185) {$27$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
-\draw[black,line width=1pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.64,0.27) {$A_{11}$};
-\end{scope}
-\node[font=\small\bfseries] at (10.870000000000001,11.94) {No wrap / same row};
-\begin{scope}[shift={(9.23,11.12)}]
-\draw[draw=OWline!60,fill=OWblue!13,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small,text=OWblue] at (0.41,-0.185) {$2$};
-\draw[draw=OWline!60,fill=OWblue!13,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small,text=OWblue] at (1.23,-0.185) {$2$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=OWblue!13,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small,text=OWblue] at (0.41,-0.5549999999999999) {$2$};
-\draw[draw=OWline!60,fill=OWblue!13,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small,text=OWblue] at (1.23,-0.5549999999999999) {$2$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
-\draw[black,line width=1pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.64,0.27) {$E_{1,0,0}$};
-\end{scope}
-\node[font=\normalsize] at (10.870000000000001,9.97) {$\odot\ C_1$};
-\draw[flow] (10.870000000000001,9.71)--(10.870000000000001,9.32);
-\begin{scope}[shift={(9.23,8.83)}]
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (0.41,-0.185) {$6$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.185) {$14$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (0.41,-0.5549999999999999) {$8$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.5549999999999999) {$16$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
-\draw[black,line width=1pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.64,0.27) {$A_{00}$};
-\end{scope}
-\node[font=\small\bfseries] at (15.21,11.94) {No wrap / cross row};
-\begin{scope}[shift={(13.57,11.12)}]
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=OWgreen!13,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small,text=OWgreen] at (0.41,-0.5549999999999999) {$3$};
-\draw[draw=OWline!60,fill=OWgreen!13,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small,text=OWgreen] at (1.23,-0.5549999999999999) {$3$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
-\node[font=\small] at (1.64,0.27) {$E_{1,0,1}$};
-\end{scope}
-\node[font=\normalsize] at (15.21,9.97) {$\odot\ C_1$};
-\draw[flow] (15.21,9.71)--(15.21,9.32);
-\begin{scope}[shift={(13.57,8.83)}]
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (0.41,-0.5549999999999999) {$12$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.5549999999999999) {$24$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
-\node[font=\small] at (1.64,0.27) {$A_{01}$};
-\end{scope}
-\node[font=\small\bfseries,anchor=west] at (0,7.55) {(c) Swap cross-row sums, then rotate the accumulated wrap terms};
-\node[font=\small] at (2.19,7.05) {$A_{10}$};
-\node[font=\small] at (6.529999999999999,7.05) {$A_{11}$};
-\node[font=\small] at (10.870000000000001,7.05) {$A_{00}$};
-\node[font=\small] at (15.21,7.05) {$A_{01}$};
-\node[plus] (sum4) at (4.35,6.54) {$+$};
-\draw[flow] (2.19,6.87)--(2.19,6.54)--(sum4.west);
-\draw[flow] (6.529999999999999,6.87)--(6.529999999999999,6.54)--node[above,font=\small]{$\sigma$} (sum4.east);
-\draw[flow] (sum4.south)--(4.35,6.14);
-\node[plus] (sum13) at (13.05,6.54) {$+$};
-\draw[flow] (10.870000000000001,6.87)--(10.870000000000001,6.54)--(sum13.west);
-\draw[flow] (15.21,6.87)--(15.21,6.54)--node[above,font=\small]{$\sigma$} (sum13.east);
-\draw[flow] (sum13.south)--(13.05,6.14);
-\begin{scope}[shift={(2.71,5.65)}]
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.185) {$25$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (2.05,-0.185) {$45$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.5549999999999999) {$45$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (2.05,-0.5549999999999999) {$77$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
-\draw[black,line width=1pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.64,0.27) {$U_1=A_{10}+\sigma(A_{11})$};
-\end{scope}
-\begin{scope}[shift={(11.41,5.65)}]
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (0.41,-0.185) {$18$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.185) {$38$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (0.41,-0.5549999999999999) {$8$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.5549999999999999) {$16$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
-\draw[black,line width=1pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.64,0.27) {$U_0=A_{00}+\sigma(A_{01})$};
-\end{scope}
-\draw[flow] (4.35,4.91)--node[right,font=\small]{$\rho$: left by one slot} (4.35,4.36);
-\begin{scope}[shift={(2.71,4.12)}]
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (0.41,-0.185) {$25$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.185) {$45$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (0.41,-0.5549999999999999) {$45$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.5549999999999999) {$77$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
-\draw[black,line width=1pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\end{scope}
-\node[plus] (finalsum) at (8.75,2.86) {$+$};
-\draw[flow] (4.35,3.38)--(4.35,2.86)--(finalsum.west);
-\draw[flow] (13.05,4.91)--(13.05,2.86)--(finalsum.east);
-\draw[flow] (finalsum.south)--(8.75,2.47);
-\begin{scope}[shift={(7.11,1.95)}]
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (0.41,-0.185) {$43$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.185) {$83$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (0.41,-0.5549999999999999) {$53$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.5549999999999999) {$93$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
-\draw[black,line width=1pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.64,0.27) {$C_1^*=U_0+\rho(U_1)$};
-\end{scope}
-\node[align=center,font=\small] at (4.1,1.58) {\textbf{Packed output slots}\\$\begin{array}{cccc}d_2&d_6&0&0\\d_3&d_7&0&0\end{array}$};
-\node[font=\small] at (13.56,1.58) {$d_i=2z_i+3z_{i+1}+5z_{i+2}$};
-\node[font=\small] at (8.75,0.65) {Outlined query $y_3$: $2\cdot4+3\cdot5+5\cdot6=53$, in row 1, slot 0.};
-\node[font=\scriptsize] at (8.75,0.16) {Blank cells are zero. Each small grid has two native rows of four slots.};
-\end{tikzpicture}
-\caption{Homomorphic evaluation of $M^{(1)}$ from \Cref{fig:matrix-layout} using four plaintext--ciphertext
-multiplications. Two row swaps $\sigma$ align cross-row sums, and one left column rotation $\rho$ of both rows aligns the shifted products. The grids show plaintext slot values for illustration. The outline tracks $y_3$, whose result $53$ appears in the lower row's first slot.}
-\label{fig:matrix-he}
-\end{figure*}
+\paragrap{Interface}
+\blue{Fix an even slot count $N$ dividing the encoding length $m$. In addition to ordinary encoding and decoding, RSB-OKVS provides $\mathsf{HomDecode}$. Its inputs are $m/N$ encryptions of consecutive blocks of the encoding $\widehat{\vec p}$, an ordered batch of plaintext queries $(y_i)_{i\in[s]}$, and the public evaluation parameters. It returns $L$ ciphertexts and an injection $\phi:[s]\to[NL]$. If $\vec z$ concatenates their decryptions in order, the required relation is}
+\[
+ z_{\phi(i)}=\mathsf{Decode}_H(y_i,\widehat{\vec p})
+ \quad(i\in[s]),\qquad H=N/2.
+\]
+\red{Unused slots decrypt to zero. This guarantee is conditional on correct HE evaluation and covers all queries, including keys outside the store.} \blue{\Cref{alg:homdecode} uses only exact slotwise addition, multiplication by plaintext vectors, and the two permutations $\rho$ and $\sigma$ of \Cref{sec:rlwe_and_batch}. They do not require an encryption of the queries.}
 
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%sec5%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\section{Our Secret-Shared PMT Protocol}\label{sec:protocol}
+
+%%%%%%%%%%%%%%%%%%%%%  sec5  %%%%%%%%%%%%%%%
+
+\section{Our Secret-Shared PMT Protocol}\label{sec:protocol}\label{sec:sspmt}
 In \Cref{sec:rsb}, we presented an RSB-OKVS construction that supports homomorphic decoding with few ciphertext rotations. Building on this construction, the parties can obtain secret-shared membership indicators by masking the encrypted decoding results before decryption and then applying a secret-shared equality test. This section addresses the remaining security issues and proves that the resulting protocol, shown in \Cref{fig:protocol-wrap}, is secure against semi-honest adversaries.
 
 %%%%%%%%%%%%%%%%%%%%%%5.1%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\subsection{Dummy Layer Padding}\label{sec:padding}
+\subsection{Dummy Layer Padding}\label{sec:padding}\label{subsec:dummy-padding}
 Integrated sequencing places the sender's queries in $L$ matrices of size $N\times m$. Since $L$ depends on the starting positions of the queries in $Y$, returning exactly $L$ ciphertexts would reveal information about $Y$ through the response length.
 
 We therefore fix a public layer budget $L'$ from the input sizes and protocol parameters. The sender returns exactly $L'$ ciphertexts. The following lemma bounds the overflow probability for the integrated sequencer of \Cref{alg:sequencing}. The formula for $L'$ and its proof appear in \Cref{app:Lprime}.
@@ -1691,7 +1199,7 @@ Only the $L$ actual matrices require homomorphic OKVS decoding.
 Padding brings the number of masked, rerandomized, and decrypted ciphertexts to $L'$, and the number of equality-test coordinates to $\ell_b=NL'$. The choice of $\zeta$ and its effect on $L'$ are discussed in \Cref{subsec:RSB parameter choice}.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%5.2%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\subsection{Remaining Details and Full Protocol}
+\subsection{Remaining Details and Full Protocol}\label{subsec:oursspmtProtocol}
 
 \paragrap{Re-randomization and noise flooding}
 The plaintext masks hide the decoded values, but the receiver also holds the decryption key and can inspect the noise in a returned ciphertext. 
@@ -1864,10 +1372,44 @@ The formal proof is given in \Cref{app:security}.
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%Sec PSO%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\section{Private Set Operations from ssPMT}\label{sec:pso}
-Let \(\vec b_{\sender}\) and \(\vec b_{\receiver}\) denote the output shares of $\mathcal{F}_{\mathsf{ssPMT}}$, which satisfy \(\vec b_{\sender}\oplus\vec b_{\receiver}=\vec b\in\{0,1\}^{\ell_b}\), and let \(\phi\) denote the placement map known to the sender. Recall that $b_k=0$ for every position $k\notin\phi([n_y])$.
+\section{\texorpdfstring{\magenta{Private Set Operations from Relaxed ssPMT}}{Private Set Operations from Relaxed ssPMT}}\label{sec:pso}\label{subsec:pso}
+%%%%% high-level overview figure, from Overleaf (moved here from the Technical Overview)
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  x=1cm,y=1cm,
+  every node/.style={font=\small,align=center,inner sep=1.5pt},
+  newblock/.style={draw=black,line width=.45pt,inner xsep=5pt,inner ysep=3pt},
+  flow/.style={-{Latex[length=1.5mm,width=1.0mm]},line width=.45pt},
+  tag/.style={fill=white,inner sep=1.5pt,font=\small}]
+% PSO extensions: a common stem and three branches.
+\node (card) at (2.08,3.95) {PSI-Card / Threshold};
+\node (sum)  at (4.28,3.95) {PSI-Sum};
+\node (psu)  at (6.24,3.95) {PSU};
+\node[newblock] (ss) at (4.28,1.96) {\magenta{relaxed ssPMT}};
+\coordinate (fork) at (4.28,2.99);
+\draw[line width=.45pt] (ss.north) -- (fork);
+\draw[flow] (fork) -| node[tag,pos=.74] {OT-based 2PC} (card.south);
+\draw[flow] (fork) -- node[tag,pos=.50] {OT} (sum.south);
+\draw[flow] (fork) -| node[tag,pos=.74] {P\&S + OT} (psu.south);
+% RSB-OKVS and secret-shared equality.
+\node[newblock] (rsb) at (3.52,.27) {RSB-OKVS};
+\node[anchor=west] (primitives) at (4.56,.27) {$+$ ssPEQT};
+\node[font=\footnotesize,anchor=north] at (rsb.south) {\Cref{sec:rsb}};
+\draw[line width=.45pt]
+  (2.38,.70) .. controls (2.45,.88) and (2.58,.91) .. (2.81,.91)
+  -- (3.73,.91) .. controls (4.03,.91) and (4.24,.94) .. (4.28,1.11)
+  .. controls (4.32,.94) and (4.53,.91) .. (4.83,.91)
+  -- (5.75,.91) .. controls (5.98,.91) and (6.11,.88) .. (6.18,.70);
+\draw[flow] (4.28,1.11) -- node[tag,pos=.48] {\Cref{subsec:oursspmtProtocol}} (ss.south);
+\end{tikzpicture}
+\caption{\magenta{Operations obtained from the relaxed ssPMT. Boxes denote the components constructed in this paper.}}
+\label{fig:protocol-building-blocks}
+\end{figure}
 
-Circuit-PSI protocols~\cite{PSTY19,RS21,RR22} output shares of the same form. Their positions are the bins of a cuckoo hash table, and the shares at empty bins encode zero. The circuit-PSI literature computes functions of the intersection by a generic two-party computation on these shares and does not reorder them. This section states the corresponding constructions on top of $\mathcal{F}_{\mathsf{ssPMT}}$ explicitly. PSI-Cardinality, PSI-Sum, and PSI-Threshold use one OT per position and no permutation. Only PSU uses a permutation.
+\magenta{\Cref{fig:protocol-building-blocks} summarizes how each operation is obtained from the relaxed ssPMT.}
+Let \(\vec b_{\sender}\) and \(\vec b_{\receiver}\) denote the output shares of $\mathcal{F}_{\mathsf{rssPMT}}$, which satisfy \(\vec b_{\sender}\oplus\vec b_{\receiver}=\vec b\in\{0,1\}^{\ell_b}\), and let \(\phi\) denote the placement map known to the sender. Recall that $b_k=0$ for every position $k\notin\phi([n_y])$.
+
 
 \paragrap{Weighted sum of the membership bits}
 The three permutation-free operations share the following subprotocol. The sender inputs weights $w_k\in\Z_{2^\ell}$ for $k\in[\ell_b]$, and the parties obtain additive shares of $z=\sum_{k} b_k w_k \bmod 2^\ell$.
@@ -1878,7 +1420,7 @@ For every position $k$, the sender samples a uniform $r_k\in\Z_{2^\ell}$ and the
 and the receiver inputs the choice bit $b_{\receiver,k}$. The receiver obtains $\tilde m_k=r_k+b_k\cdot w_k$.
 The sender outputs $z_\sender=-\sum_k r_k$ and the receiver outputs $z_\receiver=\sum_k\tilde m_k$, so that $z_\sender+z_\receiver=z$.
 
-In the OT-hybrid model the sender receives no message, and the receiver receives only the values $\tilde m_k$. Each $\tilde m_k$ is masked by the uniform value $r_k$, so the receiver's view is independent of the individual bits $b_k$. The subprotocol is therefore secure for any order of the positions, and the parties run it on the public layout of $\mathcal{F}_{\mathsf{ssPMT}}$ without modification. We instantiate the OTs with silent OT. The derandomization costs one bit from the receiver and one $\ell$-bit message from the sender per position.
+In the OT-hybrid model the sender receives no message, and the receiver receives only the values $\tilde m_k$. Each $\tilde m_k$ is masked by the uniform value $r_k$, so the receiver's view is independent of the individual bits $b_k$. The subprotocol is therefore secure for any order of the positions, and the parties run it on the public layout of $\mathcal{F}_{\mathsf{rssPMT}}$ without modification. We instantiate the OTs with silent OT. The derandomization costs one bit from the receiver and one $\ell$-bit message from the sender per position.
 
 \paragrap{PSI-Cardinality}
 The sender sets $w_k=1$ for every $k$, so that $z=|X\cap Y|$. The sender sends $z_\sender$ to the receiver, and the receiver outputs $z_\sender+z_\receiver$.
@@ -1889,10 +1431,8 @@ Assume that the sender holds a payload $d_j\in\Z_{2^\ell}$ for each $y_j\in Y$. 
 \paragrap{PSI-Threshold}
 The sender sets $w_k=1$ for every $k$. The parties keep the shares $z_\sender$ and $z_\receiver$ and evaluate a comparison circuit on them with a generic two-party computation, which reveals only $\vec 1(|X\cap Y|>t)$ to the receiver.
 
-\paragrap{Comparison with permuted ssPMT}
-Two recent constructions place a permutation inside the membership test itself. The permuted-batch ssPMT of \cite{WCS+26} and the ssPMT-low of \cite{HWY+26} both follow the circuit-PSI template, which consists of cuckoo hashing, an OPPRF on each bin, and a secret-shared equality test. Both then permute the shared output bits with a permutation known to the sender. \cite{WCS+26} realizes this permutation with precomputed permutation correlations~\cite{PRRS25}. \cite{HWY+26} realizes it with a permutation network on single bits, which is considerably cheaper, and calls the resulting protocol an ssPMT although it contains the permutation. In both cases, every operation built on the primitive includes the cost of the permutation.
-
-The permutation is required for PSU, which is the only operation that \cite{HWY+26} considers. The framework of \cite{WCS+26} also builds PSI-Cardinality and PSI-Sum on the permuted primitive. In the PSI-Cardinality protocol of \cite[Fig.~12]{WCS+26}, the OT messages are the two possible values of the membership bit. The receiver therefore learns every membership bit in the clear and outputs their Hamming weight. With this message design the permutation is necessary, because the revealed bits would otherwise disclose which positions of the layout hold elements of the intersection. The additive masks $r_k$ of the weighted-sum subprotocol remove this requirement. Note that the PSI-Sum protocol of \cite{WCS+26} already masks its OT messages additively in the same manner. Our ssPMT leaves the permutation outside the primitive, so only PSU incurs its cost.
+\paragrap{\magenta{Comparison with the permutation of \cite{WCS+26}}}
+\magenta{That these operations do not need a permutation is already known from circuit-PSI~\cite{RS21}, and the PSI-Sum of \cite[Fig.~12]{WCS+26} does not use its permutation either. More precisely, this protocol applies one permutation inside its membership test and runs every operation on the permuted shares. Its PSI-Sum masks every OT message additively, as the weighted-sum subprotocol does. In contrast, its PSI-Cardinality sends the two possible values of the membership bit as the OT messages, so the receiver learns every membership bit, and this message design requires the permutation. The additive masks of the weighted-sum subprotocol remove this requirement.}
 
 \paragrap{Private Set Union} We can compute $X\cup Y$, or equivalently $Y\setminus X$, as follows.
 As a naive approach, following the idea of PSI-Sum, one may set 
@@ -1911,6 +1451,7 @@ Similarly, PSU can be obtained from ssPMT by first shuffling the membership-bit 
 For further details, see~\cite{CSSW24}.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%Sec 6%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
 
 \section{Performance Evaluation}\label{sec:performance}
 In this section, we evaluate our ssPMT protocol, which is the main building block for several private set operations, and our PSU protocol. \Cref{subsec:RSB parameter choice} presents our concrete parameter choices and the cost analysis, and \Cref{subsec:experimental comparison} reports experimental comparisons with state-of-the-art protocols. The evaluation targets $\lambda=40$ bits of statistical security and $\kappa=128$ bits of computational security. 
@@ -2006,7 +1547,7 @@ Since $L\leq L'\leq n$ on success, the ciphertext-level work, the number of tran
 %%%%%%%%%%%%%%%%%%%%%%%%6.2%%%%%%%%%%%%%%%%
 \subsection{Experimental Comparison}\label{subsec:experimental comparison}
 This section provides a concrete performance evaluation and comparison with recent PSU and RPMT/ssPMT protocols. 
-\Cref{tab:sspmt-comparison,tab:psu-comparison} compare the base protocols and end-to-end PSU, respectively. \Cref{tab:pso-performance} reports the other end-to-end PSO measurements. Note that all numbers in this section are obtained from running the public implementations on our machine.
+\Cref{tab:sspmt-comparison,tab:psu-comparison} compare the base protocols and end-to-end PSU, respectively. \Cref{tab:psi-card-comparison,tab:psi-sum-comparison,tab:psi-threshold-comparison} reports the other end-to-end PSO measurements. Note that all numbers in this section are obtained from running the public implementations on our machine.
 
 
 \paragrap{Experiment environments}
@@ -2028,156 +1569,10 @@ conditions in \Cref{app:noise}.
 \paragrap{Comparison of PSO base}
 \Cref{tab:sspmt-comparison} compares the RPMT of \cite{CZZ+24}, the {\em permuted-batch} ssPMT of \cite{WCS+26}, and our ssPMT at the {\em PSO-base} layer: the dominant intermediate stage from which the PSOs are constructed. 
 
-The RPMT of~\cite{CZZ+24} allows DEL and communicates fewer bytes than our ssPMT at all four set sizes. Our ssPMT is faster at 10 and 1\,Gbps throughout, and at 100\,Mbps for $n\geq 2^{18}$. At 10\,Mbps, the RPMT is faster for all four sizes.
+The RPMT of~\cite{CZZ+24} allows DEL and communicates fewer bytes than our ssPMT at all four set sizes. \magenta{Our ssPMT is faster in every measured setting except $n=2^{16}$ at 10\,Mbps.}
 
-Compared with the DEL-free permuted-batch ssPMT of~\cite{WCS+26}, our protocol is faster in all 16 comparisons. Across the four set sizes, its LAN speedup ranges from $2.42\times$ to $4.62\times$, and the protocol of~\cite{WCS+26} sends $10.48 \times$ to $24.33 \times$ as many bytes. At $n=2^{20}$, our protocol sends $172.45$\,MB and takes $10.31$\,s on LAN.
+Compared with the DEL-free permuted-batch ssPMT of~\cite{WCS+26}, our protocol is faster in all 16 comparisons. Across the four set sizes, \magenta{its LAN speedup ranges from $4.22\times$ to $5.32\times$, and the protocol of~\cite{WCS+26} sends $24.08 \times$ to $33.59 \times$ as many bytes. At $n=2^{20}$, our protocol sends $116.72$\,MB and takes $8.46$\,s on LAN.}
 
-
-% =========================================================
-% 1. sspmt comparison table(revised_v2)
-% =========================================================
-% Communication unit: decimal MB, 1 MB = 10^6 bytes.
-% Confirmed MiB measurements of Ours have been converted to MB.
-% Legacy comparator values retain the supplied MB figures;
-% their underlying byte divisors were not independently established.
-
-
-\begin{table}[t]
-  \centering
-  \caption{Comparison at the PSO-base layer, the dominant stage of the PSO constructions. DEL-leaky base protocol (RPMT)~\cite{CZZ+24} is reported as baseline, so excluded from colored ranking.}
-  \label{tab:sspmt-comparison}
-  % NOTE: the Comm. entries of Ours are the two-tier measurements (OT batch 2^18).
-  % The runtime entries of Ours predate them and await the netns rerun
-  % (epsu-exp/run_all_net.sh).
-
-  \footnotesize
-  \renewcommand{\arraystretch}{1.15}
-
-  \resizebox{\columnwidth}{!}{%
-  \begin{tabular}{ccccccc}
-    \toprule
-    \multirow{2}{*}{\makecell[c]{Set\\Size}} &
-    \multirow{2}{*}{Protocol} &
-    \multirow{2}{*}{\makecell{Comm.\\(MB)}} &
-    \multicolumn{4}{c}{Runtime (s)} \\
-    \cline{4-7}
-    & & & 10Gbps & 1Gbps & 100Mbps & 10Mbps \\
-    \midrule
-
-    \multirow{3}{*}{$2^{16}$}
-      & \cite{CZZ+24}
-      & 4.67
-      & 2.45
-      & 3.31
-      & 3.46
-      & 6.37 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-7}
-    \arrayrulecolor{black}
-
-      & \cite{WCS+26}
-      & 234.94
-      & 2.83
-      & 13.66
-      & 30.08
-      & 206.93 \\
-
-      & {\bf Ours}
-      & \BEST{10.24}
-      & \BEST{1.17}
-      & \BEST{3.19}
-      & \BEST{3.94}
-      & \BEST{18.98} \\
-
-    \midrule
-
-    \multirow{3}{*}{$2^{18}$}
-      & \cite{CZZ+24}
-      & 18.66
-      & 9.80
-      & 11.12
-      & 11.95
-      & 23.99 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-7}
-    \arrayrulecolor{black}
-
-      & \cite{WCS+26}
-      & 935.73
-      & 11.18
-      & 40.64
-      & 108.67
-      & 807.13 \\
-
-      & {\bf Ours}
-      & \BEST{31.61}
-      & \BEST{3.16}
-      & \BEST{5.88}
-      & \BEST{8.57}
-      & \BEST{46.13} \\
-
-    \midrule
-
-    \multirow{3}{*}{$2^{20}$}
-      & \cite{CZZ+24}
-      & 74.66
-      & 39.20
-      & 42.14
-      & 46.59
-      & 99.18 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-7}
-    \arrayrulecolor{black}
-
-      & \cite{WCS+26}
-      & 3738.84
-      & 45.02
-      & 150.65
-      & 400.80
-      & 3217.59 \\
-
-      & {\bf Ours}
-      & \BEST{116.71}
-      & \BEST{10.31}
-      & \BEST{14.92}
-      & \BEST{22.84}
-      & \BEST{139.87} \\
-
-    \midrule
-
-    \multirow{3}{*}{$2^{22}$}
-      & \cite{CZZ+24}
-      & 298.63
-      & 158.97
-      & 168.52
-      & 187.18
-      & 404.55 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-7}
-    \arrayrulecolor{black}
-
-      & \cite{WCS+26}
-      & 14951.08
-      & 179.12
-      & 594.24
-      & 1577.23
-      & 13077.83 \\
-
-      & {\bf Ours}
-      & \BEST{500.59}
-      & \BEST{38.74}
-      & \BEST{49.19}
-      & \BEST{76.71}
-      & \BEST{476.10} \\
-
-    \bottomrule
-  \end{tabular}%
-  }
-\end{table}
 
 
 
@@ -2190,297 +1585,6 @@ Furthermore, \cite{PT26} has two drawbacks.\footnote{This stems from its complet
 
 We now turn to the DEL-free protocols. Among the previous ones, \cite{TBZ+25} had the lowest communication and \cite{JSZG24} the lowest LAN runtime. Ours leads in most configurations, with exceptions only for small set sizes under extreme network conditions; in particular, for larger sets, ours communicates less and computes faster than both of the previous bests.
 
-% =========================================================
-% 2. PSU comparison table (revised)
-% ========================================================
-
-\begin{table}[t]
-  \centering
-  \caption{Comparison of PSU protocols with $64$-bit input items.
-  The best and the runner-up values are marked in red and blue, resp.
-  DEL-leaky PSUs (marked with $\ddagger$) are given as baseline, and hence excluded from the colored ranking.}
-  \label{tab:psu-comparison}
-  % NOTE: the Comm. entries of Ours are the two-tier measurements (OT batch 2^18).
-  % The runtime entries of Ours predate them and await the netns rerun
-  % (epsu-exp/run_all_net.sh).
-  % The HWY+26 runtime entries are placeholders until the same rerun; its
-  % artifact is run as shipped except for MultType = BlkAcc3x32. The fast
-  % variant exceeds 52 GB of memory at 2^22 on our machine.
-
-  \footnotesize
-  \renewcommand{\arraystretch}{1.15}
-
-  \resizebox{\columnwidth}{!}{%
-  \begin{tabular}{ccccccc}
-    \toprule
-    \multirow{2}{*}{\makecell[c]{Set\\Size}} &
-    \multirow{2}{*}{Protocol} &
-    \multirow{2}{*}{\makecell{Comm.\\(MB)}} &
-    \multicolumn{4}{c}{Runtime (s)} \\
-    \cline{4-7}
-    & & & 10Gbps & 1Gbps & 100Mbps & 10Mbps \\
-    \midrule
-
-    \multirow{8}{*}{$2^{16}$}
-      & \cite{CZZ+24}$^\ddagger$
-      & 6.78
-      & 2.47
-      & 3.66
-      & 3.82
-      & 8.26 \\
-
-      & \cite{PT26}$^{\dagger,\ddagger}$
-      & 39.09 / 29.74
-      & 0.14
-      & 3.07
-      & 5.27
-      & 26.87 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-7}
-    \arrayrulecolor{black}
-
-      & \cite{TBZ+25}
-      & 16.75
-      & 6.64
-      & \SECOND{8.79}
-      & \SECOND{9.65}
-      & \BEST{21.58} \\
-
-      & \cite{JSZG24}
-      & 137.42
-      & \SECOND{1.60}
-      & 31.41
-      & 52.82
-      & 120.00 \\
-
-      & \cite{WCS+26}
-      & 237.51
-      & 2.80
-      & 14.30
-      & 30.24
-      & 206.47 \\
-
-      & \cite{HWY+26} (fast)
-      & 25.19
-      & --
-      & --
-      & --
-      & -- \\
-
-      & \cite{HWY+26} (low)
-      & \BEST{8.06}
-      & --
-      & --
-      & --
-      & -- \\
-
-      & {\bf Ours}
-      & \SECOND{11.38}
-      & \BEST{1.59}
-      & \BEST{4.23}
-      & \BEST{5.26}
-      & \SECOND{21.98} \\
-
-    \midrule
-
-    \multirow{8}{*}{$2^{18}$}
-      & \cite{CZZ+24}$^\ddagger$
-      & 27.07
-      & 9.83
-      & 11.61
-      & 12.97
-      & 31.01 \\
-
-      & \cite{PT26}$^{\dagger,\ddagger}$
-      & 130.07 / 99.87
-      & 0.53
-      & 7.99
-      & 13.83
-      & 87.87 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-7}
-    \arrayrulecolor{black}
-
-      & \cite{TBZ+25}
-      & 65.42
-      & 25.59
-      & \SECOND{28.63}
-      & \SECOND{32.68}
-      & \SECOND{112.72} \\
-
-      & \cite{JSZG24}
-      & 577.73
-      & \SECOND{5.47}
-      & 37.27
-      & 68.42
-      & 501.62 \\
-
-      & \cite{WCS+26}
-      & 945.66
-      & 11.24
-      & 41.29
-      & 104.03
-      & 818.09 \\
-
-      & \cite{HWY+26} (fast)
-      & 99.66
-      & --
-      & --
-      & --
-      & -- \\
-
-      & \cite{HWY+26} (low)
-      & \BEST{30.66}
-      & --
-      & --
-      & --
-      & -- \\
-
-      & {\bf Ours}
-      & \SECOND{35.67}
-      & \BEST{4.21}
-      & \BEST{8.21}
-      & \BEST{11.35}
-      & \BEST{54.10} \\
-
-    \midrule
-
-    \multirow{8}{*}{$2^{20}$}
-      & \cite{CZZ+24}$^\ddagger$
-      & 108.23
-      & 39.31
-      & 43.41
-      & 49.99
-      & 127.09 \\
-
-      & \cite{PT26}$^{\dagger,\ddagger}$
-      & 520.18 / 409.04
-      & 2.46
-      & 27.25
-      & 49.66
-      & 338.55 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-7}
-    \arrayrulecolor{black}
-
-      & \cite{TBZ+25}
-      & 262.96
-      & 100.77
-      & 108.51
-      & \SECOND{125.10}
-      & \SECOND{321.20} \\
-
-      & \cite{JSZG24}
-      & 2430.47
-      & \SECOND{24.55}
-      & \SECOND{84.10}
-      & 264.74
-      & 2203.63 \\
-
-      & \cite{WCS+26}
-      & 3778.18
-      & 45.11
-      & 152.43
-      & 400.96
-      & 3254.43 \\
-
-      & \cite{HWY+26} (fast)
-      & 398.00
-      & --
-      & --
-      & --
-      & -- \\
-
-      & \cite{HWY+26} (low)
-      & \BEST{122.96}
-      & --
-      & --
-      & --
-      & -- \\
-
-      & {\bf Ours}
-      & \SECOND{132.62}
-      & \BEST{13.14}
-      & \BEST{21.00}
-      & \BEST{30.51}
-      & \BEST{167.05} \\
-
-    \midrule
-
-    \multirow{8}{*}{$2^{22}$}
-      & \cite{CZZ+24}$^\ddagger$
-      & 432.87
-      & 159.74
-      & 172.78
-      & 199.89
-      & 514.25 \\
-
-      & \cite{PT26}$^{\dagger,\ddagger}$
-      & 2078.78 / 1633.55
-      & 10.82
-      & 103.97
-      & 186.30
-      & 1344.22 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-7}
-    \arrayrulecolor{black}
-
-      & \cite{TBZ+25}
-      & 1062.79
-      & 407.05
-      & 433.95
-      & \SECOND{501.18}
-      & \SECOND{1319.57} \\
-
-      & \cite{JSZG24}
-      & 10204.70
-      & \SECOND{119.81}
-      & \SECOND{330.36}
-      & 942.31
-      & 5453.89 \\
-
-      & \cite{WCS+26}
-      & 15108.02
-      & 179.52
-      & 599.79
-      & 1594.22
-      & 13213.29 \\
-
-      & \cite{HWY+26} (fast)
-      & --
-      & --
-      & --
-      & --
-      & -- \\
-
-      & \cite{HWY+26} (low)
-      & \BEST{499.78}
-      & --
-      & --
-      & --
-      & -- \\
-
-      & {\bf Ours}
-      & \SECOND{565.57}
-      & \BEST{49.44}
-      & \BEST{69.06}
-      & \BEST{102.07}
-      & \BEST{578.49} \\
-
-    \bottomrule
-  \end{tabular}%
-  }
-
-  \caption*{\scriptsize
-  {$\dagger$: \cite{PT26} uses different parameter sets for LAN and WAN
-  settings to trade communication for computation.}}
-
-
-\end{table}
 
 
 
@@ -2490,279 +1594,8 @@ We now turn to the DEL-free protocols. Among the previous ones, \cite{TBZ+25} ha
 %%%%%%%%%%%%%%%%PSO%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 \paragrap{Comparison of PSI-Cardinality, PSI-Threshold, and PSI-Sum}
-\Cref{tab:pso-performance} reports the end-to-end performance of PSI-Cardinality, PSI-Threshold, and PSI-Sum derived from our ssPMT by the constructions of \Cref{sec:pso}, and of the same operations derived from the permuted-batch ssPMT of \cite{WCS+26}. One can also observe that the end-to-end figures stay close to the corresponding base costs in \Cref{tab:sspmt-comparison}, which confirms that the PSO-base stage indeed dominates the end-to-end cost. 
-% =========================================================
-% PSO performance table (ours only)
-% =========================================================
+\Cref{tab:psi-card-comparison,tab:psi-sum-comparison,tab:psi-threshold-comparison} reports the end-to-end performance of PSI-Cardinality, PSI-Threshold, and PSI-Sum derived from our ssPMT by the constructions of \Cref{sec:pso}, and of the same operations derived from the permuted-batch ssPMT of \cite{WCS+26}. One can also observe that the end-to-end figures stay close to the corresponding base costs in \Cref{tab:sspmt-comparison}, which confirms that the PSO-base stage indeed dominates the end-to-end cost. 
 
-\begin{table}[t]
-  \centering
-  \caption{End-to-end comparison of the PSOs constructed from the DEL-free bases, \cite{WCS+26} and ours. Our protocols use no permutation (\Cref{sec:pso}), whereas the protocols of \cite{WCS+26} run on its permuted-batch ssPMT. As the public implementation of \cite{WCS+26} provides only the base protocol, we complete it by ourselves.}
-  \label{tab:pso-performance}
-  % NOTE: the Comm. entries of Ours are the two-tier measurements (OT batch 2^18).
-  % The runtime entries of Ours predate them and await the netns rerun
-  % (epsu-exp/run_all_net.sh).
-
-  \footnotesize
-  \renewcommand{\arraystretch}{1.15}
-
-  \resizebox{\columnwidth}{!}{%
-  \begin{tabular}{cccccccc}
-    \toprule
-    \multirow{2}{*}{\makecell[c]{Set\\Size}} &
-    \multirow{2}{*}{Functionality} &
-    \multirow{2}{*}{Protocol} &
-    \multirow{2}{*}{\makecell{Comm.\\(MB)}} &
-    \multicolumn{4}{c}{Runtime (s)} \\
-    \cline{5-8}
-    & & & & 10Gbps & 1Gbps & 100Mbps & 10Mbps \\
-    \midrule
-
-    \multirow{6}{*}{$2^{16}$}
-      & \multirow{2}{*}{PSI-Cardinality}
-      & \cite{WCS+26}
-      & 235.27
-      & 2.83
-      & 13.72
-      & 30.19
-      & 207.27 \\
-
-      & & {\bf Ours}
-      & 10.72
-      & 1.20
-      & 3.49
-      & 4.40
-      & 20.15 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-8}
-    \arrayrulecolor{black}
-
-      & \multirow{2}{*}{PSI-Threshold}
-      & \cite{WCS+26}
-      & 235.29
-      & 2.84
-      & 13.87
-      & 30.35
-      & 207.43 \\
-
-      & & {\bf Ours}
-      & 10.87
-      & 1.21
-      & 4.19
-      & 5.12
-      & 21.01 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-8}
-    \arrayrulecolor{black}
-
-      & \multirow{2}{*}{PSI-Sum}
-      & \cite{WCS+26}
-      & 235.27
-      & 2.84
-      & 13.72
-      & 30.19
-      & 207.27 \\
-
-      & & {\bf Ours}
-      & 10.72
-      & 1.20
-      & 3.49
-      & 4.39
-      & 20.16 \\
-
-    \midrule
-
-    \multirow{6}{*}{$2^{18}$}
-      & \multirow{2}{*}{PSI-Cardinality}
-      & \cite{WCS+26}
-      & 937.02
-      & 11.22
-      & 40.79
-      & 108.92
-      & 808.42 \\
-
-      & & {\bf Ours}
-      & 33.04
-      & 3.24
-      & 6.39
-      & 9.09
-      & 48.59 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-8}
-    \arrayrulecolor{black}
-
-      & \multirow{2}{*}{PSI-Threshold}
-      & \cite{WCS+26}
-      & 937.06
-      & 11.23
-      & 41.01
-      & 109.12
-      & 808.66 \\
-
-      & & {\bf Ours}
-      & 33.20
-      & 3.25
-      & 6.97
-      & 9.78
-      & 49.42 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-8}
-    \arrayrulecolor{black}
-
-      & \multirow{2}{*}{PSI-Sum}
-      & \cite{WCS+26}
-      & 937.02
-      & 11.23
-      & 40.82
-      & 108.94
-      & 808.44 \\
-
-      & & {\bf Ours}
-      & 33.04
-      & 3.23
-      & 6.42
-      & 9.13
-      & 48.59 \\
-
-    \midrule
-
-    \multirow{6}{*}{$2^{20}$}
-      & \multirow{2}{*}{PSI-Cardinality}
-      & \cite{WCS+26}
-      & 3743.94
-      & 45.09
-      & 151.18
-      & 401.73
-      & 3221.38 \\
-
-      & & {\bf Ours}
-      & 121.78
-      & 10.48
-      & 15.57
-      & 24.03
-      & 146.16 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-8}
-    \arrayrulecolor{black}
-
-      & \multirow{2}{*}{PSI-Threshold}
-      & \cite{WCS+26}
-      & 3743.98
-      & 45.10
-      & 151.56
-      & 402.19
-      & 3221.88 \\
-
-      & & {\bf Ours}
-      & 121.94
-      & 10.72
-      & 16.31
-      & 24.71
-      & 146.95 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-8}
-    \arrayrulecolor{black}
-
-      & \multirow{2}{*}{PSI-Sum}
-      & \cite{WCS+26}
-      & 3743.94
-      & 45.33
-      & 151.40
-      & 401.91
-      & 3222.72 \\
-
-      & & {\bf Ours}
-      & 121.78
-      & 10.52
-      & 15.57
-      & 23.95
-      & 146.11 \\
-
-    \midrule
-
-    \multirow{6}{*}{$2^{22}$}
-      & \multirow{2}{*}{PSI-Cardinality}
-      & \cite{WCS+26}
-      & 14971.29
-      & 179.54
-      & 595.25
-      & 1579.79
-      & 13094.60 \\
-
-      & & {\bf Ours}
-      & 519.95
-      & 39.29
-      & 50.82
-      & 79.45
-      & 496.61 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-8}
-    \arrayrulecolor{black}
-
-      & \multirow{2}{*}{PSI-Threshold}
-      & \cite{WCS+26}
-      & 14971.36
-      & 179.56
-      & 595.97
-      & 1580.33
-      & 13095.35 \\
-
-      & & {\bf Ours}
-      & 520.11
-      & 39.48
-      & 51.54
-      & 80.36
-      & 498.35 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-8}
-    \arrayrulecolor{black}
-
-      & \multirow{2}{*}{PSI-Sum}
-      & \cite{WCS+26}
-      & 14971.29
-      & 181.28
-      & 597.41
-      & 1581.31
-      & 13097.98 \\
-
-      & & {\bf Ours}
-      & 519.96
-      & 39.67
-      & 50.81
-      & 79.61
-      & 496.54 \\
-
-    \bottomrule
-  \end{tabular}%
-  }
-
-  % ARCHIVE ONLY: historical entries are preserved below.
-  % They are not the source of the active table.
-
-  % Original paper Ours communication:
-  % PSI-card: 36.80, 78.69, 209.31, 684.90 MB.
-  % PSI-threshold: 36.89, 78.78, 209.39, 684.99 MB.
-  % PSI-sum: 36.80, 78.69, 209.31, 684.90 MB.
-  %
-  % Original paper LAN runtimes:
-  % PSI-card: 1.84, 4.44, 13.53, 42.93.
-  % PSI-threshold: 1.87, 4.47, 13.55, 42.95.
-  % PSI-sum: 1.85, 4.47, 13.93, 45.13.
-  %
-  % Previous green candidate LAN measurements:
-  % PSI-card: 1.193, 3.178, 10.203, 38.301.
-  % PSI-threshold: 1.198, 3.227, 10.183, 38.264.
-  % PSI-sum: 1.187, 3.124, 10.157, 38.384.
-
-\end{table}
 
 \paragrap{Online-offline separation view}
 % In the literature on PSO and multi-party computation in general, the costs are often reported separately for an offline phase, which can be performed before the inputs are determined, and an online phase performed afterwards.
@@ -2773,20 +1606,13 @@ Considering this issue, we think the total execution cost without the offline--o
 
 Nonetheless, for a fair comparison, \Cref{tab:sspmt-breakdown-220} presents the performance in the offline--online separation view. 
 Concretely, our protocol can generate in the offline phase the correlations for $\mathcal{F}_{\mathsf{ss\mbox{-}peqt}}$, the noise-flooding ciphertexts, and the higher-level OT or P\&S correlations.
-At $n=2^{20}$, our ssPMT is faster than the online-optimized protocol of~\cite{WCS+26} in both phases across all four network settings, with speedups of up to $1.64\times$ online, up to $124.21\times$ offline, and $4.37\times$ to $23.00\times$ overall.
+At $n=2^{20}$, our ssPMT is faster than the online-optimized protocol of~\cite{WCS+26} in both phases across all four network settings, \magenta{with speedups of up to $2.19\times$ online, up to $483.10\times$ offline, and $5.32\times$ to $38.60\times$ overall.}
 
-
-% =========================================================
-% 3. PSU_on/off comparison table (revised)
-% ========================================================
-
+% [merge] offline/online table from Overleaf (updated numbers, HWY+26 rows)
 \begin{table}[t]
   \centering
-  \caption{Comparison of offline and online costs of PSO base protocols for $n=2^{20}$.}
+  \caption{Comparison of offline and online costs of PSO base protocols for $n=2^{20}$. HWY+26 phase estimates use measured phase shares scaled to the original totals.}
   \label{tab:sspmt-breakdown-220}
-  % NOTE: the Comm. entries of Ours are the two-tier measurements (OT batch 2^18).
-  % The runtime entries of Ours predate them and await the netns rerun
-  % (epsu-exp/run_all_net.sh).
 
   \footnotesize
   \renewcommand{\arraystretch}{1.12}
@@ -2823,122 +1649,43 @@ At $n=2^{20}$, our ssPMT is faster than the online-optimized protocol of~\cite{W
     \midrule
 
     \multirow{3}{*}{\cite{WCS+26}}
-      & Offline
-      & 3607.71
-      & 40.89
-      & 140.89
-      & 381.26
-      & 3101.49 \\
+      & Offline & 3607.71 & 40.89 & 140.89 & 381.26 & 3101.49 \\
+      & Online  &  131.13 &  4.13 &   9.76 &  19.54 &  116.10 \\
+      & Total   & 3738.84 & 45.02 & 150.65 & 400.80 & 3217.59 \\
 
-      & Online
-      & 131.13
-      & 4.13
-      & 9.76
-      & 19.54
-      & 116.10 \\
+    \midrule
 
-      & Total
-      & 3738.84
-      & 45.02
-      & 150.65
-      & 400.80
-      & 3217.59 \\
+    \multirow{3}{*}{\cite{HWY+26} (Fast)}
+      & Offline &  70.06 & 32.31 & 36.39 & 36.39 &  99.51 \\
+      & Online  & 310.80 &  0.86 &  8.97 & 25.98 & 231.16 \\
+      & Total   & 380.86 & 33.17 & 45.36 & 62.37 & 330.67 \\
+
+    \midrule
+
+    \multirow{3}{*}{\cite{HWY+26} (Low)}
+      & Offline &   0.91 & 20.46 & 22.59 & 24.05 &  24.40 \\
+      & Online  & 104.92 &  1.39 &  4.47 & 11.09 &  77.14 \\
+      & Total   & 105.83 & 21.85 & 27.06 & 35.14 & 101.54 \\
 
     \midrule
 
     \multirow{3}{*}{\bf Ours}
-      & Offline
-      & 4.84
-      & 7.51
-      & 8.98
-      & 9.22
-      & 24.97 \\
-
-      & Online
-      & 111.87
-      & 2.80
-      & 5.94
-      & 13.62
-      & 114.90 \\
-
-      & Total
-      & 116.71
-      & 10.31
-      & 14.92
-      & 22.84
-      & 139.87 \\
+      & Offline &   4.85 & 4.49 & 4.74 &  4.94 &  6.42 \\
+      & Online  & 111.87 & 3.97 & 4.45 &  9.15 & 76.93 \\
+      & Total   & 116.72 & 8.46 & 9.19 & 14.09 & 83.35 \\
 
     \bottomrule
   \end{tabular}%
   }
-
-  % \caption*{\scriptsize
-  % For Ours, Total ends when the last party finishes. Offline ends when
-  % both parties complete offline preparation; Online is the remaining
-  % elapsed time. Values are rounded jointly to preserve the totals.}
-
-  % SOURCE / ACCOUNTING NOTES:
-  %
-  % Communication is in decimal MB.
-  % Source values before final display rounding:
-  % Offline=28.252; Online=144.200; Total=172.452.
-  %
-  % Runtime convention on a common protocol elapsed-time axis:
-  % T_total=max(T_S,total,T_R,total).
-  % T_off=max(T_S,off,T_R,off).
-  % T_on=T_total-T_off.
-  %
-  % Endpoint-specific 1Gbps/100Mbps online logs were not supplied.
-  % Their online cells are derived residuals under this convention,
-  % not independently measured online-phase maxima.
-  %
-  % Source mean Total / Offline values:
-  % LAN:     10.311600 / 7.511436 s.
-  % 1Gbps:   14.924 / 8.980 s.
-  % 100Mbps: 22.842 / 9.217 s.
-  % 10Mbps: 139.868 / 24.968 s.
-  %
-  % Displayed Online = displayed Total - displayed Offline.
-  % LAN:      7.51 +   2.80 =  10.31.
-  % 1Gbps:    8.98 +   5.94 =  14.92.
-  % 100Mbps:  9.22 +  13.62 =  22.84.
-  % 10Mbps:  24.97 + 114.90 = 139.87.
-  %
-  % 100Mbps uses sum-preserving display rounding:
-  % 22.84-9.22=13.62, rather than independently rounding 13.625.
-  %
-  % Previous independent online-phase maxima:
-  % LAN=2.8012 s.
-  % 10Mbps=126.737 s, previously displayed as 126.74.
-  %
-  % 10Mbps receiver stage sums:
-  % Offline=24.9679; Online=114.8998; Total=139.8677 s.
-
-  % ARCHIVE ONLY: historical entries are preserved below.
-  %
-  % Original paper Ours:
-  % Offline: 9.44 s, 32.28 MB.
-  % Online: 3.98 s, 168.71 MB.
-  % Total: 13.42 s, 200.99 MB.
-  %
-  % Previous intermediate LAN, as previously entered:
-  % Offline: 7.583 s, 27.42 MB.
-  % Online: 2.456 s, 158.81 MB.
-  % Total: 10.019 s, 178.87 MB.
-  %
-  % The previous intermediate communication entries mixed units:
-  % Offline 27.42 and Total 178.87 were MiB.
-  % Online 158.81 was decimal MB, corresponding to 151.4552 MiB.
-  % These historical entries are not used in the active table.
-
 \end{table}
+
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 \paragrap{Breakdown of our ssPMT}
 \Cref{tab:microbenchmark} reports the runtime and communication breakdown of our ssPMT protocol for \(n=2^{20}\) in the LAN setting. As one can easily expect, the largest computational bottleneck in online is \(\mathsf{RSB\mbox{-}OKVS.HomDecode}\). We also remark that $\mathcal{F}_{\mathsf{ss\mbox{-}peqt}}$ is still the other cost bottleneck; most of the offline cost is spent on generating the correlations required for this stage, and its online phase, though fast in runtime, consumes a fair amount of communication. Since this cost is common to PMT-based works, improving this part would also be interesting.
 
-
+% [merge] breakdown table from Overleaf (updated numbers)
 \begin{table}[ht]
     \centering
     \caption{Breakdown of our ssPMT over LAN, for $n=2^{20}$.}
@@ -2959,134 +1706,335 @@ At $n=2^{20}$, our ssPMT is faster than the online-optimized protocol of~\cite{W
         \midrule
 
         \multicolumn{2}{c|}{Offline}
-        & 7.51
-        & 28.25 \\
+        & 4.49
+        & 4.85 \\
 
         \midrule
 
         \multirow{5}{*}{Online}
 
           & $\mathsf{RSB\mbox{-}OKVS.Encode}$
-          & 0.94
+          & 1.18
           & -- \\
 
           & $\mathsf{RLWE.Enc}$
-          & 0.17
-          & 42.91 \\
+          & 0.16
+          & 37.79 \\
 
           & $\mathsf{RSB\mbox{-}OKVS.HomDecode}^{\dagger}$
-          & 1.59
-          & 52.72 \\
+          & 2.56
+          & 38.55 \\
 
           & $\mathsf{RLWE.Dec}$
-          & 0.07
+          & 0.05
           & -- \\
 
           & $\mathcal{F}_{\mathsf{ss\mbox{-}peqt}}$
-          & 0.03
-          & 48.57 \\
+          & 0.02
+          & 35.53 \\
 
         \midrule
 
         \multicolumn{2}{c|}{\textbf{Total}}
-        & 10.31
-        & 172.45 \\
+        & 8.46
+        & 116.72 \\
 
         \bottomrule
     \end{tabular}%
     }
-
-    % \caption*{\scriptsize
-    % Runtime follows the receiver's elapsed-time partition.
-    % $^{\dagger}$HomDecode denotes waiting for and receiving the returned
-    % ciphertexts; sender computation overlaps other intervals.
-    % Communication is rounded jointly to preserve the totals.}
-
-    % SOURCE / ACCOUNTING NOTES:
-    %
-    % Final blue parameter setting:
-    % n=2^20, epsilon=0.7, w=44, zeta=35, L'=201, N=8192.
-    %
-    % Receiver intervals before display rounding, in seconds:
-    % Offline=7.511436.
-    % Encode=0.936217.
-    % Enc/send=0.170561.
-    % output_recv=1.594310.
-    % Dec/diagnostics=0.068489.
-    % Receiver online GMW=0.030550.
-    % Official Total=10.311600.
-    %
-    % Receiver stage sum=10.311563 s.
-    % The 0.000037 s difference from the official Total is below
-    % the 0.01 s display precision.
-    %
-    % The receiver timeline agrees with protocol completion at the
-    % available precision. Individual run endpoint timestamps were
-    % not supplied, so no per-run last-finisher remeasurement is claimed.
-    %
-    % HomDecode runtime here is the receiver output_recv interval.
-    % It is not the sender's standalone HomDecode computation time.
-    % The equality runtime likewise uses the receiver interval.
-    %
-    % Previous mixed-endpoint values retained for traceability:
-    % Sender HomDecode=2.584560 s, previously displayed as 2.59.
-    % Sender GMW=0.104534 s.
-    % Receiver GMW=0.030550 s.
-    % Previous max-endpoint GMW summary=0.105 s, displayed as 0.11.
-    %
-    % Source decimal MB:
-    % Offline=28.252.
-    % Enc=42.906.
-    % HomDecode=52.717.
-    % ss-peqt=48.576.
-    % Total=172.452.
-    %
-    % Source MiB, retained only as provenance:
-    % Offline=26.943.
-    % Enc=40.919.
-    % HomDecode=50.275.
-    % ss-peqt=46.326.
-    % Total=164.463.
-    %
-    % Sum-preserving display rounding:
-    % Online runtime:
-    % 0.94 + 0.17 + 1.59 + 0.07 + 0.03 = 2.80.
-    % Total runtime:
-    % 7.51 + 2.80 = 10.31.
-    %
-    % Online communication:
-    % 42.91 + 52.72 + 48.57 = 144.20.
-    % Total communication:
-    % 28.25 + 144.20 = 172.45.
-    %
-    % ss-peqt communication 48.57 is a controlled rounding allocation.
-    % Independent nearest rounding of source 48.576 would give 48.58.
-    % The 0.01 MB allocation preserves the displayed phase/stage totals.
-    % Published stage inputs themselves are rounded:
-    % their MB sum is 172.451, versus reported Total 172.452.
-
-    % ARCHIVE ONLY:
-    %
-    % Original paper microbenchmark:
-    % Runtime s / communication as originally labeled.
-    % Offline: 9.439 / 32.28.
-    % Encode: 0.746 / --.
-    % Enc: 0.221 / 47.66.
-    % HomDecode: 2.824 / 62.28.
-    % Dec: 0.086 / --.
-    % ss-peqt: 0.050 / 58.77.
-    % Total: 13.366 / 200.99.
-    %
-    % Former green candidate, runtime s / source MiB:
-    % Offline: 7.583 / 27.42.
-    % Encode: 0.779 / --.
-    % Enc: 0.218 / 52.93.
-    % HomDecode: 2.222 / 51.28.
-    % Dec: 0.069 / --.
-    % ss-peqt: 0.101 / 47.25.
-    % Total: 10.019 / 178.87.
-
 \end{table}
+
+% [merge] comparison tables from Overleaf; they replace the former tab:sspmt-comparison, tab:psu-comparison and tab:pso-performance
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Total communication in decimal MB (1 MB = 1,000,000 bytes).
+% CZZ uses the archived byte counts. PT, JSZG, TBZ and WCS figures
+% use the public benchmarks' MiB-to-MB factor of 1.048576.
+% The same WCS convention is used for the three local aggregation extensions.
+% For legacy rows the conversion is applied to the reported precision.
+% The Fast/Low and HE-rot rows use total LAN communication from the summaries.
+% HE-rot reports the median of three runs; Fast/Low report a single run.
+% Network labels are nominal bandwidths. Target LAN RTT: Fast/Low 0.2 ms,
+% HE-rot 0.1 ms. Both target 80 ms on WAN. At nominal 1 Gbps the calibration
+% throughput was about 245 Mbps for Fast/Low and 1000 Mbps for HE-rot.
+% Base/union overlap: Fast n-1, Low n/2. All aggregate/HE-rot runs: n/2.
+% Magenta/blue: lowest/second-lowest eligible values per set size and column.
+% Uses the manuscript's packages and its BEST and SECOND definitions.
+
+% ======================== ssPMT / PSO base ========================
+
+\begin{table}[t]
+  \centering
+  \caption{PSO-base comparison. The Fast and Low variants of
+    \cite{HWY+26} use ssPMT and psPMT, respectively. The DEL-leaky
+    RPMT baseline ($\ddagger$) is excluded from the ranking.}
+  \label{tab:sspmt-comparison}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.15}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{ccccccc}
+    \toprule
+    \multirow{2}{*}{\makecell{Set\\Size}} &
+    \multirow{2}{*}{Protocol} &
+    \multirow{2}{*}{\makecell{Comm.\\(MB)}} &
+    \multicolumn{4}{c}{Runtime (s)} \\
+    \cline{4-7}
+    & & & 10Gbps & 1Gbps & 100Mbps & 10Mbps \\
+    \midrule
+    \multirow{5}{*}{$2^{16}$}
+      & \cite{CZZ+24}$^{\ddagger}$ & 4.67 & 2.45 & 3.31 & 3.46 & 6.37 \\
+    \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
+      & \cite{WCS+26} & 246.35 & 2.83 & 13.66 & 30.08 & 206.93 \\
+      & \cite{HWY+26} Fast & 24.05 & \SECOND{1.52} & \SECOND{3.40} & \SECOND{4.66} & 21.32 \\
+      & \cite{HWY+26} Low & \BEST{6.92} & 1.91 & 4.30 & 4.67 & \SECOND{8.51} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{10.23} & \BEST{0.67} & \BEST{1.24} & \BEST{1.78} & \BEST{8.00} \\
+    \midrule
+    \multirow{5}{*}{$2^{18}$}
+      & \cite{CZZ+24}$^{\ddagger}$ & 18.66 & 9.80 & 11.12 & 11.95 & 23.99 \\
+    \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
+      & \cite{WCS+26} & 981.18 & 11.18 & 40.64 & 108.67 & 807.13 \\
+      & \cite{HWY+26} Fast & 95.31 & 8.40 & 11.14 & 16.27 & 83.11 \\
+      & \cite{HWY+26} Low & \BEST{26.32} & \SECOND{5.65} & \SECOND{8.54} & \SECOND{10.31} & \SECOND{25.59} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{31.60} & \BEST{2.15} & \BEST{2.73} & \BEST{4.24} & \BEST{23.07} \\
+    \midrule
+    \multirow{5}{*}{$2^{20}$}
+      & \cite{CZZ+24}$^{\ddagger}$ & 74.66 & 39.20 & 42.14 & 46.59 & 99.18 \\
+    \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
+      & \cite{WCS+26} & 3920.46 & 45.02 & 150.65 & 400.80 & 3217.59 \\
+      & \cite{HWY+26} Fast & 380.86 & 33.17 & 45.36 & 62.37 & 330.67 \\
+      & \cite{HWY+26} Low & \BEST{105.83} & \SECOND{21.85} & \SECOND{27.06} & \SECOND{35.15} & \SECOND{101.54} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{116.72} & \BEST{8.46} & \BEST{9.19} & \BEST{14.09} & \BEST{83.35} \\
+    \midrule
+    \multirow{5}{*}{$2^{22}$}
+      & \cite{CZZ+24}$^{\ddagger}$ & 298.63 & 158.97 & 168.52 & 187.18 & 404.55 \\
+    \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
+      & \cite{WCS+26} & 15677.34 & 179.12 & 594.24 & 1577.23 & 13077.83 \\
+      & \cite{HWY+26} Fast & 1526.44 & 149.25 & 187.06 & 254.85 & 1333.52 \\
+      & \cite{HWY+26} Low & \BEST{431.52} & \SECOND{95.04} & \SECOND{109.15} & \SECOND{135.77} & \SECOND{441.69} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{500.59} & \BEST{37.71} & \BEST{39.66} & \BEST{62.07} & \BEST{362.99} \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
+
+% ============================== PSU ==============================
+
+\begin{table}[t]
+  \centering
+  \caption{End-to-end PSU. The original benchmarks use 64-bit items.
+    DEL-leaky baselines ($\ddagger$) are excluded from the ranking.}
+  \label{tab:psu-comparison}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.15}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{ccccccc}
+    \toprule
+    \multirow{2}{*}{\makecell{Set\\Size}} &
+    \multirow{2}{*}{Protocol} &
+    \multirow{2}{*}{\makecell{Comm.\\(MB)}} &
+    \multicolumn{4}{c}{Runtime (s)} \\
+    \cline{4-7}
+    & & & 10Gbps & 1Gbps & 100Mbps & 10Mbps \\
+    \midrule
+    \multirow{10}{*}{$2^{16}$}
+      & \cite{CZZ+24}$^{\ddagger}$ & 6.78 & 2.47 & 3.66 & 3.82 & 8.26 \\
+      & \cite{PT26}$^{\dagger,\ddagger}$ & 40.99 / 31.18 & 0.14 & 3.07 & 5.27 & 26.87 \\
+      & \cite{HWY+26} Fast (PSU)$^{\ddagger}$ & 25.43 & 1.12 & 3.26 & 4.59 & 22.58 \\
+      & \cite{HWY+26} Low (PSU)$^{\ddagger}$ & 8.06 & 1.90 & 4.61 & 5.09 & 9.90 \\
+    \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
+      & \cite{TBZ+25} & 17.56 & 6.64 & 8.79 & 9.65 & 21.58 \\
+      & \cite{JSZG24} & 144.10 & \SECOND{1.60} & 31.41 & 52.82 & 120.00 \\
+      & \cite{WCS+26} & 249.05 & 2.80 & 14.30 & 30.24 & 206.47 \\
+      & \cite{HWY+26} Fast (ePSU) & 25.19 & 1.77 & \SECOND{4.70} & \SECOND{5.06} & 22.45 \\
+      & \cite{HWY+26} Low (ePSU) & \BEST{8.06} & 1.99 & \SECOND{4.70} & 5.18 & \BEST{10.03} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{11.91} & \BEST{0.87} & \BEST{2.07} & \BEST{2.73} & \SECOND{10.13} \\
+    \midrule
+    \multirow{10}{*}{$2^{18}$}
+      & \cite{CZZ+24}$^{\ddagger}$ & 27.07 & 9.83 & 11.61 & 12.97 & 31.01 \\
+      & \cite{PT26}$^{\dagger,\ddagger}$ & 136.39 / 104.72 & 0.53 & 7.99 & 13.83 & 87.87 \\
+      & \cite{HWY+26} Fast (PSU)$^{\ddagger}$ & 100.09 & 4.76 & 7.41 & 12.70 & 84.59 \\
+      & \cite{HWY+26} Low (PSU)$^{\ddagger}$ & 30.66 & 6.46 & 9.93 & 11.39 & 31.04 \\
+    \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
+      & \cite{TBZ+25} & 68.60 & 25.59 & 28.63 & 32.68 & 112.72 \\
+      & \cite{JSZG24} & 605.79 & \SECOND{5.47} & 37.27 & 68.42 & 501.62 \\
+      & \cite{WCS+26} & 991.60 & 11.24 & 41.29 & 104.03 & 818.09 \\
+      & \cite{HWY+26} Fast (ePSU) & 99.66 & 8.03 & 12.02 & 16.97 & 86.69 \\
+      & \cite{HWY+26} Low (ePSU) & \BEST{30.66} & 5.96 & \SECOND{9.29} & \SECOND{11.29} & \SECOND{31.67} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{37.77} & \BEST{2.73} & \BEST{4.10} & \BEST{6.06} & \BEST{29.29} \\
+    \midrule
+    \multirow{10}{*}{$2^{20}$}
+      & \cite{CZZ+24}$^{\ddagger}$ & 108.23 & 39.31 & 43.41 & 49.99 & 127.09 \\
+      & \cite{PT26}$^{\dagger,\ddagger}$ & 545.45 / 428.91 & 2.46 & 27.25 & 49.66 & 338.55 \\
+      & \cite{HWY+26} Fast (PSU)$^{\ddagger}$ & 398.05 & 15.89 & 25.50 & 47.01 & 333.69 \\
+      & \cite{HWY+26} Low (PSU)$^{\ddagger}$ & 122.96 & 24.39 & 29.18 & 37.24 & 119.50 \\
+    \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
+      & \cite{TBZ+25} & 275.73 & 100.77 & 108.51 & 125.10 & 321.20 \\
+      & \cite{JSZG24} & 2548.53 & 24.55 & 84.10 & 264.74 & 2203.63 \\
+      & \cite{WCS+26} & 3961.71 & 45.11 & 152.43 & 400.96 & 3254.43 \\
+      & \cite{HWY+26} Fast (ePSU) & 398.00 & 33.65 & 42.58 & 65.08 & 345.04 \\
+      & \cite{HWY+26} Low (ePSU) & \BEST{122.96} & \SECOND{22.30} & \SECOND{29.10} & \SECOND{38.22} & \SECOND{118.94} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{141.00} & \BEST{10.83} & \BEST{12.98} & \BEST{19.53} & \BEST{106.06} \\
+    \midrule
+    \multirow{10}{*}{$2^{22}$}
+      & \cite{CZZ+24}$^{\ddagger}$ & 432.87 & 159.74 & 172.78 & 199.89 & 514.25 \\
+      & \cite{PT26}$^{\dagger,\ddagger}$ & 2179.76 / 1712.90 & 10.82 & 103.97 & 186.30 & 1344.22 \\
+      & \cite{HWY+26} Fast (PSU)$^{\ddagger}$ & 1594.11 & 72.26 & 110.65 & 179.04 & 1329.89 \\
+      & \cite{HWY+26} Low (PSU)$^{\ddagger}$ & 499.78 & 95.73 & 113.71 & 139.33 & 496.49 \\
+    \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
+      & \cite{TBZ+25} & 1114.42 & 407.05 & 433.95 & 501.18 & 1319.57 \\
+      & \cite{JSZG24} & 10700.40 & 119.81 & 330.36 & 942.31 & 5453.89 \\
+      & \cite{WCS+26} & 15841.91 & 179.52 & 599.79 & 1594.22 & 13213.29 \\
+      & \cite{HWY+26} Fast (ePSU) & 1594.70 & 149.42 & 178.47 & 257.56 & 1403.14 \\
+      & \cite{HWY+26} Low (ePSU) & \BEST{499.78} & \SECOND{99.77} & \SECOND{111.37} & \SECOND{143.63} & \SECOND{505.74} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{599.14} & \BEST{47.32} & \BEST{54.99} & \BEST{82.63} & \BEST{452.74} \\
+    \bottomrule
+  \end{tabular}%
+  }
+  \caption*{\scriptsize $\dagger$ For \cite{PT26}, communication
+    is shown as LAN / WAN.}
+\end{table}
+
+% ========================== PSI-Cardinality ==========================
+
+\begin{table}[t]
+  \centering
+  \caption{End-to-end PSI-Cardinality, including aggregation of
+    the membership shares.}
+  \label{tab:psi-card-comparison}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.15}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{ccccccc}
+    \toprule
+    \multirow{2}{*}{\makecell{Set\\Size}} &
+    \multirow{2}{*}{Protocol} &
+    \multirow{2}{*}{\makecell{Comm.\\(MB)}} &
+    \multicolumn{4}{c}{Runtime (s)} \\
+    \cline{4-7}
+    & & & 10Gbps & 1Gbps & 100Mbps & 10Mbps \\
+    \midrule
+    \multirow{4}{*}{$2^{16}$}
+      & \cite{WCS+26} & 246.70 & 2.83 & 13.72 & 30.19 & 207.27 \\
+      & \cite{HWY+26} Fast & 24.65 & \SECOND{1.55} & \SECOND{4.01} & 5.08 & 22.15 \\
+      & \cite{HWY+26} Low & \BEST{7.53} & 1.99 & 4.68 & \SECOND{5.03} & \SECOND{9.60} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{10.72} & \BEST{0.68} & \BEST{1.58} & \BEST{2.14} & \BEST{8.69} \\
+    \midrule
+    \multirow{4}{*}{$2^{18}$}
+      & \cite{WCS+26} & 982.54 & 11.22 & 40.79 & 108.92 & 808.42 \\
+      & \cite{HWY+26} Fast & 97.53 & 8.35 & 11.86 & 16.60 & 84.77 \\
+      & \cite{HWY+26} Low & \BEST{28.53} & \SECOND{5.72} & \SECOND{9.06} & \SECOND{10.61} & \SECOND{28.64} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{33.04} & \BEST{2.21} & \BEST{3.11} & \BEST{4.68} & \BEST{24.57} \\
+    \midrule
+    \multirow{4}{*}{$2^{20}$}
+      & \cite{WCS+26} & 3925.81 & 45.09 & 151.18 & 401.73 & 3221.38 \\
+      & \cite{HWY+26} Fast & 389.48 & 31.75 & 42.11 & 61.62 & 337.86 \\
+      & \cite{HWY+26} Low & \BEST{114.44} & \SECOND{24.08} & \SECOND{32.47} & \SECOND{36.89} & \SECOND{111.21} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{121.78} & \BEST{8.96} & \BEST{9.92} & \BEST{14.97} & \BEST{87.77} \\
+    \midrule
+    \multirow{4}{*}{$2^{22}$}
+      & \cite{WCS+26} & 15698.54 & 179.54 & 595.25 & 1579.79 & 13094.60 \\
+      & \cite{HWY+26} Fast & 1560.63 & 153.32 & 170.72 & 257.89 & 1372.45 \\
+      & \cite{HWY+26} Low & \BEST{465.70} & \SECOND{98.31} & \SECOND{111.14} & \SECOND{140.39} & \SECOND{466.75} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{519.95} & \BEST{39.06} & \BEST{41.10} & \BEST{63.12} & \BEST{377.68} \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
+
+% ============================= PSI-Sum =============================
+
+\begin{table}[t]
+  \centering
+  \caption{End-to-end PSI-Sum. The rows for \cite{HWY+26} include
+    aggregation of 64-bit weights over the intersection.}
+  \label{tab:psi-sum-comparison}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.15}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{ccccccc}
+    \toprule
+    \multirow{2}{*}{\makecell{Set\\Size}} &
+    \multirow{2}{*}{Protocol} &
+    \multirow{2}{*}{\makecell{Comm.\\(MB)}} &
+    \multicolumn{4}{c}{Runtime (s)} \\
+    \cline{4-7}
+    & & & 10Gbps & 1Gbps & 100Mbps & 10Mbps \\
+    \midrule
+    \multirow{4}{*}{$2^{16}$}
+      & \cite{WCS+26} & 246.70 & 2.84 & 13.72 & 30.19 & 207.27 \\
+      & \cite{HWY+26} Fast & 24.65 & 2.02 & \SECOND{4.56} & \SECOND{5.02} & 22.16 \\
+      & \cite{HWY+26} Low & \BEST{7.53} & \SECOND{1.96} & 4.82 & 5.07 & \SECOND{9.50} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{10.72} & \BEST{0.69} & \BEST{1.56} & \BEST{2.14} & \BEST{8.69} \\
+    \midrule
+    \multirow{4}{*}{$2^{18}$}
+      & \cite{WCS+26} & 982.54 & 11.23 & 40.82 & 108.94 & 808.44 \\
+      & \cite{HWY+26} Fast & 97.53 & 9.34 & 11.88 & 17.32 & 85.25 \\
+      & \cite{HWY+26} Low & \BEST{28.53} & \SECOND{5.94} & \SECOND{10.53} & \SECOND{10.83} & \SECOND{28.55} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{33.04} & \BEST{2.21} & \BEST{3.09} & \BEST{4.69} & \BEST{24.60} \\
+    \midrule
+    \multirow{4}{*}{$2^{20}$}
+      & \cite{WCS+26} & 3925.81 & 45.33 & 151.40 & 401.91 & 3222.72 \\
+      & \cite{HWY+26} Fast & 389.48 & 32.04 & 42.04 & 61.81 & 336.46 \\
+      & \cite{HWY+26} Low & \BEST{114.44} & \SECOND{24.44} & \SECOND{32.13} & \SECOND{37.42} & \SECOND{112.24} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{121.78} & \BEST{8.58} & \BEST{9.69} & \BEST{14.94} & \BEST{87.87} \\
+    \midrule
+    \multirow{4}{*}{$2^{22}$}
+      & \cite{WCS+26} & 15698.54 & 181.28 & 597.41 & 1581.31 & 13097.98 \\
+      & \cite{HWY+26} Fast & 1560.63 & 178.16 & 193.47 & 260.44 & 1365.38 \\
+      & \cite{HWY+26} Low & \BEST{465.70} & \SECOND{102.64} & \SECOND{110.55} & \SECOND{141.03} & \SECOND{467.18} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{519.96} & \BEST{38.40} & \BEST{41.46} & \BEST{63.83} & \BEST{378.19} \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
+
+% ========================== PSI-Threshold ==========================
+
+\begin{table}[t]
+  \centering
+  \caption{End-to-end PSI-Threshold. For \cite{HWY+26} and HE-rot,
+    $|X\cap Y|=t=n/2$. \cite{HWY+26} returns one at equality.}
+  \label{tab:psi-threshold-comparison}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.15}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{ccccccc}
+    \toprule
+    \multirow{2}{*}{\makecell{Set\\Size}} &
+    \multirow{2}{*}{Protocol} &
+    \multirow{2}{*}{\makecell{Comm.\\(MB)}} &
+    \multicolumn{4}{c}{Runtime (s)} \\
+    \cline{4-7}
+    & & & 10Gbps & 1Gbps & 100Mbps & 10Mbps \\
+    \midrule
+    \multirow{4}{*}{$2^{16}$}
+      & \cite{WCS+26} & 246.72 & 2.84 & 13.87 & 30.35 & 207.43 \\
+      & \cite{HWY+26} Fast & 24.81 & \SECOND{2.04} & \SECOND{4.43} & \SECOND{6.09} & 23.02 \\
+      & \cite{HWY+26} Low & \BEST{7.68} & 2.05 & 5.50 & 6.21 & \SECOND{10.72} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{10.87} & \BEST{0.70} & \BEST{2.30} & \BEST{2.90} & \BEST{9.54} \\
+    \midrule
+    \multirow{4}{*}{$2^{18}$}
+      & \cite{WCS+26} & 982.58 & 11.23 & 41.01 & 109.12 & 808.66 \\
+      & \cite{HWY+26} Fast & 97.69 & 8.78 & 13.17 & 17.65 & 85.79 \\
+      & \cite{HWY+26} Low & \BEST{28.69} & \SECOND{6.11} & \SECOND{9.90} & \SECOND{11.83} & \SECOND{29.69} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{33.20} & \BEST{2.21} & \BEST{3.83} & \BEST{5.43} & \BEST{25.41} \\
+    \midrule
+    \multirow{4}{*}{$2^{20}$}
+      & \cite{WCS+26} & 3925.85 & 45.10 & 151.56 & 402.19 & 3221.88 \\
+      & \cite{HWY+26} Fast & 389.63 & 37.72 & 42.90 & 73.09 & 340.62 \\
+      & \cite{HWY+26} Low & \BEST{114.60} & \SECOND{24.27} & \SECOND{28.51} & \SECOND{36.59} & \SECOND{113.08} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{121.94} & \BEST{8.64} & \BEST{10.45} & \BEST{15.74} & \BEST{88.67} \\
+    \midrule
+    \multirow{4}{*}{$2^{22}$}
+      & \cite{WCS+26} & 15698.61 & 179.56 & 595.97 & 1580.33 & 13095.35 \\
+      & \cite{HWY+26} Fast & 1560.78 & 154.63 & 167.06 & 250.52 & 1380.46 \\
+      & \cite{HWY+26} Low & \BEST{465.86} & \SECOND{102.16} & \SECOND{111.84} & \SECOND{140.61} & \SECOND{471.51} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{520.11} & \BEST{38.00} & \BEST{40.89} & \BEST{64.73} & \BEST{378.80} \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
+
 
 
 \FloatBarrier
@@ -3099,7 +2047,7 @@ At $n=2^{20}$, our ssPMT is faster than the online-optimized protocol of~\cite{W
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 \bibliographystyle{ACM-Reference-Format}
-\bibliography{mybibliography}
+\bibliography{mybib}
 
 \appendix
 
@@ -3125,6 +2073,40 @@ The overall protocol was designed without AI assistance, whereas the optimality 
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%5
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%% decomposition appendix (Section 2) %%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{\texorpdfstring{\magenta{ssPMT Variants in the Literature}}{ssPMT Variants in the Literature}}\label{app:decomposition}
+\magenta{The concept of an ssPMT is stated differently across the literature. Functionalities under the name ssPMT differ in whether the hashing and the permutation are inside the primitive, and constructions that run the same steps appear under different names, such as circuit-PSI, batch ssPMT, and pbssPMT. Moreover, the cited works relate their primitives to circuit-PSI only through citations of components or applications. More precisely, \cite{DZBC25} attributes the batch OPPRF and the equality test of its batch ssPMT to \cite{PSTY19,CGS22}, \cite{GNBT25} cites circuit-PSI protocols as applications of the ssPMT, and \cite{WCS+26} describes circuit-PSI as an alternative approach. None of these works includes circuit-PSI among its experimental baselines. Consequently, the correspondence between these primitives is difficult to read from their definitions. \Cref{tab:decomposition} therefore decomposes each test, including the membership tests inside recent PSU protocols, into four steps, namely hashing, derivation of the strings to compare, equality test, and permutation. Each row follows the protocol figures of the cited work.}
+
+\magenta{The first group of the table runs the steps of the first stage of circuit-PSI and outputs the shares in the order of the bins. The batch ssPMT of \cite{DZBC25,GNBT25} takes the bins as its input, so that the hashing precedes the primitive, and \cite{DZBC25} notes that the order of the resulting shares depends on the cuckoo hash positions. Our relaxed ssPMT belongs to this group and differs in the derivation of the strings to compare. The second group outputs the shares in the input order. The mq-ssPMT of \cite{LG23} and the ssPMT-fast of \cite{HWY+26} run one test for every element without hashing, whereas the ssPMT-low of \cite{HWY+26} hashes the sets and then obliviously applies the inverse of the placement map. The third group applies a secret permutation, as the pbssPMT of \cite{WCS+26} does on the bit shares after the test.}
+
+\begin{table*}[t]
+\centering
+\color{magenta}\captionsetup{font+={color=magenta}}
+\footnotesize
+\caption{Secret-shared membership tests decomposed into hashing, derivation of the strings to compare, equality test, and permutation. The works without a name present the test as a part of a PSU protocol. \cite{GNBT25} uses the batch ssPMT of \cite{DZBC25} without modification.}
+\label{tab:decomposition}
+\begin{tabular}{@{}llp{0.14\textwidth}p{0.19\textwidth}p{0.16\textwidth}p{0.17\textwidth}l@{}}
+\toprule
+Work & Name & Hashing & Strings to compare & Test & Permutation & Output order \\
+\midrule
+\cite{PSTY19,RS21,RR22} & circuit-PSI & cuckoo and simple & OPPRF & generic 2PC & none & cuckoo bins \\
+\cite{HLP+24} & circuit-PSI & cuckoo and simple & OKVS and batch PIR & equality test of \cite{CGS22} & none & cuckoo bins \\
+\cite{DZBC25,GNBT25} & batch ssPMT & cuckoo and simple, before the primitive & batch OPPRF & generic 2PC & none & cuckoo bins \\
+Ours & relaxed ssPMT & none; a public hash places the elements into slots & homomorphic OKVS decoding & generic 2PC & none & ciphertext slots \\
+\midrule
+\cite{LG23} & mq-ssPMT & none & OKVS decoding of SKE ciphertexts & decryption and matching in generic 2PC & none & input order \\
+\cite{HWY+26} & ssPMT-fast & none & secret-shared OPRF and OKVS & generic 2PC & none & input order \\
+\cite{HWY+26} & ssPMT-low & cuckoo and simple & OPPRF & generic 2PC & after the test, on the bit shares, with the inverse of the placement map & input order \\
+\midrule
+\cite{WCS+26} & pbssPMT & cuckoo and simple & OPPRF & SEQT & after the test, on the bit shares & secret permutation \\
+\cite{CSSW24} & --- & OPRF, then cuckoo and simple & as in circuit-PSI & as in circuit-PSI & after the test, on the bit shares & secret permutation \\
+\cite{JSZG24} & --- & cuckoo and simple & OPPRF & equality test of \cite{CGS22} & after the test, on the strings & secret permutation \\
+\cite{TBZ+25} & --- & cuckoo and simple & OPPRF & generic 2PC & before the test, on the strings & secret permutation \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+
 \section{Ideal Functionalities}\label{sec:Funtionality}
 The ideal functionalities for oblivious transfer and Secret-Shared Private Equality Test are as follows.
 
@@ -3243,63 +2225,65 @@ $\varepsilon$ & Fit line & $w$ for $\lambda = 40$ \\
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%5
-\section{Toy Example of Sequencing}\label{sec:example}
-To illustrate the process in \Cref{sec:rsb}, we provide the following examples. For clarity, we assume small parameters $n=8, m=20, w=3, N=4$, and $\zeta=2$.
+% [merge] The toy-example appendix is commented out, as on Overleaf.
+% \section{Toy Example of Sequencing}\label{sec:example}
+% To illustrate the process in \Cref{sec:rsb}, we provide the following examples. For clarity, we assume small parameters $n=8, m=20, w=3, N=4$, and $\zeta=2$.
+% 
+% According to \Cref{eq:N_perm_mat}, random band (RB) matrix \Cref{fig:RBa} is converted to random spaced band (RSB) matrix \Cref{fig:PermutedRSB}. 
+% For example, the second row starting point $i=9$ in RB matrix corresponds to $(i_s,i_b)=(2,4)$; thus $\pi_N(9)=(4-1)\cdot 4+2=14$ in RSB matrix.
+% 
+% %%%%%%%%%%%%%%%%%%Figure%%%%%%%%%%%%%%%%%%%%%%%%%
+% 
+% \begin{figure}[htbp]
+%     \centering
+%     %%%%%
+%     \begin{subfigure}[b]{0.23\textwidth}
+%         \centering
+%         \includegraphics[width=\textwidth]{images/1.png}
+%         \caption{Random band matrix}\label{fig:RBa}
+%     \end{subfigure}
+%     \hfill
+%     %%%%
+%     \begin{subfigure}[b]{0.23\textwidth}
+%         \centering
+%         \includegraphics[width=\textwidth]{images/2.png}
+%         \caption{Random spaced band matrix}\label{fig:PermutedRSB}
+%     \end{subfigure}
+%     \caption{Structural comparison between a RB matrix and RSB matrix under the column permutation $\pi_N$.}
+%     \label{fig:PermutatedRSBMatrix}
+%     \Description{Two matrices illustrate the transformation from contiguous random bands to random spaced bands under a column permutation. In the toy example, the second row starts at column 9 before the permutation and at column 14 afterward.}
+% \end{figure}
+% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% 
+% Second, the compact sequencing with clustered rows proceeds as illustrated in \Cref{fig:Sequencing}.
+% The first row (starting position $a_1=1$, block index $\beta_1=1$) is placed in the first $N\times m$ layer matrix $\mat{\bar{M}}_1$, but when processing the second row ($a_2=14$, $\beta_2=4$), the block span exceeds the limit ($|\beta_2-\beta_1|\ge\zeta$), so we create a new layer $\mat{\bar{M}}_2$.
+% Subsequently, the third row ($a_3=1$, $\beta_3=1$) is also allocated to a newly created third layer $\mat{\bar{M}}_3$. 
+% This is because it collides with the first row in $\mat{\bar{M}}_1$, and cannot be placed in $\mat{\bar{M}}_2$ due to the span limit ($|\beta_3-\beta_2| \ge \zeta$).
+% 
+% %%%%%%%%%%% our sequencing Fig %%%%%%%%%%%%%%%%%%%%%
+% \begin{figure}[htbp]
+%     \centering
+%     \begin{subfigure}[c]{0.48\textwidth}
+%      \vspace{0pt}
+%         \centering
+%         \includegraphics[width=\textwidth]{images/our seq1.JPG}
+%         \vspace{5pt}
+%         % \caption{The second row starts a new layer, as it fits in no existing layer.}
+%     \end{subfigure}\hfill
+%     \begin{subfigure}[c]{0.48\textwidth}
+%      \vspace{0pt}
+%         \centering
+%         \includegraphics[width=0.61\textwidth]{images/our seq2.JPG}
+%         \includegraphics[width=0.37\textwidth]{images/our seq3.JPG}
+%         \vspace{5pt}
+%     \end{subfigure}\hfill
+%     \caption{Our compact sequencing process.}
+%     \label{fig:Sequencing}
+%     \Description{Illustration of greedy compact sequencing. A first row is assigned to the first layer. A second row requires a new layer because of the block-span limit. A third row requires another layer because of a collision in the first layer and the span limit in the second layer.}
+% \end{figure}
+% 
+% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-According to \Cref{eq:N_perm_mat}, random band (RB) matrix \Cref{fig:RBa} is converted to random spaced band (RSB) matrix \Cref{fig:PermutedRSB}. 
-For example, the second row starting point $i=9$ in RB matrix corresponds to $(i_s,i_b)=(2,4)$; thus $\pi_N(9)=(4-1)\cdot 4+2=14$ in RSB matrix.
-
-%%%%%%%%%%%%%%%%%%Figure%%%%%%%%%%%%%%%%%%%%%%%%%
-
-\begin{figure}[htbp]
-    \centering
-    %%%%%
-    \begin{subfigure}[b]{0.23\textwidth}
-        \centering
-        \includegraphics[width=\textwidth]{images/1.png}
-        \caption{Random band matrix}\label{fig:RBa}
-    \end{subfigure}
-    \hfill
-    %%%%
-    \begin{subfigure}[b]{0.23\textwidth}
-        \centering
-        \includegraphics[width=\textwidth]{images/2.png}
-        \caption{Random spaced band matrix}\label{fig:PermutedRSB}
-    \end{subfigure}
-    \caption{Structural comparison between a RB matrix and RSB matrix under the column permutation $\pi_N$.}
-    \label{fig:PermutatedRSBMatrix}
-    \Description{Two matrices illustrate the transformation from contiguous random bands to random spaced bands under a column permutation. In the toy example, the second row starts at column 9 before the permutation and at column 14 afterward.}
-\end{figure}
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-
-Second, the compact sequencing with clustered rows proceeds as illustrated in \Cref{fig:Sequencing}.
-The first row (starting position $a_1=1$, block index $\beta_1=1$) is placed in the first $N\times m$ layer matrix $\mat{\bar{M}}_1$, but when processing the second row ($a_2=14$, $\beta_2=4$), the block span exceeds the limit ($|\beta_2-\beta_1|\ge\zeta$), so we create a new layer $\mat{\bar{M}}_2$.
-Subsequently, the third row ($a_3=1$, $\beta_3=1$) is also allocated to a newly created third layer $\mat{\bar{M}}_3$. 
-This is because it collides with the first row in $\mat{\bar{M}}_1$, and cannot be placed in $\mat{\bar{M}}_2$ due to the span limit ($|\beta_3-\beta_2| \ge \zeta$).
-
-%%%%%%%%%%% our sequencing Fig %%%%%%%%%%%%%%%%%%%%%
-\begin{figure}[htbp]
-    \centering
-    \begin{subfigure}[c]{0.48\textwidth}
-     \vspace{0pt}
-        \centering
-        \includegraphics[width=\textwidth]{images/our seq1.JPG}
-        \vspace{5pt}
-        % \caption{The second row starts a new layer, as it fits in no existing layer.}
-    \end{subfigure}\hfill
-    \begin{subfigure}[c]{0.48\textwidth}
-     \vspace{0pt}
-        \centering
-        \includegraphics[width=0.61\textwidth]{images/our seq2.JPG}
-        \includegraphics[width=0.37\textwidth]{images/our seq3.JPG}
-        \vspace{5pt}
-    \end{subfigure}\hfill
-    \caption{Our compact sequencing process.}
-    \label{fig:Sequencing}
-    \Description{Illustration of greedy compact sequencing. A first row is assigned to the first layer. A second row requires a new layer because of the block-span limit. A third row requires another layer because of a collision in the first layer and the span limit in the second layer.}
-\end{figure}
-
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Full Statement and Proof of \Cref{lemma:Lprime}}
 \label{app:Lprime}
 \providecommand{\Bin}{\mathrm{Bin}}
@@ -3697,7 +2681,7 @@ plaintext mask with independent noise flooding at $q'$.
 In this appendix, $p$ denotes the scalar plaintext modulus; for the
 CRT implementation it is the product $P$.
 
-\paragraph{Fresh noise.}
+\paragrap{Fresh noise}
 All bounds concern coefficients in $R=\mathbb Z[X]/(X^N+1)$.
 Incorporating the public BGV correction factor into the plaintext,
 write the decryption phase as
@@ -3720,7 +2704,7 @@ The mask encryptions use the same correction factor as the switched
 evaluation ciphertexts, so their addition requires no scalar
 correction-factor balancing.
 
-\paragraph{Evaluation noise.}
+\paragrap{Evaluation noise}
 The deployed parameters satisfy $w\le b=m/(N/2)$, so a layer
 has at most two wrap classes, two row swaps, and one column rotation.
 It uses at most $J=4m/N$ plaintext-mask products.
@@ -3760,7 +2744,7 @@ plaintext-centering term gives
  \label{eq:sspmt-support-eval}
 \end{equation}
 
-\paragraph{Return noise and correctness.}
+\paragrap{Return noise and correctness}
 Removing $d$ uses the same plaintext-preserving component correction.
 The component corrections and the difference between old and new
 centered plaintext representatives are covered by $N+2$. Hence
@@ -3799,7 +2783,7 @@ Thus the inequalities ensure $\delta_{\rm dec}=0$ for the specified
 bounded-support arithmetic, conditional on successful encoding and
 sequencing.
 
-\paragraph{Deployed parameters.}
+\paragrap{Deployed parameters}
 The numerical reference estimate used to select the flooding exponents is
 \[
  B_{\rm ref}
@@ -3851,7 +2835,7 @@ The two $32$-bit factors are handled inside one BGV context; the
 noise relation uses their product, and $q_{\rm sp}$ has $38$ bits
 in all four instances.
 
-\paragraph{Noise flooding and circuit privacy.}
+\paragrap{Noise flooding and circuit privacy}
 Let $V$ denote the receiver's state and $E$ the complete residual
 error vector before flooding. For uniform flooding $Z$ independent of
 $(V,E)$, the smudging argument gives
@@ -3882,7 +2866,7 @@ in every other position. The public ordering rule agrees with sequencing
 whenever $L\le L'$; its choice on overflow does not affect the argument
 below, which charges that event to the failure probability.
 
-\paragraph{Correctness and exceptional events.}
+\paragrap{Correctness and exceptional events}
 Let $\delta_{\rm enc}$ bound encoding failure, let
 $\delta_{\rm lay}=2^{-\lambda_{\rm seq}}$ bound sequencing overflow
 as in \Cref{lemma:Lprime}, and let $\delta_{\rm dec}$ bound the
@@ -3931,7 +2915,7 @@ placement map agrees in both executions whenever sequencing stays within
 capacity. The simulations below compare these completed executions,
 without conditioning on success.
 
-\paragraph{Simulation for a corrupted sender.}
+\paragrap{Simulation for a corrupted sender}
 The simulator is given $Y$ and the ideal output $(\vec b_Y,\phi)$.
 It generates the receiver's public key and both evaluation keys
 honestly, samples a random vector in $\mathbb Z_p^m$, and encrypts its
@@ -3950,7 +2934,7 @@ this also preserves the required correlation with the honest party's
 output. Let $\varepsilon_{\rm HE}$ denote the aggregate encryption
 replacement advantage.
 
-\paragraph{Simulation for a corrupted receiver.}
+\paragrap{Simulation for a corrupted receiver}
 Let $\mathsf{st}_{\mathcal R}$ be the receiver's state after honest
 input encryption, including its secret key, encoding, and key-generation
 and encryption coins. Circuit privacy of the return procedure means that
@@ -3981,7 +2965,7 @@ There are exactly $L'$ return ciphertexts, and $\phi$ is not disclosed
 to the receiver. The output coupling again supplies the correct joint
 distribution of the two parties' shares.
 
-\paragraph{Composition.}
+\paragrap{Composition}
 Replacing the ideal equality calls by their secure implementation adds
 its aggregate simulation loss $\varepsilon_{\rm EQ}$. The overall
 distinguishing advantage is bounded by
@@ -3992,7 +2976,7 @@ distinguishing advantage is bounded by
 which is negligible under the stated assumptions and parameter choices.
 This proves \Cref{thm:semi-honest-sspmt}.
 
-\paragraph{Composite plaintext modulus.}
+\paragrap{Composite plaintext modulus}
 For the CRT implementation, replace $\mathbb Z_p$ by $\mathbb Z_P$,
 where $P=p_1p_2$ for distinct primes, and choose
 $\mathsf{IS}\in\mathbb Z_P^\times$. Uniform coefficients modulo $P$
@@ -4052,4 +3036,543 @@ ciphertexts.
 % \end{center}
 
 
+% [merge] Examples appendix from Overleaf (figures moved out of Section 4)
+\section{Examples}
+\kwag{아래 그림 살릴지 말지 결정}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%Fig%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,>=stealth,
+ every node/.style={font=\small},
+ flow/.style={->,draw=OWline,line width=.8pt},
+ plus/.style={circle,draw=OWline,fill=white,inner sep=1.5pt}]
+\path[use as bounding box] (0,-.2) rectangle (17.5,10.45);
+\node[font=\small\bfseries] at (4.4,10.12) {(a) Before spacing: $M$};
+\node[font=\small\bfseries] at (13.2,10.12) {(b) After spacing: $\widehat M=MC_H$};
+\node[font=\scriptsize,text=OWline] at (4.4,9.57) {Column labels are original coordinates $u$};
+\begin{scope}[shift={(1.2,9.1)},x=0.4cm,y=0.36cm]
+\fill[black!1] (0,0) rectangle (16,-8);
+\foreach \mi/\mj/\mv/\mc in {0/0/2/OWblue,0/1/3/OWgreen,0/2/5/OWorange,1/1/2/OWblue,1/2/3/OWgreen,1/3/5/OWorange,2/2/2/OWblue,2/3/3/OWgreen,2/4/5/OWorange,3/3/2/OWblue,3/4/3/OWgreen,3/5/5/OWorange,4/4/2/OWblue,4/5/3/OWgreen,4/6/5/OWorange,5/5/2/OWblue,5/6/3/OWgreen,5/7/5/OWorange,6/6/2/OWblue,6/7/3/OWgreen,6/8/5/OWorange,7/7/2/OWblue,7/8/3/OWgreen,7/9/5/OWorange}{
+ \fill[\mc!15] (\mj,-\mi) rectangle ++(1,-1);
+ \node[font=\small,text=\mc] at ({\mj+.5},{-\mi-.5}) {$\mv$};}
+\foreach \mj in {0,...,16}\draw[draw=OWline!45,line width=.25pt] (\mj,0)--(\mj,-8);
+\foreach \mi in {0,...,8}\draw[draw=OWline!45,line width=.25pt] (0,-\mi)--(16,-\mi);
+\draw[draw=OWline,line width=.65pt] (0,0) rectangle (16,-8);
+\node[font=\scriptsize,text=OWline] at (0.5,0.43) {$0$};
+\node[font=\scriptsize,text=OWline] at (1.5,0.43) {$1$};
+\node[font=\scriptsize,text=OWline] at (2.5,0.43) {$2$};
+\node[font=\scriptsize,text=OWline] at (3.5,0.43) {$3$};
+\node[font=\scriptsize,text=OWline] at (4.5,0.43) {$4$};
+\node[font=\scriptsize,text=OWline] at (5.5,0.43) {$5$};
+\node[font=\scriptsize,text=OWline] at (6.5,0.43) {$6$};
+\node[font=\scriptsize,text=OWline] at (7.5,0.43) {$7$};
+\node[font=\scriptsize,text=OWline] at (8.5,0.43) {$8$};
+\node[font=\scriptsize,text=OWline] at (9.5,0.43) {$9$};
+\node[font=\scriptsize,text=OWline] at (10.5,0.43) {$10$};
+\node[font=\scriptsize,text=OWline] at (11.5,0.43) {$11$};
+\node[font=\scriptsize,text=OWline] at (12.5,0.43) {$12$};
+\node[font=\scriptsize,text=OWline] at (13.5,0.43) {$13$};
+\node[font=\scriptsize,text=OWline] at (14.5,0.43) {$14$};
+\node[font=\scriptsize,text=OWline] at (15.5,0.43) {$15$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-0.5) {$y_0$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-1.5) {$y_1$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-2.5) {$y_2$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-3.5) {$y_3$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-4.5) {$y_4$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-5.5) {$y_5$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-6.5) {$y_6$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-7.5) {$y_7$};
+\draw[black,line width=1pt] (0,-3) rectangle (16,-4);
+\end{scope}
+\begin{scope}[shift={(10.0,9.1)},x=0.4cm,y=0.36cm]
+\fill[black!1] (0,0) rectangle (16,-8);
+\foreach \mi/\mj/\mv/\mc in {0/0/2/OWblue,0/4/3/OWgreen,0/8/5/OWorange,1/4/2/OWblue,1/8/3/OWgreen,1/12/5/OWorange,2/1/5/OWorange,2/8/2/OWblue,2/12/3/OWgreen,3/1/3/OWgreen,3/5/5/OWorange,3/12/2/OWblue,4/1/2/OWblue,4/5/3/OWgreen,4/9/5/OWorange,5/5/2/OWblue,5/9/3/OWgreen,5/13/5/OWorange,6/2/5/OWorange,6/9/2/OWblue,6/13/3/OWgreen,7/2/3/OWgreen,7/6/5/OWorange,7/13/2/OWblue}{
+ \fill[\mc!15] (\mj,-\mi) rectangle ++(1,-1);
+ \node[font=\small,text=\mc] at ({\mj+.5},{-\mi-.5}) {$\mv$};}
+\foreach \mj in {0,...,16}\draw[draw=OWline!45,line width=.25pt] (\mj,0)--(\mj,-8);
+\foreach \mi in {0,...,8}\draw[draw=OWline!45,line width=.25pt] (0,-\mi)--(16,-\mi);
+\draw[draw=OWline,line width=.65pt] (0,0) rectangle (16,-8);
+\node[font=\scriptsize,text=OWline] at (0.5,0.43) {$0$};
+\node[font=\scriptsize,text=OWline] at (1.5,0.43) {$4$};
+\node[font=\scriptsize,text=OWline] at (2.5,0.43) {$8$};
+\node[font=\scriptsize,text=OWline] at (3.5,0.43) {$12$};
+\node[font=\scriptsize,text=OWline] at (4.5,0.43) {$1$};
+\node[font=\scriptsize,text=OWline] at (5.5,0.43) {$5$};
+\node[font=\scriptsize,text=OWline] at (6.5,0.43) {$9$};
+\node[font=\scriptsize,text=OWline] at (7.5,0.43) {$13$};
+\node[font=\scriptsize,text=OWline] at (8.5,0.43) {$2$};
+\node[font=\scriptsize,text=OWline] at (9.5,0.43) {$6$};
+\node[font=\scriptsize,text=OWline] at (10.5,0.43) {$10$};
+\node[font=\scriptsize,text=OWline] at (11.5,0.43) {$14$};
+\node[font=\scriptsize,text=OWline] at (12.5,0.43) {$3$};
+\node[font=\scriptsize,text=OWline] at (13.5,0.43) {$7$};
+\node[font=\scriptsize,text=OWline] at (14.5,0.43) {$11$};
+\node[font=\scriptsize,text=OWline] at (15.5,0.43) {$15$};
+\node[font=\small] at (2,1.2) {$P_0$};
+\node[font=\small] at (6,1.2) {$P_1$};
+\node[font=\small] at (10,1.2) {$P_2$};
+\node[font=\small] at (14,1.2) {$P_3$};
+\draw[draw=OWline,line width=0.7pt] (4,0)--(4,-8);
+\draw[draw=OWline,line width=1pt] (8,0)--(8,-8);
+\draw[draw=OWline,line width=0.7pt] (12,0)--(12,-8);
+\node[anchor=east,font=\scriptsize] at (-0.23,-0.5) {$y_0$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-1.5) {$y_1$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-2.5) {$y_2$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-3.5) {$y_3$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-4.5) {$y_4$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-5.5) {$y_5$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-6.5) {$y_6$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-7.5) {$y_7$};
+\draw[black,line width=1pt] (0,-3) rectangle (16,-4);
+\end{scope}
+\draw[flow] (7.85,7.65)--node[above,font=\small]{spacing} (9.35,7.65);
+\draw[draw=OWline,line width=.8pt] (13.2,6.1)--(13.2,5.74)--(4.4,5.74);
+\draw[flow] (4.4,5.74)--(4.4,5.39);
+\draw[flow] (13.2,5.74)--(13.2,5.39);
+\node[font=\small\bfseries,anchor=west] at (0,5.08) {(c) After sequencing: place whole rows into output slots; insert zero rows};
+\node[font=\small] at (4.4,4.56) {$M^{(0)}$: start-block window $[0,1]$};
+\node[font=\small] at (13.2,4.56) {$M^{(1)}$: start-block window $[2,3]$};
+\begin{scope}[shift={(1.2,3.88)},x=0.4cm,y=0.36cm]
+\fill[black!1] (0,0) rectangle (16,-8);
+\foreach \mi/\mj/\mv/\mc in {0/0/2/OWblue,0/4/3/OWgreen,0/8/5/OWorange,1/1/2/OWblue,1/5/3/OWgreen,1/9/5/OWorange,4/4/2/OWblue,4/8/3/OWgreen,4/12/5/OWorange,5/5/2/OWblue,5/9/3/OWgreen,5/13/5/OWorange}{
+ \fill[\mc!15] (\mj,-\mi) rectangle ++(1,-1);
+ \node[font=\small,text=\mc] at ({\mj+.5},{-\mi-.5}) {$\mv$};}
+\foreach \mj in {0,...,16}\draw[draw=OWline!45,line width=.25pt] (\mj,0)--(\mj,-8);
+\foreach \mi in {0,...,8}\draw[draw=OWline!45,line width=.25pt] (0,-\mi)--(16,-\mi);
+\draw[draw=OWline,line width=.65pt] (0,0) rectangle (16,-8);
+\node[font=\scriptsize,text=OWline] at (0.5,0.43) {$0$};
+\node[font=\scriptsize,text=OWline] at (1.5,0.43) {$4$};
+\node[font=\scriptsize,text=OWline] at (2.5,0.43) {$8$};
+\node[font=\scriptsize,text=OWline] at (3.5,0.43) {$12$};
+\node[font=\scriptsize,text=OWline] at (4.5,0.43) {$1$};
+\node[font=\scriptsize,text=OWline] at (5.5,0.43) {$5$};
+\node[font=\scriptsize,text=OWline] at (6.5,0.43) {$9$};
+\node[font=\scriptsize,text=OWline] at (7.5,0.43) {$13$};
+\node[font=\scriptsize,text=OWline] at (8.5,0.43) {$2$};
+\node[font=\scriptsize,text=OWline] at (9.5,0.43) {$6$};
+\node[font=\scriptsize,text=OWline] at (10.5,0.43) {$10$};
+\node[font=\scriptsize,text=OWline] at (11.5,0.43) {$14$};
+\node[font=\scriptsize,text=OWline] at (12.5,0.43) {$3$};
+\node[font=\scriptsize,text=OWline] at (13.5,0.43) {$7$};
+\node[font=\scriptsize,text=OWline] at (14.5,0.43) {$11$};
+\node[font=\scriptsize,text=OWline] at (15.5,0.43) {$15$};
+% \node[font=\small] at (2,1.2) {$P_0$};
+% \node[font=\small] at (6,1.2) {$P_1$};
+% \node[font=\small] at (10,1.2) {$P_2$};
+% \node[font=\small] at (14,1.2) {$P_3$};
+\draw[draw=OWline,line width=0.7pt] (4,0)--(4,-8);
+\draw[draw=OWline,line width=1pt] (8,0)--(8,-8);
+\draw[draw=OWline,line width=0.7pt] (12,0)--(12,-8);
+\node[anchor=east,font=\scriptsize] at (-0.23,-0.5) {$(0,0):\ y_0$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-1.5) {$(0,1):\ y_4$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-2.5) {$(0,2):\ \mathbf 0$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-3.5) {$(0,3):\ \mathbf 0$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-4.5) {$(1,0):\ y_1$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-5.5) {$(1,1):\ y_5$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-6.5) {$(1,2):\ \mathbf 0$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-7.5) {$(1,3):\ \mathbf 0$};
+\draw[draw=OWline,line width=1pt] (0,-4)--(16,-4);
+\end{scope}
+\begin{scope}[shift={(10.0,3.88)},x=0.4cm,y=0.36cm]
+\fill[black!1] (0,0) rectangle (16,-8);
+\foreach \mi/\mj/\mv/\mc in {0/1/5/OWorange,0/8/2/OWblue,0/12/3/OWgreen,1/2/5/OWorange,1/9/2/OWblue,1/13/3/OWgreen,4/1/3/OWgreen,4/5/5/OWorange,4/12/2/OWblue,5/2/3/OWgreen,5/6/5/OWorange,5/13/2/OWblue}{
+ \fill[\mc!15] (\mj,-\mi) rectangle ++(1,-1);
+ \node[font=\small,text=\mc] at ({\mj+.5},{-\mi-.5}) {$\mv$};}
+\foreach \mj in {0,...,16}\draw[draw=OWline!45,line width=.25pt] (\mj,0)--(\mj,-8);
+\foreach \mi in {0,...,8}\draw[draw=OWline!45,line width=.25pt] (0,-\mi)--(16,-\mi);
+\draw[draw=OWline,line width=.65pt] (0,0) rectangle (16,-8);
+\node[font=\scriptsize,text=OWline] at (0.5,0.43) {$0$};
+\node[font=\scriptsize,text=OWline] at (1.5,0.43) {$4$};
+\node[font=\scriptsize,text=OWline] at (2.5,0.43) {$8$};
+\node[font=\scriptsize,text=OWline] at (3.5,0.43) {$12$};
+\node[font=\scriptsize,text=OWline] at (4.5,0.43) {$1$};
+\node[font=\scriptsize,text=OWline] at (5.5,0.43) {$5$};
+\node[font=\scriptsize,text=OWline] at (6.5,0.43) {$9$};
+\node[font=\scriptsize,text=OWline] at (7.5,0.43) {$13$};
+\node[font=\scriptsize,text=OWline] at (8.5,0.43) {$2$};
+\node[font=\scriptsize,text=OWline] at (9.5,0.43) {$6$};
+\node[font=\scriptsize,text=OWline] at (10.5,0.43) {$10$};
+\node[font=\scriptsize,text=OWline] at (11.5,0.43) {$14$};
+\node[font=\scriptsize,text=OWline] at (12.5,0.43) {$3$};
+\node[font=\scriptsize,text=OWline] at (13.5,0.43) {$7$};
+\node[font=\scriptsize,text=OWline] at (14.5,0.43) {$11$};
+\node[font=\scriptsize,text=OWline] at (15.5,0.43) {$15$};
+% \node[font=\small] at (2,1.2) {$P_0$};
+% \node[font=\small] at (6,1.2) {$P_1$};
+% \node[font=\small] at (10,1.2) {$P_2$};
+% \node[font=\small] at (14,1.2) {$P_3$};
+\draw[draw=OWline,line width=0.7pt] (4,0)--(4,-8);
+\draw[draw=OWline,line width=1pt] (8,0)--(8,-8);
+\draw[draw=OWline,line width=0.7pt] (12,0)--(12,-8);
+\node[anchor=east,font=\scriptsize] at (-0.23,-0.5) {$(0,0):\ y_2$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-1.5) {$(0,1):\ y_6$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-2.5) {$(0,2):\ \mathbf 0$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-3.5) {$(0,3):\ \mathbf 0$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-4.5) {$(1,0):\ y_3$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-5.5) {$(1,1):\ y_7$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-6.5) {$(1,2):\ \mathbf 0$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-7.5) {$(1,3):\ \mathbf 0$};
+\draw[draw=OWline,line width=1pt] (0,-4)--(16,-4);
+\draw[black,line width=1pt] (0,-4) rectangle (16,-5);
+\end{scope}
+\node[font=\scriptsize] at (4.4,0.65) {Rows $(0,\tau)$ above the thick line; $(1,\tau)$ below it.};
+\node[font=\scriptsize] at (13.2,0.65) {$y_3$ moves to output 1, row 1, slot 0.};
+\node[font=\scriptsize] at (8.75,0.16) {Blank cells are zero.\quad Colors follow coefficients: \textcolor{OWblue}{$2$}, \textcolor{OWgreen}{$3$}, \textcolor{OWorange}{$5$}.};
+\end{tikzpicture}
+\caption{Column spacing and row sequencing with $N=8$, $H=4$, $m=16$, $w=3$, and $\zeta=2$.
+Each query $y_i$ starts at $a_i=i$ with coefficients $(2,3,5)$. Spacing reorders columns, while sequencing places whole rows into output slots. Column labels retain their original indices.
+The outline tracks $y_3$; $M^{(1)}$ is evaluated in ~\Cref{fig:matrix-he}.}
+\label{fig:matrix-layout}
+\end{figure*}
+
+
+% %%%%%%%%%%%%%%%%%%%%%%Fig%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%5
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,>=stealth,
+ every node/.style={font=\small},
+ flow/.style={->,draw=OWline,line width=.8pt},
+ plus/.style={circle,draw=OWline,fill=white,inner sep=1.5pt}]
+\path[use as bounding box] (0,-.2) rectangle (17.5,18.1);
+\node[font=\small\bfseries,anchor=west] at (0,17.82) {(a) Take the sequenced matrix $M^{(1)}$ and pair its input blocks};
+\begin{scope}[shift={(1.2,16.85)},x=0.53cm,y=0.34cm]
+\fill[black!1] (0,0) rectangle (16,-8);
+\foreach \mi/\mj/\mv/\mc in {0/1/5/OWorange,0/8/2/OWblue,0/12/3/OWgreen,1/2/5/OWorange,1/9/2/OWblue,1/13/3/OWgreen,4/1/3/OWgreen,4/5/5/OWorange,4/12/2/OWblue,5/2/3/OWgreen,5/6/5/OWorange,5/13/2/OWblue}{
+ \fill[\mc!15] (\mj,-\mi) rectangle ++(1,-1);
+ \node[font=\small,text=\mc] at ({\mj+.5},{-\mi-.5}) {$\mv$};}
+\foreach \mj in {0,...,16}\draw[draw=OWline!45,line width=.25pt] (\mj,0)--(\mj,-8);
+\foreach \mi in {0,...,8}\draw[draw=OWline!45,line width=.25pt] (0,-\mi)--(16,-\mi);
+\draw[draw=OWline,line width=.65pt] (0,0) rectangle (16,-8);
+\node[font=\scriptsize,text=OWline] at (0.5,0.43) {$0$};
+\node[font=\scriptsize,text=OWline] at (1.5,0.43) {$4$};
+\node[font=\scriptsize,text=OWline] at (2.5,0.43) {$8$};
+\node[font=\scriptsize,text=OWline] at (3.5,0.43) {$12$};
+\node[font=\scriptsize,text=OWline] at (4.5,0.43) {$1$};
+\node[font=\scriptsize,text=OWline] at (5.5,0.43) {$5$};
+\node[font=\scriptsize,text=OWline] at (6.5,0.43) {$9$};
+\node[font=\scriptsize,text=OWline] at (7.5,0.43) {$13$};
+\node[font=\scriptsize,text=OWline] at (8.5,0.43) {$2$};
+\node[font=\scriptsize,text=OWline] at (9.5,0.43) {$6$};
+\node[font=\scriptsize,text=OWline] at (10.5,0.43) {$10$};
+\node[font=\scriptsize,text=OWline] at (11.5,0.43) {$14$};
+\node[font=\scriptsize,text=OWline] at (12.5,0.43) {$3$};
+\node[font=\scriptsize,text=OWline] at (13.5,0.43) {$7$};
+\node[font=\scriptsize,text=OWline] at (14.5,0.43) {$11$};
+\node[font=\scriptsize,text=OWline] at (15.5,0.43) {$15$};
+\node[font=\small] at (2,1.2) {$P_0$};
+\node[font=\small] at (6,1.2) {$P_1$};
+\node[font=\small] at (10,1.2) {$P_2$};
+\node[font=\small] at (14,1.2) {$P_3$};
+\draw[draw=OWline,line width=0.7pt] (4,0)--(4,-8);
+\draw[draw=OWline,line width=1pt] (8,0)--(8,-8);
+\draw[draw=OWline,line width=0.7pt] (12,0)--(12,-8);
+\node[anchor=east,font=\scriptsize] at (-0.23,-0.5) {$(0,0):\ y_2$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-1.5) {$(0,1):\ y_6$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-2.5) {$(0,2):\ \mathbf 0$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-3.5) {$(0,3):\ \mathbf 0$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-4.5) {$(1,0):\ y_3$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-5.5) {$(1,1):\ y_7$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-6.5) {$(1,2):\ \mathbf 0$};
+\node[anchor=east,font=\scriptsize] at (-0.23,-7.5) {$(1,3):\ \mathbf 0$};
+\draw[draw=OWline,line width=1pt] (0,-4)--(16,-4);
+\draw[black,line width=1pt] (0,-4) rectangle (16,-5);
+\end{scope}
+\draw[OWline,line width=.7pt] (1.2,14.02)--(1.2,13.88)--(5.44,13.88)--(5.44,14.02);
+\node[font=\scriptsize] at (3.3200000000000003,13.64) {$P_0\Vert P_1\ \longleftrightarrow\ C_0$};
+\draw[OWline,line width=.7pt] (5.44,14.02)--(5.44,13.88)--(9.68,13.88)--(9.68,14.02);
+\node[font=\scriptsize] at (7.5600000000000005,13.64) {$P_2\Vert P_3\ \longleftrightarrow\ C_1$};
+\node[font=\small\bfseries] at (13.4,17.3) {Pack encoding values, then encrypt};
+\begin{scope}[shift={(11.7,16.62)}]
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
+\node[font=\small] at (0.41,-0.185) {$1$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+\node[font=\small] at (1.23,-0.185) {$5$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
+\node[font=\small] at (2.05,-0.185) {$9$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
+\node[font=\small] at (2.8699999999999997,-0.185) {$13$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small] at (0.41,-0.5549999999999999) {$2$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small] at (1.23,-0.5549999999999999) {$6$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small] at (2.05,-0.5549999999999999) {$10$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small] at (2.8699999999999997,-0.5549999999999999) {$14$};
+\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
+\node[font=\small] at (1.64,0.27) {$C_0=\operatorname{Enc}(P_0\Vert P_1)$};
+\end{scope}
+\begin{scope}[shift={(11.7,15.28)}]
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
+\node[font=\small] at (0.41,-0.185) {$3$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+\node[font=\small] at (1.23,-0.185) {$7$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
+\node[font=\small] at (2.05,-0.185) {$11$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
+\node[font=\small] at (2.8699999999999997,-0.185) {$15$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small] at (0.41,-0.5549999999999999) {$4$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small] at (1.23,-0.5549999999999999) {$8$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small] at (2.05,-0.5549999999999999) {$12$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small] at (2.8699999999999997,-0.5549999999999999) {$16$};
+\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
+\node[font=\small] at (1.64,0.27) {$C_1=\operatorname{Enc}(P_2\Vert P_3)$};
+\end{scope}
+\node[font=\scriptsize] at (13.35,14.1) {$z_j=j+1$ over $\mathbb F_{257}$};
+\draw[flow] (8.75,13.24)--(8.75,12.77);
+\node[font=\small\bfseries,anchor=west] at (0,12.47) {(b) Pack the block diagonals as plaintext masks; multiply the unrotated ciphertexts};
+\node[font=\small\bfseries] at (2.19,11.94) {Wrap / same row};
+\begin{scope}[shift={(0.55,11.12)}]
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=OWorange!13,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+\node[font=\small,text=OWorange] at (1.23,-0.185) {$5$};
+\draw[draw=OWline!60,fill=OWorange!13,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
+\node[font=\small,text=OWorange] at (2.05,-0.185) {$5$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=OWorange!13,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small,text=OWorange] at (1.23,-0.5549999999999999) {$5$};
+\draw[draw=OWline!60,fill=OWorange!13,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small,text=OWorange] at (2.05,-0.5549999999999999) {$5$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
+\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
+\draw[black,line width=1pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small] at (1.64,0.27) {$E_{0,1,0}$};
+\end{scope}
+\node[font=\normalsize] at (2.19,9.97) {$\odot\ C_0$};
+\draw[flow] (2.19,9.71)--(2.19,9.32);
+\begin{scope}[shift={(0.55,8.83)}]
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+\node[font=\small] at (1.23,-0.185) {$25$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
+\node[font=\small] at (2.05,-0.185) {$45$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small] at (1.23,-0.5549999999999999) {$30$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small] at (2.05,-0.5549999999999999) {$50$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
+\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
+\draw[black,line width=1pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small] at (1.64,0.27) {$A_{10}$};
+\end{scope}
+\node[font=\small\bfseries] at (6.529999999999999,11.94) {Wrap / cross row};
+\begin{scope}[shift={(4.89,11.12)}]
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=OWgreen!13,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+\node[font=\small,text=OWgreen] at (1.23,-0.185) {$3$};
+\draw[draw=OWline!60,fill=OWgreen!13,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
+\node[font=\small,text=OWgreen] at (2.05,-0.185) {$3$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
+\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
+\draw[black,line width=1pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+\node[font=\small] at (1.64,0.27) {$E_{0,1,1}$};
+\end{scope}
+\node[font=\normalsize] at (6.529999999999999,9.97) {$\odot\ C_0$};
+\draw[flow] (6.529999999999999,9.71)--(6.529999999999999,9.32);
+\begin{scope}[shift={(4.89,8.83)}]
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+\node[font=\small] at (1.23,-0.185) {$15$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
+\node[font=\small] at (2.05,-0.185) {$27$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
+\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
+\draw[black,line width=1pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+\node[font=\small] at (1.64,0.27) {$A_{11}$};
+\end{scope}
+\node[font=\small\bfseries] at (10.870000000000001,11.94) {No wrap / same row};
+\begin{scope}[shift={(9.23,11.12)}]
+\draw[draw=OWline!60,fill=OWblue!13,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
+\node[font=\small,text=OWblue] at (0.41,-0.185) {$2$};
+\draw[draw=OWline!60,fill=OWblue!13,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+\node[font=\small,text=OWblue] at (1.23,-0.185) {$2$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=OWblue!13,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small,text=OWblue] at (0.41,-0.5549999999999999) {$2$};
+\draw[draw=OWline!60,fill=OWblue!13,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small,text=OWblue] at (1.23,-0.5549999999999999) {$2$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
+\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
+\draw[black,line width=1pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small] at (1.64,0.27) {$E_{1,0,0}$};
+\end{scope}
+\node[font=\normalsize] at (10.870000000000001,9.97) {$\odot\ C_1$};
+\draw[flow] (10.870000000000001,9.71)--(10.870000000000001,9.32);
+\begin{scope}[shift={(9.23,8.83)}]
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
+\node[font=\small] at (0.41,-0.185) {$6$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+\node[font=\small] at (1.23,-0.185) {$14$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small] at (0.41,-0.5549999999999999) {$8$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small] at (1.23,-0.5549999999999999) {$16$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
+\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
+\draw[black,line width=1pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small] at (1.64,0.27) {$A_{00}$};
+\end{scope}
+\node[font=\small\bfseries] at (15.21,11.94) {No wrap / cross row};
+\begin{scope}[shift={(13.57,11.12)}]
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=OWgreen!13,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small,text=OWgreen] at (0.41,-0.5549999999999999) {$3$};
+\draw[draw=OWline!60,fill=OWgreen!13,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small,text=OWgreen] at (1.23,-0.5549999999999999) {$3$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
+\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
+\node[font=\small] at (1.64,0.27) {$E_{1,0,1}$};
+\end{scope}
+\node[font=\normalsize] at (15.21,9.97) {$\odot\ C_1$};
+\draw[flow] (15.21,9.71)--(15.21,9.32);
+\begin{scope}[shift={(13.57,8.83)}]
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small] at (0.41,-0.5549999999999999) {$12$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small] at (1.23,-0.5549999999999999) {$24$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
+\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
+\node[font=\small] at (1.64,0.27) {$A_{01}$};
+\end{scope}
+\node[font=\small\bfseries,anchor=west] at (0,7.55) {(c) Swap cross-row sums, then rotate the accumulated wrap terms};
+\node[font=\small] at (2.19,7.05) {$A_{10}$};
+\node[font=\small] at (6.529999999999999,7.05) {$A_{11}$};
+\node[font=\small] at (10.870000000000001,7.05) {$A_{00}$};
+\node[font=\small] at (15.21,7.05) {$A_{01}$};
+\node[plus] (sum4) at (4.35,6.54) {$+$};
+\draw[flow] (2.19,6.87)--(2.19,6.54)--(sum4.west);
+\draw[flow] (6.529999999999999,6.87)--(6.529999999999999,6.54)--node[above,font=\small]{$\sigma$} (sum4.east);
+\draw[flow] (sum4.south)--(4.35,6.14);
+\node[plus] (sum13) at (13.05,6.54) {$+$};
+\draw[flow] (10.870000000000001,6.87)--(10.870000000000001,6.54)--(sum13.west);
+\draw[flow] (15.21,6.87)--(15.21,6.54)--node[above,font=\small]{$\sigma$} (sum13.east);
+\draw[flow] (sum13.south)--(13.05,6.14);
+\begin{scope}[shift={(2.71,5.65)}]
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+\node[font=\small] at (1.23,-0.185) {$25$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
+\node[font=\small] at (2.05,-0.185) {$45$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small] at (1.23,-0.5549999999999999) {$45$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small] at (2.05,-0.5549999999999999) {$77$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
+\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
+\draw[black,line width=1pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small] at (1.64,0.27) {$U_1=A_{10}+\sigma(A_{11})$};
+\end{scope}
+\begin{scope}[shift={(11.41,5.65)}]
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
+\node[font=\small] at (0.41,-0.185) {$18$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+\node[font=\small] at (1.23,-0.185) {$38$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small] at (0.41,-0.5549999999999999) {$8$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small] at (1.23,-0.5549999999999999) {$16$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
+\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
+\draw[black,line width=1pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small] at (1.64,0.27) {$U_0=A_{00}+\sigma(A_{01})$};
+\end{scope}
+\draw[flow] (4.35,4.91)--node[right,font=\small]{$\rho$: left by one slot} (4.35,4.36);
+\begin{scope}[shift={(2.71,4.12)}]
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
+\node[font=\small] at (0.41,-0.185) {$25$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+\node[font=\small] at (1.23,-0.185) {$45$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small] at (0.41,-0.5549999999999999) {$45$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small] at (1.23,-0.5549999999999999) {$77$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
+\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
+\draw[black,line width=1pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+\end{scope}
+\node[plus] (finalsum) at (8.75,2.86) {$+$};
+\draw[flow] (4.35,3.38)--(4.35,2.86)--(finalsum.west);
+\draw[flow] (13.05,4.91)--(13.05,2.86)--(finalsum.east);
+\draw[flow] (finalsum.south)--(8.75,2.47);
+\begin{scope}[shift={(7.11,1.95)}]
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
+\node[font=\small] at (0.41,-0.185) {$43$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+\node[font=\small] at (1.23,-0.185) {$83$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small] at (0.41,-0.5549999999999999) {$53$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small] at (1.23,-0.5549999999999999) {$93$};
+\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
+\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
+\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
+\draw[black,line width=1pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+\node[font=\small] at (1.64,0.27) {$C_1^*=U_0+\rho(U_1)$};
+\end{scope}
+\node[align=center,font=\small] at (4.1,1.58) {\textbf{Packed output slots}\\$\begin{array}{cccc}d_2&d_6&0&0\\d_3&d_7&0&0\end{array}$};
+\node[font=\small] at (13.56,1.58) {$d_i=2z_i+3z_{i+1}+5z_{i+2}$};
+\node[font=\small] at (8.75,0.65) {Outlined query $y_3$: $2\cdot4+3\cdot5+5\cdot6=53$, in row 1, slot 0.};
+\node[font=\scriptsize] at (8.75,0.16) {Blank cells are zero. Each small grid has two native rows of four slots.};
+\end{tikzpicture}
+\caption{Homomorphic evaluation of $M^{(1)}$ from \Cref{fig:matrix-layout} using four plaintext--ciphertext
+multiplications. Two row swaps $\sigma$ align cross-row sums, and one left column rotation $\rho$ of both rows aligns the shifted products. The grids show plaintext slot values for illustration. The outline tracks $y_3$, whose result $53$ appears in the lower row's first slot.}
+\label{fig:matrix-he}
+\end{figure*}
+
+% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% %-------------------------------------------------------------------------------
+% \section*{Acknowledgments}
+% %-------------------------------------------------------------------------------
+
+% The USENIX latex style is old and very tired, which is why
+% there's no \textbackslash{}acks command for you to use when
+% acknowledging. Sorry.
+
+% \textbf{Do not include any acknowledgements in your submission which may deanonymize you (e.g., because of specific affiliations or grants you acknowledge)}
+
+%-------------------------------------------------------------------------------
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \end{document}
