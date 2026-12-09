@@ -334,42 +334,41 @@ For sets of size $n=2^{20}$, our ssPMT \magenta{reduces total communication by a
 \section{Introduction} \label{sec:introduction}
 Private set operations (PSOs) allow two parties to compute set-theoretic functionalities on their private inputs without revealing additional information beyond the prescribed output. \magenta{Besides private set intersection (PSI), they include private set union (PSU) and functions of the intersection such as its cardinality (PSI-Cardinality), a sum over associated values (PSI-Sum), and a threshold test on its size (PSI-Threshold).}
 
-\magenta{A common building block of PSO protocols is the reverse private membership test (RPMT)~\cite{KRTW19,ZCL+23,CZZ+24}, in which the party holding a set $X$ obtains the membership bit \(\vec{1}(y\in X)\) for each element \(y\) of the other party. However, this party thereby learns at least the intersection cardinality before the protocol terminates. Such intermediate leakage was identified as \emph{during-execution leakage} (DEL) in \cite{JSZG24}.}\footnote{\cite{PGT26} argued that enhanced PSU and standard PSU are equivalent in the semi-honest setting, but \cite[Appendix~B]{JSZG24} subsequently rebutted this equivalence claim.} \magenta{In response, enhanced PSU protocols~\cite{JSZG24,TBZ+25} and, more generally, protocols built on the secret-shared private membership test (ssPMT)~\cite{LG23} and its variants~\cite{DZBC25,WCS+26,HWY+26} have been proposed. Instead of revealing the membership bit to one party, an ssPMT gives the two parties secret shares of it, which can then be passed to a subsequent OT or secure-computation step. Most of these constructions follow the cuckoo-hashing-based paradigm of circuit-PSI~\cite{PSTY19}.\footnote{These works do not state this relation explicitly. \Cref{app:decomposition} gives the correspondence.}}
+\magenta{A common building block of PSO protocols is the reverse private membership test (RPMT)~\cite{KRTW19,ZCL+23,CZZ+24}, in which the party holding a set $X$ obtains the membership bit \(\vec{1}(y\in X)\) for each element \(y\) of the other party. However, this party thereby learns at least the intersection cardinality before the protocol terminates. Such intermediate leakage was identified as \emph{during-execution leakage} (DEL) in \cite{JSZG24}.}\footnote{\cite{PGT26} argued that enhanced PSU and standard PSU are equivalent in the semi-honest setting, but \cite[Appendix~B]{JSZG24} subsequently rebutted this equivalence claim.} \magenta{In response, enhanced PSU protocols~\cite{JSZG24,TBZ+25} and, more generally, protocols built on the secret-shared private membership test (ssPMT)~\cite{LG23} and its variants~\cite{DZBC25,WCS+26,HWY+26} have been proposed. Instead of revealing the membership bit to one party, an ssPMT gives the two parties secret shares of it, which can then be passed to a subsequent OT or secure-computation step.}
+
+\magenta{However, most of the existing ssPMT constructions~\cite{DZBC25,WCS+26,HWY+26} are built upon the framework of the circuit-PSI protocol~\cite{PSTY19}, where the parties first hash their sets into bins with cuckoo hashing, and then compare the contents of each bin in secret-shared form by an oblivious programmable PRF (OPPRF)~\cite{KMP+17} and an equality test.%\footnote{It seems that ssPMT works do not state the relation explicitly. \Cref{app:decomposition} summarizes the correspondence.} 
+The improvements in this circuit-PSI framework have mainly concerned these two components, namely the oblivious key-value store (OKVS) that instantiates the OPPRF~\cite{GPR+21,RS21,RR22,BPSY23} and the equality test~\cite{CGS22}, but the framework itself has remained unchanged.}
 
 % \footnote{In fact, \cite{WCS+26} introduce the permuted-batch ssPMT, which incorporates a permutation phase. To keep the concepts simple, we uniformly use the term ssPMT.} 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Our Contributions}
-\magenta{In this work, we present a new ssPMT that departs from this paradigm, based on RLWE homomorphic OKVS decoding, and PSO protocols built on it.}
+\magenta{In this work, we present a new ssPMT that departs from the cuckoo-hashing-based approach of most existing constructions. Our ssPMT is based on RLWE homomorphic OKVS decoding, and we build PSO protocols on it.}
 
 \paragrap{\magenta{ssPMT from homomorphic OKVS decoding}}
-\magenta{Our construction builds on the framework of Zhang et al.~\cite{ZCL+23}, which decodes an oblivious key-value store (OKVS) over ElGamal-encrypted state, and replaces its heavy elliptic-curve core with a much lighter one based on ring learning with errors (RLWE).
+\magenta{Our construction builds on the framework of Zhang et al.~\cite{ZCL+23}, which decodes an OKVS over ElGamal-encrypted state, and replaces its heavy elliptic-curve core with a much lighter one based on ring learning with errors (RLWE).
 However, this is not merely a switch of the encryption scheme: RLWE-based encryption packs multiple messages into a single ciphertext, and the technical core of this work is a new homomorphic decoding procedure that accounts for this packing, applied to a batching-friendly modification of the state-of-the-art random-band OKVS~\cite{BPSY23}.}
-
-\paragrap{\magenta{Relaxed ssPMT}}
-\magenta{As a side contribution, we revisit the ssPMT functionality with respect to the order of its output shares. The ssPMT of \cite{LG23} returns the shares in the input order, and the PSO framework of \cite{WCS+26} applies a secret permutation to them. However, most PSOs need neither, and we call the functionality without a requirement on the order a \emph{relaxed ssPMT}.\footnote{This functionality coincides exactly with circuit-PSI~\cite{PSTY19,RS21} without payloads, on whose shares functions of the intersection are computed without a permutation. We nevertheless call it a relaxed ssPMT to indicate its relation to the ssPMT.}}
 
 \paragrap{Implementation and Performance}
 We implement our ssPMT and the resulting PSO protocols, and evaluate them for set sizes $2^{16}$--$2^{22}$ over networks ranging from 10~Gbps to 10~Mbps.
-At $n=2^{20}$, compared with the DEL-free PSO framework of \cite{WCS+26}, our ssPMT \magenta{reduces total communication from $3920.46$~MB to $116.72$~MB, a $33.59\times$ reduction, and achieves $5.32\times$--$38.60\times$ total-runtime speedups.} \magenta{Adding a permutation on top of our relaxed ssPMT gives a PSU protocol, which reduces communication from $3961.71$~MB to $141.00$~MB, a $28.10\times$ reduction, and achieves $4.17\times$--$30.68\times$ speedups.} \cite{WCS+26} optimizes online latency through costly single-use preprocessing. For ssPMT, this preprocessing sends $3{,}607.71$~MB in~\cite{WCS+26} \magenta{and $4.85$~MB in ours, and our online phase also finishes sooner on all four networks, taking $3.97$ versus $4.13$~s on LAN and $76.93$ versus $116.10$~s at 10~Mbps.}
+At $n=2^{20}$, compared with the DEL-free PSO framework of \cite{WCS+26}, our ssPMT \magenta{reduces total communication from $3920.46$~MB to $116.72$~MB, a $33.59\times$ reduction, and achieves $5.32\times$--$38.60\times$ total-runtime speedups.} \magenta{Adding a permutation on top of our ssPMT gives a PSU protocol, which reduces the communication of the PSU of \cite{WCS+26} from $3961.71$~MB to $141.00$~MB, a $28.10\times$ reduction, and achieves $4.17\times$--$30.68\times$ speedups.} \cite{WCS+26} optimizes online latency through costly single-use preprocessing. For ssPMT, this preprocessing sends $3{,}607.71$~MB in~\cite{WCS+26} \magenta{and $4.85$~MB in ours, and our online phase also finishes sooner on all four networks, taking $3.97$ versus $4.13$~s on LAN and $76.93$ versus $116.10$~s at 10~Mbps.}
+
+\paragrap{\magenta{Clarifying the ssPMT functionality}}
+\magenta{As a non-technical side contribution, we point out that most PSOs do not require the secret permutation that the PSO framework of \cite{WCS+26} applies to the output shares of its ssPMT. Circuit-PSI protocols~\cite{PSTY19,RS21} already compute functions of the intersection on shares without such a permutation. Our ssPMT therefore omits this permutation, and we call it a \emph{relaxed ssPMT}.}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%% sec2 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Technical Overview}
-\label{sec:overview}\label{sec:tech_overview}
+\label{sec:overview}
+This section provides a technical overview of our secret-shared private membership test (ssPMT) construction. It requires a basic understanding of random-band OKVS~\cite{BPSY23} and RLWE-batched PKE, whose brief review is given in \Cref{sec:prelim}.
 
-\subsection{\texorpdfstring{\magenta{Encrypted Membership Test}}{Encrypted Membership Test}}\label{subsec:overview-rlwe}
-\magenta{This section gives a technical overview of the main part of our construction of the relaxed ssPMT, using OKVS and RLWE-batched PKE.}
-
-We begin with the encrypted membership test of Zhang et al.~\cite{ZCL+23} and explain how to instantiate its ssPMT adaptation with packed RLWE encryption. We then identify the alignment problem in batched OKVS
-decoding and derive a matrix layout that needs few homomorphic rotations.
-Finally, we explain why the number of returned ciphertexts must be padded.
+% We begin with the encrypted membership test of Zhang et al.~\cite{ZCL+23} and explain how to instantiate its ssPMT adaptation with packed RLWE encryption. We then identify the alignment problem in batched OKVS
+% decoding and derive a matrix layout that needs few homomorphic rotations.
+% Finally, we explain why the number of returned ciphertexts must be padded.
 
 
-
-\paragrap{Review of ZCLZL encrypted PMT}
-We briefly review the starting point of our work, ZCLZL~\cite{ZCL+23}. It was originally aimed to construct private set union, but it suffices to review its technical core that tests membership in an encrypted state using OKVS and ElGamal PKE.\footnote{\cite{ZCL+23} also proposed SKE based instantiation, but we only focus on PKE version because SKE version has poor performance, due to expensive preprocessing to generate Beaver Triple.}
-
+\paragrap{Starting point: encrypted PMT~\cite{ZCL+23}}
+Zhang et al.~\cite{ZCL+23} (ZCLZL) proposed a private set union protocol, whose technical core tests membership in an encrypted state using OKVS and ElGamal PKE. %\footnote{\cite{ZCL+23} also proposed SKE based instantiation, but we only focus on PKE version because SKE version has poor performance, due to expensive preprocessing to generate Beaver Triple.}
 The main idea is simple: the receiver $\receiver$ creates $n_x = |X|$ different ciphertexts $c_i$ of some indicator string ${\sf IS}$, and OKVS-encodes them by using each $x_i$ as a key and the corresponding ciphertext $c_i$ as its value. The sender $\sender$ then receives the OKVS-encoding, and decodes it at each $y_j \in Y$ to obtain $c_j^*$. Then, when $y_j \in X$, $c_j^*$ is a ciphertext of ${\sf IS}$; otherwise, it is a ciphertext that contains another value than ${\sf IS}$. 
 The original construction of \cite{ZCL+23} returns $c_j^*$ to the receiver,\footnote{Strictly speaking, $c_j^*$ must
 first be re-randomized. The same requirement arises in our construction and is discussed in the main body.} who decrypts it and directly learns the membership vector $\vec b$, thereby realizing the so-called Reverse-PMT functionality. As pointed out in \cite{JSZG24,TBZ+25}, this construction is vulnerable to DEL. 
@@ -398,6 +397,9 @@ The parties then use a generic two-party computation to evaluate $\mathbf{1}[r_j
 \caption{An adaptation of \cite{ZCL+23} for ssPMT, based on OKVS and a re-randomizable PKE.} 
 \label{fig:zcl_pke_framework}
 \end{figure}
+
+\subsection{RLWE-PKE instantiation of ZCLZL}\label{subsec:overview-rlwe}
+Our goal is to replace the ElGamal PKE in the ssPMT variant of \cite{ZCL+23} (\Cref{fig:zcl_pke_framework}) by the RLWE-based PKE. As a starting obstacle, note that the original construction implicitly assumes that one message corresponds to one ciphertext, which makes it possible to set the key-value table as $\{(x_i, c_i)\}$. However, RLWE-PKE instantiation immediately confronts a difficulty; it cannot associate one ciphertext to each key $x_i$, because one RLWE ciphertext contains multiple messages.
 
 \paragrap{Switching OKVS encoding and encryption}
 We resolve this issue by switching the order of OKVS encoding and encryption. Namely, we first OKVS-encode the key-value table $\{(x_i, \mathsf{IS})\}$, where all $x_i$ are assigned the same value ${\sf IS}$, to obtain $\vec{p}$, and then encrypt the vector $\vec p$. The ZCLZL construction is still valid despite this switching, since RLWE-PKE is well known to have an additive homomorphic property. More precisely, one can homomorphically perform OKVS decoding on $y$, equivalently, the inner-product computation $\langle \mathsf{row}(y), \vec{p} \rangle$ between some \emph{sparse vector} $\mathsf{row}(y)$ and $\vec{p}$. Here, $\mathsf{row}(y)\in\mathbb{F}^{m}$ denotes the sparse OKVS decoding row associated with $y$, satisfying $\mathsf{Decode}(y,\vec{p})=\langle\mathsf{row}(y),\vec{p}\rangle$. Therefore, one obtains the OKVS decoding result in the encrypted state.
@@ -561,7 +563,7 @@ We achieve only a constant-factor computational overhead compared to the ideally
 
 
 \subsection{Padding Sequencing Outputs}
-The random-spaced-band transformation and matrix sequencing described above enable an efficient homomorphic evaluation of $\mat M\vec p$. In other words, they provide an RLWE-based realization of the encrypted OKVS decoding step 3 in \Cref{fig:zcl_pke_framework}. However, sequencing introduces a new security issue absent from the entry-wise ElGamal instantiation, which must be resolved to complete the \magenta{relaxed} ssPMT construction.
+The random-spaced-band transformation and matrix sequencing described above enable an efficient homomorphic evaluation of $\mat M\vec p$. In other words, they provide an RLWE-based realization of the encrypted OKVS decoding step 3 in \Cref{fig:zcl_pke_framework}. However, sequencing introduces a new security issue absent from the entry-wise ElGamal instantiation, which must be resolved to complete the ssPMT construction.
 
 The query matrix $\mat M$, whose rows are generated from the sender's input $Y$, is partitioned by the sequencing
 algorithm into $L$ layer matrices of dimension $N\times m$.
@@ -574,7 +576,7 @@ This clearly incurs larger return communication and more equality tests, but doe
 The concrete choice of $L'$ is analyzed in \Cref{lemma:Lprime}.
 
 \subsection{\texorpdfstring{\magenta{The Relaxed ssPMT Functionality}}{The Relaxed ssPMT Functionality}}\label{sec:framework}
-\magenta{The sequencing above determines the position of each result, and the output shares therefore do not follow the input order. We formalize this output as the relaxed ssPMT of \Cref{fig:F-sspmt}, and \Cref{fig:output-order} compares it with the existing functionalities. The ssPMT of \cite{LG23,HWY+26} outputs the shares in the order of the sender's input (\Cref{fig:output-order}(a)), and the permuted batch ssPMT (pbssPMT) of \cite{WCS+26} outputs them under a secret permutation chosen by the sender (\Cref{fig:output-order}(b)). In a relaxed ssPMT, a placement map $\phi$ that the sender knows determines the position of each share, and the unused positions hold shares of zero (\Cref{fig:output-order}(c)). The operations of \Cref{sec:pso} other than PSU are computed on these shares directly, and PSU applies a permutation on top. This functionality is the circuit-PSI functionality of \cite[Fig.~9]{RS21} without payloads, and \Cref{app:decomposition} relates the existing ssPMT variants to it.}
+\magenta{The sequencing above determines the position of each result, and the output shares therefore do not follow the input order. We formalize this output as the relaxed ssPMT of \Cref{fig:F-sspmt}, and \Cref{fig:output-order} compares it with the existing functionalities. The ssPMT of \cite{LG23,HWY+26} outputs the shares in the order of the sender's input (\Cref{fig:output-order}(a)), and the permuted batch ssPMT (pbssPMT) of \cite{WCS+26} outputs them under a secret permutation chosen by the sender (\Cref{fig:output-order}(b)). In a relaxed ssPMT, a placement map $\phi$ that the sender knows determines the position of each share, and the unused positions hold shares of zero (\Cref{fig:output-order}(c)). The operations of \Cref{sec:pso} other than PSU are computed on these shares directly, and PSU applies a permutation on top. This functionality is the circuit-PSI functionality of \cite[Fig.~9]{RS21} without payloads. The recent ssPMT variants~\cite{DZBC25,WCS+26,HWY+26} are closely related to it as well, but the works that introduce them use new names and do not state this relation explicitly, as \Cref{app:decomposition} discusses. Since the PSO literature now refers to these primitives as ssPMTs, we use the name relaxed ssPMT, so that our functionality can be compared with these variants directly.}
 
 \begin{figure}[htbp]
 \centering
@@ -606,7 +608,7 @@ The concrete choice of $L'$ is analyzed in \Cref{lemma:Lprime}.
   \foreach \p/\t/\s in {1/b_2/cell,2/0/pad,3/b_1/cell,4/b_4/cell,5/0/pad,6/b_3/cell}{\node[\s] (cR\p) at (1.5,{-0.40*\p}) {$\t$};}
   \foreach \i/\p in {1/3,2/1,3/6,4/4}{\draw[map] (cL\i.east)--(cR\p.west);}
   \node at (0.75,-0.40) {$\phi$};
-  \node[anchor=north,align=center] at (0.75,-2.75) {(c) Public placement\\(relaxed ssPMT)};
+  \node[anchor=north,align=center] at (0.75,-2.75) {(c) Sender-known placement\\(relaxed ssPMT)};
 \end{scope}
 \end{tikzpicture}
 \caption{Order of the output shares, where $b_j$ denotes the shares of $\mathbf 1[y_j\in X]$.}
@@ -1432,7 +1434,7 @@ Assume that the sender holds a payload $d_j\in\Z_{2^\ell}$ for each $y_j\in Y$. 
 The sender sets $w_k=1$ for every $k$. The parties keep the shares $z_\sender$ and $z_\receiver$ and evaluate a comparison circuit on them with a generic two-party computation, which reveals only $\vec 1(|X\cap Y|>t)$ to the receiver.
 
 \paragrap{\magenta{Comparison with the permutation of \cite{WCS+26}}}
-\magenta{That these operations do not need a permutation is already known from circuit-PSI~\cite{RS21}, and the PSI-Sum of \cite[Fig.~12]{WCS+26} does not use its permutation either. More precisely, this protocol applies one permutation inside its membership test and runs every operation on the permuted shares. Its PSI-Sum masks every OT message additively, as the weighted-sum subprotocol does. In contrast, its PSI-Cardinality sends the two possible values of the membership bit as the OT messages, so the receiver learns every membership bit, and this message design requires the permutation. The additive masks of the weighted-sum subprotocol remove this requirement.}
+\magenta{That these operations do not need a permutation is already known from circuit-PSI~\cite{RS21}. In contrast, the protocol of \cite[Fig.~12]{WCS+26} applies one permutation inside its membership test and runs every operation on the permuted shares. Its PSI-Sum masks every OT message additively, as the weighted-sum subprotocol does, and therefore does not use the permutation. However, its PSI-Cardinality sends the two possible values of the membership bit as the OT messages, so the receiver learns every membership bit, and this message design requires the permutation. The additive masks of the weighted-sum subprotocol remove this requirement.}
 
 \paragrap{Private Set Union} We can compute $X\cup Y$, or equivalently $Y\setminus X$, as follows.
 As a naive approach, following the idea of PSI-Sum, one may set 
@@ -1569,7 +1571,7 @@ conditions in \Cref{app:noise}.
 \paragrap{Comparison of PSO base}
 \Cref{tab:sspmt-comparison} compares the RPMT of \cite{CZZ+24}, the {\em permuted-batch} ssPMT of \cite{WCS+26}, and our ssPMT at the {\em PSO-base} layer: the dominant intermediate stage from which the PSOs are constructed. 
 
-The RPMT of~\cite{CZZ+24} allows DEL and communicates fewer bytes than our ssPMT at all four set sizes. \magenta{Our ssPMT is faster in every measured setting except $n=2^{16}$ at 10\,Mbps.}
+The RPMT of~\cite{CZZ+24} allows DEL and communicates fewer bytes than our ssPMT at all four set sizes. \magenta{However, our ssPMT is faster than this RPMT in every measured setting except $n=2^{16}$ at 10\,Mbps.}
 
 Compared with the DEL-free permuted-batch ssPMT of~\cite{WCS+26}, our protocol is faster in all 16 comparisons. Across the four set sizes, \magenta{its LAN speedup ranges from $4.22\times$ to $5.32\times$, and the protocol of~\cite{WCS+26} sends $24.08 \times$ to $33.59 \times$ as many bytes. At $n=2^{20}$, our protocol sends $116.72$\,MB and takes $8.46$\,s on LAN.}
 
@@ -2075,9 +2077,9 @@ The overall protocol was designed without AI assistance, whereas the optimality 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%5
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%% decomposition appendix (Section 2) %%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{\texorpdfstring{\magenta{ssPMT Variants in the Literature}}{ssPMT Variants in the Literature}}\label{app:decomposition}
-\magenta{The concept of an ssPMT is stated differently across the literature. Functionalities under the name ssPMT differ in whether the hashing and the permutation are inside the primitive, and constructions that run the same steps appear under different names, such as circuit-PSI, batch ssPMT, and pbssPMT. Moreover, the cited works relate their primitives to circuit-PSI only through citations of components or applications. More precisely, \cite{DZBC25} attributes the batch OPPRF and the equality test of its batch ssPMT to \cite{PSTY19,CGS22}, \cite{GNBT25} cites circuit-PSI protocols as applications of the ssPMT, and \cite{WCS+26} describes circuit-PSI as an alternative approach. None of these works includes circuit-PSI among its experimental baselines. Consequently, the correspondence between these primitives is difficult to read from their definitions. \Cref{tab:decomposition} therefore decomposes each test, including the membership tests inside recent PSU protocols, into four steps, namely hashing, derivation of the strings to compare, equality test, and permutation. Each row follows the protocol figures of the cited work.}
+\magenta{The concept of an ssPMT is stated differently across the literature. Functionalities under the name ssPMT differ in whether the hashing and the permutation are inside the primitive, and constructions that run the same steps appear under different names, such as circuit-PSI, batch ssPMT, and pbssPMT. Moreover, the works that introduce these primitives relate them to circuit-PSI only through citations of components or applications. More precisely, \cite{DZBC25} attributes the batch OPPRF and the equality test of its batch ssPMT to \cite{PSTY19,CGS22}, \cite{GNBT25} cites circuit-PSI protocols as applications of the ssPMT, and \cite{WCS+26} describes circuit-PSI as an alternative approach. None of these works includes circuit-PSI among its experimental baselines. Consequently, the correspondence between these primitives is difficult to read from their definitions. \Cref{tab:decomposition} therefore decomposes each test, including the membership tests inside recent PSU protocols, into four steps, namely hashing, derivation of the strings to compare, equality test, and permutation. Each row follows the protocol figures of the cited work.}
 
-\magenta{The first group of the table runs the steps of the first stage of circuit-PSI and outputs the shares in the order of the bins. The batch ssPMT of \cite{DZBC25,GNBT25} takes the bins as its input, so that the hashing precedes the primitive, and \cite{DZBC25} notes that the order of the resulting shares depends on the cuckoo hash positions. Our relaxed ssPMT belongs to this group and differs in the derivation of the strings to compare. The second group outputs the shares in the input order. The mq-ssPMT of \cite{LG23} and the ssPMT-fast of \cite{HWY+26} run one test for every element without hashing, whereas the ssPMT-low of \cite{HWY+26} hashes the sets and then obliviously applies the inverse of the placement map. The third group applies a secret permutation, as the pbssPMT of \cite{WCS+26} does on the bit shares after the test.}
+\magenta{The first group of the table outputs the shares at positions that one party knows. Its first three rows run the steps of the first stage of circuit-PSI, and the positions are the cuckoo bins. Among them, the batch ssPMT of \cite{DZBC25,GNBT25} takes the bins as its input, so that the hashing precedes the primitive, and \cite{DZBC25} notes that the order of the resulting shares depends on the cuckoo hash positions. Our relaxed ssPMT differs from these rows in two steps. It derives the strings by homomorphic OKVS decoding, and the sequencing of \Cref{subsec:sequencing} takes the place of the hashing inside this decoding, so that the placement cannot be given as an input as in the batch ssPMT. The second group outputs the shares in the input order. The mq-ssPMT of \cite{LG23} and the ssPMT-fast of \cite{HWY+26} run one test for every element without hashing, whereas the ssPMT-low of \cite{HWY+26} hashes the sets and then obliviously applies the inverse of the placement map. The third group applies a secret permutation, as the pbssPMT of \cite{WCS+26} does on the bit shares after the test.}
 
 \begin{table*}[t]
 \centering
@@ -2092,7 +2094,7 @@ Work & Name & Hashing & Strings to compare & Test & Permutation & Output order \
 \cite{PSTY19,RS21,RR22} & circuit-PSI & cuckoo and simple & OPPRF & generic 2PC & none & cuckoo bins \\
 \cite{HLP+24} & circuit-PSI & cuckoo and simple & OKVS and batch PIR & equality test of \cite{CGS22} & none & cuckoo bins \\
 \cite{DZBC25,GNBT25} & batch ssPMT & cuckoo and simple, before the primitive & batch OPPRF & generic 2PC & none & cuckoo bins \\
-Ours & relaxed ssPMT & none; a public hash places the elements into slots & homomorphic OKVS decoding & generic 2PC & none & ciphertext slots \\
+Ours & relaxed ssPMT & sequencing, inside the decoding & homomorphic OKVS decoding & generic 2PC & none & ciphertext slots \\
 \midrule
 \cite{LG23} & mq-ssPMT & none & OKVS decoding of SKE ciphertexts & decryption and matching in generic 2PC & none & input order \\
 \cite{HWY+26} & ssPMT-fast & none & secret-shared OPRF and OKVS & generic 2PC & none & input order \\
