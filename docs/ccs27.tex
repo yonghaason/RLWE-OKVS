@@ -87,7 +87,7 @@
 \theoremstyle{remark}
 \newtheorem{remark}{Remark}
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\def\draft{0}
+\def\draft{1}
 \ifnum\draft=1
 \newcommand{\kwag}[1]{\textcolor{blue}{ $\langle \! \langle$ Kwag: ``#1" $\rangle \! \rangle$}}
 \newcommand{\son}[1]{\textcolor{magenta}{ $\langle \! \langle$ Son: ``#1" $\rangle \! \rangle$}}
@@ -1441,37 +1441,32 @@ Accordingly, many related works~\cite{GMR+21,CSSW24,JSZG24,TBZ+25,WCS+26} addres
 Similarly, PSU can be obtained from ssPMT by first shuffling the membership-bit shares and then applying the above OT-based approach.
 For further details, see~\cite{CSSW24}.
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%Sec 6%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Performance Evaluation}\label{sec:performance} \kwag{실험결과표 반영함(PSO base 비교표는 CPSI와 sspmt 기법들간의 비료표로 수정해야할 듯). ssPMT를 CPSI로 용어 변경 예정. 1209}
+In this section, we evaluate our ssPMT protocol, which is the main building block for several private set operations, and our PSU protocol. \Cref{subsec:RSB parameter choice} presents our concrete parameter choices and the cost analysis, and \Cref{subsec:experimental comparison} reports experimental comparisons with state-of-the-art protocols. All parameters are selected to provide $\lambda=40$ bits of statistical security and $\kappa=128$ bits of computational security.
 
-\section{Performance Evaluation}\label{sec:performance}
-In this section, we evaluate our ssPMT protocol, which is the main building block for several private set operations, and our PSU protocol. \Cref{subsec:RSB parameter choice} presents our concrete parameter choices and the cost analysis, and \Cref{subsec:experimental comparison} reports experimental comparisons with state-of-the-art protocols. The evaluation targets $\lambda=40$ bits of statistical security and $\kappa=128$ bits of computational security. 
-%%%%%%%%%%%%%%%%%%%%%%%%6.1%%%%%%%%%%%%%%%%%
 \subsection{Parameter Selection and Asymptotics} \label{subsec:RSB parameter choice}
 Our ssPMT protocol involves several parameters. We explain the concrete choices, considering the correctness and security constraints of \Cref{sec:protocol}, along with the OKVS expansion ratio $\varepsilon$, the band width $w$, and the span limit $\zeta$.
 
 \paragrap{HE parameters}
-All four balanced instances use $N=2^{13}$. For $n=n_x=n_y$, we target a nonmember false-match probability of at most $2^{-40}$ across the $n_y$ queries, for which we choose $\log_2 p\geq\lambda+\lceil\log_2 n_y\rceil$(\Cref{eq:false-match-wrap}). \Cref{tab:rsb_params} lists the plaintext and ciphertext modulus sizes. The evaluation modulus $q$ must support one level of $\mathsf{PlainMult}$, the additions, and the rotations applied to their sums. Since the rotations follow the multiplications, the decoding masks do not amplify their key-switching errors. The return modulus $q'$ must allow decryption after flooding and modulus switching (\Cref{app:noise}). The modulus relevant to RLWE security also includes the special prime used for key switching.
+The plaintext modulus $\log p$ covers the indicator length $\ell_{\sf IS}$, the fresh ciphertext modulus $\log q$ supports the depth-1 $\mathsf{PlainMult}$, and the return-level modulus $\log q'$ follows the rule of \Cref{sec:protocol} with the protocol-derived noise bound $\log_2 B \approx 10$--$16$ (\Cref{app:noise}); all are listed in \Cref{tab:rsb_params}.
+The batching slot size, namely the RLWE ring dimension \(N\), is fixed to \(N=2^{13}\), the smallest choice that securely supports our homomorphic OKVS decoding. 
 
 \paragrap{R(S)B parameters}
- According to \Cref{lem:h-spacing-rank}, the full rank failure-probability analysis for the RB matrix in~\cite{BPSY23} remains valid for the RSB matrix as well. More precisely, if the row size $m\approx(1+\varepsilon) n$ and the band width $w$ provide failure probability $2^{-\lambda}$ for the random-band matrix, then of course the RSB matrix produced by \Cref{alg:genmat} does as well. Therefore, we also choose $(\varepsilon,w)$ like \cite{BPSY23}by extrapolating measured encoding-failure rates to the target $2^{-40}$, as described in \Cref{sec:OKVS experiment}.
-
-Increasing $\varepsilon$ lengthens the encoding and can allow a narrower band. The encoding length determines how many input ciphertexts are sent, while the band width affects the number of plaintext--ciphertext products.
-The parameters in \Cref{tab:rsb_params} are balancing choices from internal experiments.
+The requirement for \((\varepsilon,w)\) is the same as for the original RB matrix~\cite{BPSY23}, an encoding failure probability of \(2^{-\lambda}\), but due to the additional optimizations in our protocol, the pairs suggested in \cite{BPSY23} are no longer optimal in our setting. The main trade-off is as follows: increasing \(\varepsilon\) enlarges the encoding length \(m\approx(1+\varepsilon)n\) but decreases the required width \(w\), and the number of fresh ciphertexts is \(m/N+w-1\), so a moderate increase of \(\varepsilon\) can reduce communication and computation at the same time. The parameters in \Cref{tab:rsb_params} are balancing choices from internal experiments; data for other computation--communication trade-offs is provided in \Cref{sec:OKVS experiment}.
 
 \paragrap{Choice of the span limit $\zeta$}
 Recall from \Cref{subsec:sequencing} that the span limit $\zeta$ creates a trade-off: a larger $\zeta$ decreases both the sequenced results $L$ and the budget $L'$, but increases the per-layer homomorphic operations of $w+\zeta$ diagonals. Note that the communication cost, which depends only on $L'$, is never subject to this trade-off, since $L'$ monotonically decreases as $\zeta$ grows. We therefore choose the $\zeta$ that minimizes the running time, which consists of a per-layer part proportional to $L'$ (one returned ciphertext, its decryption, and $N$ equality tests) and a per-diagonal part proportional to $L\cdot(w+\zeta)$.\footnote{For the asymptotic analysis below, we restrict the choice to $\zeta \ge \min(\lambda, b)$; the restriction changes the running time by less than $1\%$.}
 
-\begin{table}[h]
+\begin{table}[ht]
     \centering
     \caption{Our deployed parameters for RSB-OKVS: $(\varepsilon, w)$ are
     the RB-OKVS parameters, $\zeta$ is the span limit for sequencing, and
     $(\log p, \log q, \log q')$ are the plaintext, fresh-ciphertext, and
-    return-ciphertext moduli. $L'$ is the two-tier layer budget of \Cref{lem:twotier}, i.e., the number of returned ciphertexts.}
+    return-ciphertext moduli. $L'$ is the layer budget of  \Cref{lemma:Lprime}, i.e., the number of returned ciphertexts.}
     \label{tab:rsb_params}
     \setlength{\tabcolsep}{4pt}
 
     \small{
-    % \resizebox{\columnwidth}{!}{%
     \begin{tabular}{c|c|ccc|ccc|c}
         \toprule
         $N$ & $n$ & $\log p$ & $\log q$ & $\log q'$
@@ -1482,842 +1477,100 @@ Recall from \Cref{subsec:sequencing} that the span limit $\zeta$ creates a trade
 
         & $2^{16}$
         & 56
-        & 172
-        & 112
-        & 0.5
-        & 55
-        & 12
-        & 12
+        &  172
+        &  112
+        &  1.1
+        &  29
+        &  12
+        &  29
         \\
 
         & $2^{18}$
         & 58
-        & 176
-        & 116
-        & 0.5
-        & 57
-        & 22
-        & 40
+        &  176
+        &  116
+        &  0.7
+        &  43
+        &  22
+        &  70
         \\
 
         & $2^{20}$
         & 60
-        & 180
-        & 120
-        & 0.5
-        & 59
-        & 35
-        & 147
+        &  180
+        &  120
+        &  0.7
+        &  44
+        &  35
+        &  201
         \\
 
         & $2^{22}$
-        & 62
-        & 198
-        & 120
-        & 0.7
-        & 46
-        & 51
-        & 570
+        &  62
+        &  180
+        &  120
+        &  0.7
+        &  46
+        &  51
+        &  675
         \\
 
         \bottomrule
     \end{tabular}%
-    % }
     }
 \end{table}
 
-
 \paragrap{Asymptotic cost analysis}
-Let $n=n_x=n_y$ and $m=\Theta(n)$. In \Cref{fig:protocol-wrap}, the protocol transmits $m/N$ ciphertexts for the packed encoding and returns $L'$ ciphertexts on success. Setup transmits one public key and two rotation keys.  Under the hypotheses of \Cref{lemma:Lprime}, $L'=O(n/N+\lambda_{\rm seq})$, so the protocol transmits
-$O(n/N+\lambda_{\rm seq})$ ciphertexts and performs $NL'=O(n+N\lambda_{\rm seq})$ equality tests.
+With the parameters described in this section, our ssPMT protocol (\Cref{fig:our-sspmt-protocol}) has $O(n)$ computation and communication complexity in the input size $n$ (where $n=n_x=n_y$), counting ciphertext-level operations and transmitted ciphertexts; the bit complexity carries an additional $\log n$ factor through the plaintext modulus $\log p = \lambda + \lceil\log n_y\rceil$. For the communication cost, the receiver sends $b+w-1 = O(n/N+\lambda)$ ciphertexts of size $O(N)$ each, and the sender returns $L'$ ciphertexts, where $L' = O(n/N+\lambda)$ by \Cref{lemma:Lprime}. The $NL'$ equality tests likewise cost $O(n)$. For the computation cost, homomorphic decoding performs $L \le L'$ layer computations of $w+\zeta$ slot-wise operations each. Since $w = O(\lambda)$, $\zeta_0 = \lambda$ requires $O((n/N+\lambda)\cdot\lambda)$ operations in total, and our $\zeta$, which minimizes the running time, costs no more than $\zeta_0$. Thus, for fixed security parameters, both communication and computation are linear in $n$.
 
-For computation, only the $L$ real layers require homomorphic decoding. In each layer, the bands cover at most $w+\zeta-1$ consecutive $H$-column blocks, counting cyclically. For $w\leq m/H$, as in all our parameter sets, each layer uses $O(w+\zeta)$ plaintext--ciphertext products, at most one simultaneous one-slot shift of the two BGV rows, and at most two row swaps. Across all layers, the number of products is also at most $nw$: each product uses a nonzero plaintext mask, and each of the at most $nw$ band coefficients belongs to exactly one mask.
-Since $L\leq L'\leq n$ on success, the ciphertext-level work, the number of transmitted ciphertexts, and the number of equality tests are all $O(n)$ for fixed $N$ and bounded $w$, regardless of the chosen span $\zeta$. At the bit level, each equality test compares $\lceil\log_2 p\rceil$-bit residues, while the sizes of the input and return ciphertexts depend on $\log_2 q$ and $\log_2 q'$, respectively.
-
-%%%%%%%%%%%%%%%%%%%%%%%%6.2%%%%%%%%%%%%%%%%
 \subsection{Experimental Comparison}\label{subsec:experimental comparison}
-This section provides a concrete performance evaluation and comparison with recent PSU and RPMT/ssPMT protocols. 
-\Cref{tab:sspmt-comparison,tab:psu-comparison} compare the base protocols and end-to-end PSU, respectively. \Cref{tab:pso-performance} reports the other end-to-end PSO measurements. Note that all numbers in this section are obtained from running the public implementations on our machine.
-
+This section provides a concrete performance evaluation and comparison with recent PSU and RPMT/ssPMT protocols. The performance of the PSOs other than PSU is almost the same as that of the underlying ssPMT; their results can be found in \Cref{tab:psi-card-comparison,tab:psi-sum-comparison,tab:psi-threshold-comparison}. Note that all numbers in this section are obtained from running the public implementations on our machine. 
 
 \paragrap{Experiment environments}
 Our machine spec is AMD Ryzen Threadripper 9970X (4.0GHz) CPU and 64GB RAM. The network environment is simulated by localhost on the same machine while the traffic is controlled by the Linux \texttt{tc} command. Each party runs on a single thread. We consider four network environments: 10Gbps with 0.1 ms latency, and 1Gbps, 100Mbps, 10Mbps bandwidth with 80 ms latency. The first setting will be referred as LAN network, and the others are as WAN networks.
 
 \paragrap{Implementation details}
 Our implementation in C++ is available at \cite{RLWE-OKVS-git-anon}. For the underlying RLWE-based AHE primitive, we rely on SEAL library~\cite{SEAL} with HEXL~\cite{IntelHEXL} AVX-512 acceleration. 
-We also adapt the public RB-OKVS implementation~\cite{RB-github} to implement our RSB-OKVS. Finally, we rely on \texttt{libOTe}~\cite{libOTe} for OT-extension backend and instantiate $\mathcal{F}_{ss\mbox{-}peqt}$ with a GMW-based equality circuit~\cite{GMW87}, as in~\cite{TBZ+25}.
+We also adapt the public RB-OKVS implementation~\cite{RB-github} to implement our RSB-OKVS. Finally, we rely on \texttt{libOTe}~\cite{libOTe} for OT-extension backend and instantiate $\mathcal{F}_{ss\mbox{-}peqt}$ with a GMW-based equality
+circuit~\cite{GMW87}, as in~\cite{TBZ+25}.
 
-\begin{remark}
-As one subtle implementation issue, SEAL restricts the plaintext modulus to at most $60$ bits.
-For $n=2^{22}$, we implement the $62$-bit plaintext using CRT with two $31$-bit plaintext primes.
-The ciphertext moduli and noise parameters are selected for each CRT component to satisfy the decryption-correctness
-conditions in \Cref{app:noise}.
+\begin{remark}\label{rmk:seal-ptxt}
+As one subtle implementation issue, SEAL restricts the plaintext modulus to at most $60$ bits, whereas we need a larger one for $n > 2^{20}$ cases (e.g., $62$ bits at $n = 2^{22}$). This can be resolved by using a CRT product plaintext of small primes, whose performance overhead is expected to be limited since the computational bottleneck lies in the ciphertext-modulus operations. However, this requires extensive modification of SEAL library, so we leave it as future work. In our experiments, the $n = 2^{22}$ case therefore runs with a $60$-bit plaintext modulus, while the ciphertext moduli and the flooding magnitudes are correctly set by assuming $\log p = 62$.
 \end{remark}
 
-
-%%%%%%%%%%%%%%%%%%%%%%%%PSO%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \paragrap{Comparison of PSO base}
-\Cref{tab:sspmt-comparison} compares the RPMT of \cite{CZZ+24}, the {\em permuted-batch} ssPMT of \cite{WCS+26}, and our ssPMT at the {\em PSO-base} layer: the dominant intermediate stage from which the PSOs are constructed. 
+\Cref{tab:sspmt-comparison} compares the RPMT of \cite{CZZ+24}, the {\em permuted-batch} ssPMT of \cite{WCS+26}, and our ssPMT at the {\em PSO-base} layer: the dominant intermediate stage from which the PSOs are constructed. Their intermediate interfaces differ by design (\Cref{subsec:sspmt}), so the table compares not standalone functionalities but the cost each framework spends at this stage for the same end goal; the remaining post-processing is a tiny share-level computation such as $O(n)$ OTs (\Cref{sec:pso}). To remove any dependence on the interface differences, \Cref{tab:psi-card-comparison,tab:psi-sum-comparison,tab:psi-threshold-comparison} additionally compare the costs after constructing {\em identical} end PSO functionalities. PSU requires a heavier post-processing and is evaluated end-to-end in \Cref{tab:psu-comparison}.
 
-The RPMT of~\cite{CZZ+24} allows DEL and communicates fewer bytes than our ssPMT at all four set sizes. Our ssPMT is faster at 10 and 1\,Gbps throughout, and at 100\,Mbps for $n\geq 2^{18}$. At 10\,Mbps, the RPMT is faster for all four sizes.
+Being an RPMT, \cite{CZZ+24} inherently suffers from DEL and thus provides clearly weaker security than ours. Moreover, like \cite{ZCL+23}, it is based on elliptic-curve operations, so its computation is heavy; our protocol is computationally much faster. On the other hand, \cite{CZZ+24} has the advantage of very low communication, so its relative performance improves in bandwidth-constrained WAN settings. Nevertheless, our protocol generally performs better in environments above $100$ Mbps. Considering the difference in the achieved security level as well, we can argue that ours is the generally better protocol.
 
-Compared with the DEL-free permuted-batch ssPMT of~\cite{WCS+26}, our protocol is faster in all 16 comparisons. Across the four set sizes, its LAN speedup ranges from $2.42\times$ to $4.62\times$, and the protocol of~\cite{WCS+26} sends $10.48 \times$ to $24.33 \times$ as many bytes. At $n=2^{20}$, our protocol sends $172.45$\,MB and takes $10.31$\,s on LAN.
+\cite{WCS+26} is the state-of-the-art PSO base protocol that prevents DEL. Our protocol outperforms it in every measured configuration: ours is not only computationally faster, with up to a $4.22\times$ speedup in the LAN setting, but also much lighter, with up to \(22.67\times\) less communication. 
 
-
-% =========================================================
-% 1. sspmt comparison table(revised_v2)
-% =========================================================
-% Communication unit: decimal MB, 1 MB = 10^6 bytes.
-% Confirmed MiB measurements of Ours have been converted to MB.
-% Legacy comparator values retain the supplied MB figures;
-% their underlying byte divisors were not independently established.
-
-
-\begin{table}[t]
-  \centering
-  \caption{Comparison at the PSO-base layer, the dominant stage of the PSO constructions. DEL-leaky base protocol (RPMT)~\cite{CZZ+24} is reported as baseline, so excluded from colored ranking.}
-  \label{tab:sspmt-comparison}
-  % NOTE: the Comm. entries of Ours are the two-tier measurements (OT batch 2^18).
-  % The runtime entries of Ours predate them and await the netns rerun
-  % (epsu-exp/run_all_net.sh).
-
-  \footnotesize
-  \renewcommand{\arraystretch}{1.15}
-
-  \resizebox{\columnwidth}{!}{%
-  \begin{tabular}{ccccccc}
-    \toprule
-    \multirow{2}{*}{\makecell[c]{Set\\Size}} &
-    \multirow{2}{*}{Protocol} &
-    \multirow{2}{*}{\makecell{Comm.\\(MB)}} &
-    \multicolumn{4}{c}{Runtime (s)} \\
-    \cline{4-7}
-    & & & 10Gbps & 1Gbps & 100Mbps & 10Mbps \\
-    \midrule
-
-    \multirow{3}{*}{$2^{16}$}
-      & \cite{CZZ+24}
-      & 4.67
-      & 2.45
-      & 3.31
-      & 3.46
-      & 6.37 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-7}
-    \arrayrulecolor{black}
-
-      & \cite{WCS+26}
-      & 234.94
-      & 2.83
-      & 13.66
-      & 30.08
-      & 206.93 \\
-
-      & {\bf Ours}
-      & \BEST{10.24}
-      & \BEST{1.17}
-      & \BEST{3.19}
-      & \BEST{3.94}
-      & \BEST{18.98} \\
-
-    \midrule
-
-    \multirow{3}{*}{$2^{18}$}
-      & \cite{CZZ+24}
-      & 18.66
-      & 9.80
-      & 11.12
-      & 11.95
-      & 23.99 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-7}
-    \arrayrulecolor{black}
-
-      & \cite{WCS+26}
-      & 935.73
-      & 11.18
-      & 40.64
-      & 108.67
-      & 807.13 \\
-
-      & {\bf Ours}
-      & \BEST{31.61}
-      & \BEST{3.16}
-      & \BEST{5.88}
-      & \BEST{8.57}
-      & \BEST{46.13} \\
-
-    \midrule
-
-    \multirow{3}{*}{$2^{20}$}
-      & \cite{CZZ+24}
-      & 74.66
-      & 39.20
-      & 42.14
-      & 46.59
-      & 99.18 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-7}
-    \arrayrulecolor{black}
-
-      & \cite{WCS+26}
-      & 3738.84
-      & 45.02
-      & 150.65
-      & 400.80
-      & 3217.59 \\
-
-      & {\bf Ours}
-      & \BEST{116.71}
-      & \BEST{10.31}
-      & \BEST{14.92}
-      & \BEST{22.84}
-      & \BEST{139.87} \\
-
-    \midrule
-
-    \multirow{3}{*}{$2^{22}$}
-      & \cite{CZZ+24}
-      & 298.63
-      & 158.97
-      & 168.52
-      & 187.18
-      & 404.55 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-7}
-    \arrayrulecolor{black}
-
-      & \cite{WCS+26}
-      & 14951.08
-      & 179.12
-      & 594.24
-      & 1577.23
-      & 13077.83 \\
-
-      & {\bf Ours}
-      & \BEST{500.59}
-      & \BEST{38.74}
-      & \BEST{49.19}
-      & \BEST{76.71}
-      & \BEST{476.10} \\
-
-    \bottomrule
-  \end{tabular}%
-  }
-\end{table}
-
-
-
-%%%%%%%%%%%%%%%%%%%%%%%%PSU%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \paragrap{Comparison of PSU} 
 \Cref{tab:psu-comparison} compares our protocol with recent PSU constructions, including DEL-leaky protocols~\cite{CZZ+24,PT26} and DEL-free protocols~\cite{JSZG24,TBZ+25,WCS+26}.
 
-Although \cite{PT26} suffers from DEL, it is noteworthy because it achieves the lowest raw runtime in all LAN experiments, but requires $O(\log n)$ rounds and heavy communication. Since our protocol (and \cite{CZZ+24}) is constant-round with relatively light communication, ours or \cite{CZZ+24} becomes faster once the bandwidth drops to around $100$ Mbps. 
+Although \cite{PT26} suffers from DEL, it is noteworthy 
+because it achieves the lowest raw runtime in all LAN experiments, but requires $O(\log n)$ rounds and heavy communication. Since our protocol (and \cite{CZZ+24}) is constant-round with relatively light communication, ours or \cite{CZZ+24} becomes faster once the bandwidth drops to around $100$ Mbps. 
 Furthermore, \cite{PT26} has two drawbacks.\footnote{This stems from its completely different approach than the PMT paradigm that most works (including ours) follow.} First, its cost is directly proportional to the input item length, whereas the PMT-based protocols depend far less on it: for PSU on $256$-bit items (e.g. SHA outputs) with $n = 2^{20}$, \cite{PT26} requires $1338$ MB, whereas ours only requires $277$ MB. Second, its output is inherently two-sided: both parties learn the result simultaneously, whereas the PMT-based protocols can reveal it selectively to one party. We think both drawbacks can adversely affect practical use cases, which offsets the computational strength of \cite{PT26}.
 
 We now turn to the DEL-free protocols. Among the previous ones, \cite{TBZ+25} had the lowest communication and \cite{JSZG24} the lowest LAN runtime. Ours leads in most configurations, with exceptions only for small set sizes under extreme network conditions; in particular, for larger sets, ours communicates less and computes faster than both of the previous bests.
 
-% =========================================================
-% 2. PSU comparison table (revised)
-% ========================================================
-
-\begin{table}[t]
-  \centering
-  \caption{Comparison of PSU protocols with $64$-bit input items.
-  The best and the runner-up values are marked in red and blue, resp.
-  DEL-leaky PSUs (marked with $\ddagger$) are given as baseline, and hence excluded from the colored ranking.}
-  \label{tab:psu-comparison}
-  % NOTE: the Comm. entries of Ours are the two-tier measurements (OT batch 2^18).
-  % The runtime entries of Ours predate them and await the netns rerun
-  % (epsu-exp/run_all_net.sh).
-  % The HWY+26 runtime entries are placeholders until the same rerun; its
-  % artifact is run as shipped except for MultType = BlkAcc3x32. The fast
-  % variant exceeds 52 GB of memory at 2^22 on our machine.
-
-  \footnotesize
-  \renewcommand{\arraystretch}{1.15}
-
-  \resizebox{\columnwidth}{!}{%
-  \begin{tabular}{ccccccc}
-    \toprule
-    \multirow{2}{*}{\makecell[c]{Set\\Size}} &
-    \multirow{2}{*}{Protocol} &
-    \multirow{2}{*}{\makecell{Comm.\\(MB)}} &
-    \multicolumn{4}{c}{Runtime (s)} \\
-    \cline{4-7}
-    & & & 10Gbps & 1Gbps & 100Mbps & 10Mbps \\
-    \midrule
-
-    \multirow{8}{*}{$2^{16}$}
-      & \cite{CZZ+24}$^\ddagger$
-      & 6.78
-      & 2.47
-      & 3.66
-      & 3.82
-      & 8.26 \\
-
-      & \cite{PT26}$^{\dagger,\ddagger}$
-      & 39.09 / 29.74
-      & 0.14
-      & 3.07
-      & 5.27
-      & 26.87 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-7}
-    \arrayrulecolor{black}
-
-      & \cite{TBZ+25}
-      & 16.75
-      & 6.64
-      & \SECOND{8.79}
-      & \SECOND{9.65}
-      & \BEST{21.58} \\
-
-      & \cite{JSZG24}
-      & 137.42
-      & \SECOND{1.60}
-      & 31.41
-      & 52.82
-      & 120.00 \\
-
-      & \cite{WCS+26}
-      & 237.51
-      & 2.80
-      & 14.30
-      & 30.24
-      & 206.47 \\
-
-      & \cite{HWY+26} (fast)
-      & 25.19
-      & --
-      & --
-      & --
-      & -- \\
-
-      & \cite{HWY+26} (low)
-      & \BEST{8.06}
-      & --
-      & --
-      & --
-      & -- \\
-
-      & {\bf Ours}
-      & \SECOND{11.38}
-      & \BEST{1.59}
-      & \BEST{4.23}
-      & \BEST{5.26}
-      & \SECOND{21.98} \\
-
-    \midrule
-
-    \multirow{8}{*}{$2^{18}$}
-      & \cite{CZZ+24}$^\ddagger$
-      & 27.07
-      & 9.83
-      & 11.61
-      & 12.97
-      & 31.01 \\
-
-      & \cite{PT26}$^{\dagger,\ddagger}$
-      & 130.07 / 99.87
-      & 0.53
-      & 7.99
-      & 13.83
-      & 87.87 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-7}
-    \arrayrulecolor{black}
-
-      & \cite{TBZ+25}
-      & 65.42
-      & 25.59
-      & \SECOND{28.63}
-      & \SECOND{32.68}
-      & \SECOND{112.72} \\
-
-      & \cite{JSZG24}
-      & 577.73
-      & \SECOND{5.47}
-      & 37.27
-      & 68.42
-      & 501.62 \\
-
-      & \cite{WCS+26}
-      & 945.66
-      & 11.24
-      & 41.29
-      & 104.03
-      & 818.09 \\
-
-      & \cite{HWY+26} (fast)
-      & 99.66
-      & --
-      & --
-      & --
-      & -- \\
-
-      & \cite{HWY+26} (low)
-      & \BEST{30.66}
-      & --
-      & --
-      & --
-      & -- \\
-
-      & {\bf Ours}
-      & \SECOND{35.67}
-      & \BEST{4.21}
-      & \BEST{8.21}
-      & \BEST{11.35}
-      & \BEST{54.10} \\
-
-    \midrule
-
-    \multirow{8}{*}{$2^{20}$}
-      & \cite{CZZ+24}$^\ddagger$
-      & 108.23
-      & 39.31
-      & 43.41
-      & 49.99
-      & 127.09 \\
-
-      & \cite{PT26}$^{\dagger,\ddagger}$
-      & 520.18 / 409.04
-      & 2.46
-      & 27.25
-      & 49.66
-      & 338.55 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-7}
-    \arrayrulecolor{black}
-
-      & \cite{TBZ+25}
-      & 262.96
-      & 100.77
-      & 108.51
-      & \SECOND{125.10}
-      & \SECOND{321.20} \\
-
-      & \cite{JSZG24}
-      & 2430.47
-      & \SECOND{24.55}
-      & \SECOND{84.10}
-      & 264.74
-      & 2203.63 \\
-
-      & \cite{WCS+26}
-      & 3778.18
-      & 45.11
-      & 152.43
-      & 400.96
-      & 3254.43 \\
-
-      & \cite{HWY+26} (fast)
-      & 398.00
-      & --
-      & --
-      & --
-      & -- \\
-
-      & \cite{HWY+26} (low)
-      & \BEST{122.96}
-      & --
-      & --
-      & --
-      & -- \\
-
-      & {\bf Ours}
-      & \SECOND{132.62}
-      & \BEST{13.14}
-      & \BEST{21.00}
-      & \BEST{30.51}
-      & \BEST{167.05} \\
-
-    \midrule
-
-    \multirow{8}{*}{$2^{22}$}
-      & \cite{CZZ+24}$^\ddagger$
-      & 432.87
-      & 159.74
-      & 172.78
-      & 199.89
-      & 514.25 \\
-
-      & \cite{PT26}$^{\dagger,\ddagger}$
-      & 2078.78 / 1633.55
-      & 10.82
-      & 103.97
-      & 186.30
-      & 1344.22 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-7}
-    \arrayrulecolor{black}
-
-      & \cite{TBZ+25}
-      & 1062.79
-      & 407.05
-      & 433.95
-      & \SECOND{501.18}
-      & \SECOND{1319.57} \\
-
-      & \cite{JSZG24}
-      & 10204.70
-      & \SECOND{119.81}
-      & \SECOND{330.36}
-      & 942.31
-      & 5453.89 \\
-
-      & \cite{WCS+26}
-      & 15108.02
-      & 179.52
-      & 599.79
-      & 1594.22
-      & 13213.29 \\
-
-      & \cite{HWY+26} (fast)
-      & --
-      & --
-      & --
-      & --
-      & -- \\
-
-      & \cite{HWY+26} (low)
-      & \BEST{499.78}
-      & --
-      & --
-      & --
-      & -- \\
-
-      & {\bf Ours}
-      & \SECOND{565.57}
-      & \BEST{49.44}
-      & \BEST{69.06}
-      & \BEST{102.07}
-      & \BEST{578.49} \\
-
-    \bottomrule
-  \end{tabular}%
-  }
-
-  \caption*{\scriptsize
-  {$\dagger$: \cite{PT26} uses different parameter sets for LAN and WAN
-  settings to trade communication for computation.}}
-
-
-\end{table}
-
-
-
-%%%%%%%%%%%%%%%%On/Off%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-
-%%%%%%%%%%%%%%%%%%%%%%%%%%
-%%%%%%%%%%%%%%%%PSO%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-
-\paragrap{Comparison of PSI-Cardinality, PSI-Threshold, and PSI-Sum}
-\Cref{tab:pso-performance} reports the end-to-end performance of PSI-Cardinality, PSI-Threshold, and PSI-Sum derived from our ssPMT by the constructions of \Cref{sec:pso}, and of the same operations derived from the permuted-batch ssPMT of \cite{WCS+26}. One can also observe that the end-to-end figures stay close to the corresponding base costs in \Cref{tab:sspmt-comparison}, which confirms that the PSO-base stage indeed dominates the end-to-end cost. 
-% =========================================================
-% PSO performance table (ours only)
-% =========================================================
-
-\begin{table}[t]
-  \centering
-  \caption{End-to-end comparison of the PSOs constructed from the DEL-free bases, \cite{WCS+26} and ours. Our protocols use no permutation (\Cref{sec:pso}), whereas the protocols of \cite{WCS+26} run on its permuted-batch ssPMT. As the public implementation of \cite{WCS+26} provides only the base protocol, we complete it by ourselves.}
-  \label{tab:pso-performance}
-  % NOTE: the Comm. entries of Ours are the two-tier measurements (OT batch 2^18).
-  % The runtime entries of Ours predate them and await the netns rerun
-  % (epsu-exp/run_all_net.sh).
-
-  \footnotesize
-  \renewcommand{\arraystretch}{1.15}
-
-  \resizebox{\columnwidth}{!}{%
-  \begin{tabular}{cccccccc}
-    \toprule
-    \multirow{2}{*}{\makecell[c]{Set\\Size}} &
-    \multirow{2}{*}{Functionality} &
-    \multirow{2}{*}{Protocol} &
-    \multirow{2}{*}{\makecell{Comm.\\(MB)}} &
-    \multicolumn{4}{c}{Runtime (s)} \\
-    \cline{5-8}
-    & & & & 10Gbps & 1Gbps & 100Mbps & 10Mbps \\
-    \midrule
-
-    \multirow{6}{*}{$2^{16}$}
-      & \multirow{2}{*}{PSI-Cardinality}
-      & \cite{WCS+26}
-      & 235.27
-      & 2.83
-      & 13.72
-      & 30.19
-      & 207.27 \\
-
-      & & {\bf Ours}
-      & 10.72
-      & 1.20
-      & 3.49
-      & 4.40
-      & 20.15 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-8}
-    \arrayrulecolor{black}
-
-      & \multirow{2}{*}{PSI-Threshold}
-      & \cite{WCS+26}
-      & 235.29
-      & 2.84
-      & 13.87
-      & 30.35
-      & 207.43 \\
-
-      & & {\bf Ours}
-      & 10.87
-      & 1.21
-      & 4.19
-      & 5.12
-      & 21.01 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-8}
-    \arrayrulecolor{black}
-
-      & \multirow{2}{*}{PSI-Sum}
-      & \cite{WCS+26}
-      & 235.27
-      & 2.84
-      & 13.72
-      & 30.19
-      & 207.27 \\
-
-      & & {\bf Ours}
-      & 10.72
-      & 1.20
-      & 3.49
-      & 4.39
-      & 20.16 \\
-
-    \midrule
-
-    \multirow{6}{*}{$2^{18}$}
-      & \multirow{2}{*}{PSI-Cardinality}
-      & \cite{WCS+26}
-      & 937.02
-      & 11.22
-      & 40.79
-      & 108.92
-      & 808.42 \\
-
-      & & {\bf Ours}
-      & 33.04
-      & 3.24
-      & 6.39
-      & 9.09
-      & 48.59 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-8}
-    \arrayrulecolor{black}
-
-      & \multirow{2}{*}{PSI-Threshold}
-      & \cite{WCS+26}
-      & 937.06
-      & 11.23
-      & 41.01
-      & 109.12
-      & 808.66 \\
-
-      & & {\bf Ours}
-      & 33.20
-      & 3.25
-      & 6.97
-      & 9.78
-      & 49.42 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-8}
-    \arrayrulecolor{black}
-
-      & \multirow{2}{*}{PSI-Sum}
-      & \cite{WCS+26}
-      & 937.02
-      & 11.23
-      & 40.82
-      & 108.94
-      & 808.44 \\
-
-      & & {\bf Ours}
-      & 33.04
-      & 3.23
-      & 6.42
-      & 9.13
-      & 48.59 \\
-
-    \midrule
-
-    \multirow{6}{*}{$2^{20}$}
-      & \multirow{2}{*}{PSI-Cardinality}
-      & \cite{WCS+26}
-      & 3743.94
-      & 45.09
-      & 151.18
-      & 401.73
-      & 3221.38 \\
-
-      & & {\bf Ours}
-      & 121.78
-      & 10.48
-      & 15.57
-      & 24.03
-      & 146.16 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-8}
-    \arrayrulecolor{black}
-
-      & \multirow{2}{*}{PSI-Threshold}
-      & \cite{WCS+26}
-      & 3743.98
-      & 45.10
-      & 151.56
-      & 402.19
-      & 3221.88 \\
-
-      & & {\bf Ours}
-      & 121.94
-      & 10.72
-      & 16.31
-      & 24.71
-      & 146.95 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-8}
-    \arrayrulecolor{black}
-
-      & \multirow{2}{*}{PSI-Sum}
-      & \cite{WCS+26}
-      & 3743.94
-      & 45.33
-      & 151.40
-      & 401.91
-      & 3222.72 \\
-
-      & & {\bf Ours}
-      & 121.78
-      & 10.52
-      & 15.57
-      & 23.95
-      & 146.11 \\
-
-    \midrule
-
-    \multirow{6}{*}{$2^{22}$}
-      & \multirow{2}{*}{PSI-Cardinality}
-      & \cite{WCS+26}
-      & 14971.29
-      & 179.54
-      & 595.25
-      & 1579.79
-      & 13094.60 \\
-
-      & & {\bf Ours}
-      & 519.95
-      & 39.29
-      & 50.82
-      & 79.45
-      & 496.61 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-8}
-    \arrayrulecolor{black}
-
-      & \multirow{2}{*}{PSI-Threshold}
-      & \cite{WCS+26}
-      & 14971.36
-      & 179.56
-      & 595.97
-      & 1580.33
-      & 13095.35 \\
-
-      & & {\bf Ours}
-      & 520.11
-      & 39.48
-      & 51.54
-      & 80.36
-      & 498.35 \\
-
-    \arrayrulecolor{gray!35}
-    \cmidrule{2-8}
-    \arrayrulecolor{black}
-
-      & \multirow{2}{*}{PSI-Sum}
-      & \cite{WCS+26}
-      & 14971.29
-      & 181.28
-      & 597.41
-      & 1581.31
-      & 13097.98 \\
-
-      & & {\bf Ours}
-      & 519.96
-      & 39.67
-      & 50.81
-      & 79.61
-      & 496.54 \\
-
-    \bottomrule
-  \end{tabular}%
-  }
-
-  % ARCHIVE ONLY: historical entries are preserved below.
-  % They are not the source of the active table.
-
-  % Original paper Ours communication:
-  % PSI-card: 36.80, 78.69, 209.31, 684.90 MB.
-  % PSI-threshold: 36.89, 78.78, 209.39, 684.99 MB.
-  % PSI-sum: 36.80, 78.69, 209.31, 684.90 MB.
-  %
-  % Original paper LAN runtimes:
-  % PSI-card: 1.84, 4.44, 13.53, 42.93.
-  % PSI-threshold: 1.87, 4.47, 13.55, 42.95.
-  % PSI-sum: 1.85, 4.47, 13.93, 45.13.
-  %
-  % Previous green candidate LAN measurements:
-  % PSI-card: 1.193, 3.178, 10.203, 38.301.
-  % PSI-threshold: 1.198, 3.227, 10.183, 38.264.
-  % PSI-sum: 1.187, 3.124, 10.157, 38.384.
-
-\end{table}
+\paragrap{Our ssPMT-derived PSO performance}
+\Cref{tab:psi-card-comparison,tab:psi-sum-comparison,tab:psi-threshold-comparison} report the end-to-end performance of the PSOs derived from our ssPMT and from the ssPMT of \cite{WCS+26} by augmenting the post-processing explained above. One can also observe that the end-to-end figures stay close to the corresponding base costs in \Cref{tab:sspmt-comparison}, which confirms that the PSO-base stage indeed dominates the end-to-end cost. 
 
 \paragrap{Online-offline separation view}
-% In the literature on PSO and multi-party computation in general, the costs are often reported separately for an offline phase, which can be performed before the inputs are determined, and an online phase performed afterwards.
 In fact, \cite{WCS+26} positions its main strength as a fast online phase, obtained by assuming heavy offline phase that can be done before the input set is determined. It then mainly present the online costs in its main body, while reporting the offline costs separately.
-However, their offline phase like prepaing correlated masks for the batch of permuted equality tests is not a one-time setup that can be amortized over many online executions. Rather, most of their offline phase output is not reusable; they are consumed in the online execution, and therefore the heavy offline phase must be re-executed from scratch for every PSO run.
+However, their offline phase is not a one-time setup that can be amortized over many online executions. Rather, most of their offline phase output is not reusable; they are consumed in the online execution, and therefore the heavy offline phase must be re-executed from scratch for every PSO run.
 One can of course run the offline phase in advance as many times as the number of required executions, but this raises another problem of storing all the offline results.
 Considering this issue, we think the total execution cost without the offline--online separation is a more appropriate measure, and hence the tables above report the total costs.
 
 Nonetheless, for a fair comparison, \Cref{tab:sspmt-breakdown-220} presents the performance in the offline--online separation view. 
 Concretely, our protocol can generate in the offline phase the correlations for $\mathcal{F}_{\mathsf{ss\mbox{-}peqt}}$, the noise-flooding ciphertexts, and the higher-level OT or P\&S correlations.
-At $n=2^{20}$, our ssPMT is faster than the online-optimized protocol of~\cite{WCS+26} in both phases across all four network settings, with speedups of up to $1.64\times$ online, up to $124.21\times$ offline, and $4.37\times$ to $23.00\times$ overall.
-
-
-% =========================================================
-% 3. PSU_on/off comparison table (revised)
-% ========================================================
+It shows that our online performance is competitive with, and mostly better than \cite{WCS+26}, and reaffirms the superiority of our protocol. 
 
 \begin{table}[t]
   \centering
   \caption{Comparison of offline and online costs of PSO base protocols for $n=2^{20}$.}
   \label{tab:sspmt-breakdown-220}
-  % NOTE: the Comm. entries of Ours are the two-tier measurements (OT batch 2^18).
-  % The runtime entries of Ours predate them and await the netns rerun
-  % (epsu-exp/run_all_net.sh).
 
   \footnotesize
   \renewcommand{\arraystretch}{1.12}
@@ -2336,135 +1589,24 @@ At $n=2^{20}$, our ssPMT is faster than the online-optimized protocol of~\cite{W
     & & &
     10Gbps & 1Gbps & 100Mbps & 10Mbps \\
 
-    % \midrule
-    %
-    % \multirow{3}{*}{\cite{JSZG24}}
-    %   & Offline
-    %   & 252.22
-    %   & 2.95 & 10.49 & 23.74 & 231.72 \\
-    %
-    %   & Online
-    %   & 2178.25
-    %   & 21.60 & 73.62 & 240.99 & 1971.91 \\
-    %
-    %   & Total
-    %   & 2430.47
-    %   & 24.55 & 84.10 & 264.74 & 2203.63 \\
-
     \midrule
 
     \multirow{3}{*}{\cite{WCS+26}}
-      & Offline
-      & 3607.71
-      & 40.89
-      & 140.89
-      & 381.26
-      & 3101.49 \\
-
-      & Online
-      & 131.13
-      & 4.13
-      & 9.76
-      & 19.54
-      & 116.10 \\
-
-      & Total
-      & 3738.84
-      & 45.02
-      & 150.65
-      & 400.80
-      & 3217.59 \\
+      & Offline & 3607.71 & 40.89 & 140.89 & 381.26 & 3101.49 \\
+      & Online  &  131.13 &  4.13 &   9.76 &  19.54 &  116.10 \\
+      & Total   & 3738.84 & 45.02 & 150.65 & 400.80 & 3217.59 \\
 
     \midrule
 
     \multirow{3}{*}{\bf Ours}
-      & Offline
-      & 4.84
-      & 7.51
-      & 8.98
-      & 9.22
-      & 24.97 \\
-
-      & Online
-      & 111.87
-      & 2.80
-      & 5.94
-      & 13.62
-      & 114.90 \\
-
-      & Total
-      & 116.71
-      & 10.31
-      & 14.92
-      & 22.84
-      & 139.87 \\
+      & Offline &   4.85 & 4.49 & 4.74 &  4.94 &  6.42 \\
+      & Online  & 111.87 & 3.97 & 4.45 &  9.15 & 76.93 \\
+      & Total   & 116.72 & 8.46 & 9.19 & 14.09 & 83.35 \\
 
     \bottomrule
   \end{tabular}%
   }
-
-  % \caption*{\scriptsize
-  % For Ours, Total ends when the last party finishes. Offline ends when
-  % both parties complete offline preparation; Online is the remaining
-  % elapsed time. Values are rounded jointly to preserve the totals.}
-
-  % SOURCE / ACCOUNTING NOTES:
-  %
-  % Communication is in decimal MB.
-  % Source values before final display rounding:
-  % Offline=28.252; Online=144.200; Total=172.452.
-  %
-  % Runtime convention on a common protocol elapsed-time axis:
-  % T_total=max(T_S,total,T_R,total).
-  % T_off=max(T_S,off,T_R,off).
-  % T_on=T_total-T_off.
-  %
-  % Endpoint-specific 1Gbps/100Mbps online logs were not supplied.
-  % Their online cells are derived residuals under this convention,
-  % not independently measured online-phase maxima.
-  %
-  % Source mean Total / Offline values:
-  % LAN:     10.311600 / 7.511436 s.
-  % 1Gbps:   14.924 / 8.980 s.
-  % 100Mbps: 22.842 / 9.217 s.
-  % 10Mbps: 139.868 / 24.968 s.
-  %
-  % Displayed Online = displayed Total - displayed Offline.
-  % LAN:      7.51 +   2.80 =  10.31.
-  % 1Gbps:    8.98 +   5.94 =  14.92.
-  % 100Mbps:  9.22 +  13.62 =  22.84.
-  % 10Mbps:  24.97 + 114.90 = 139.87.
-  %
-  % 100Mbps uses sum-preserving display rounding:
-  % 22.84-9.22=13.62, rather than independently rounding 13.625.
-  %
-  % Previous independent online-phase maxima:
-  % LAN=2.8012 s.
-  % 10Mbps=126.737 s, previously displayed as 126.74.
-  %
-  % 10Mbps receiver stage sums:
-  % Offline=24.9679; Online=114.8998; Total=139.8677 s.
-
-  % ARCHIVE ONLY: historical entries are preserved below.
-  %
-  % Original paper Ours:
-  % Offline: 9.44 s, 32.28 MB.
-  % Online: 3.98 s, 168.71 MB.
-  % Total: 13.42 s, 200.99 MB.
-  %
-  % Previous intermediate LAN, as previously entered:
-  % Offline: 7.583 s, 27.42 MB.
-  % Online: 2.456 s, 158.81 MB.
-  % Total: 10.019 s, 178.87 MB.
-  %
-  % The previous intermediate communication entries mixed units:
-  % Offline 27.42 and Total 178.87 were MiB.
-  % Online 158.81 was decimal MB, corresponding to 151.4552 MiB.
-  % These historical entries are not used in the active table.
-
 \end{table}
-
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 \paragrap{Breakdown of our ssPMT}
 \Cref{tab:microbenchmark} reports the runtime and communication breakdown of our ssPMT protocol for \(n=2^{20}\) in the LAN setting. As one can easily expect, the largest computational bottleneck in online is \(\mathsf{RSB\mbox{-}OKVS.HomDecode}\). We also remark that $\mathcal{F}_{\mathsf{ss\mbox{-}peqt}}$ is still the other cost bottleneck; most of the offline cost is spent on generating the correlations required for this stage, and its online phase, though fast in runtime, consumes a fair amount of communication. Since this cost is common to PMT-based works, improving this part would also be interesting.
@@ -2490,137 +1632,308 @@ At $n=2^{20}$, our ssPMT is faster than the online-optimized protocol of~\cite{W
         \midrule
 
         \multicolumn{2}{c|}{Offline}
-        & 7.51
-        & 28.25 \\
+        & 4.49
+        & 4.85 \\
 
         \midrule
 
         \multirow{5}{*}{Online}
 
           & $\mathsf{RSB\mbox{-}OKVS.Encode}$
-          & 0.94
+          & 1.18
           & -- \\
 
           & $\mathsf{RLWE.Enc}$
-          & 0.17
-          & 42.91 \\
+          & 0.16
+          & 37.79 \\
 
           & $\mathsf{RSB\mbox{-}OKVS.HomDecode}^{\dagger}$
-          & 1.59
-          & 52.72 \\
+          & 2.56
+          & 38.55 \\
 
           & $\mathsf{RLWE.Dec}$
-          & 0.07
+          & 0.05
           & -- \\
 
           & $\mathcal{F}_{\mathsf{ss\mbox{-}peqt}}$
-          & 0.03
-          & 48.57 \\
+          & 0.02
+          & 35.53 \\
 
         \midrule
 
         \multicolumn{2}{c|}{\textbf{Total}}
-        & 10.31
-        & 172.45 \\
+        & 8.46
+        & 116.72 \\
 
         \bottomrule
     \end{tabular}%
     }
-
-    % \caption*{\scriptsize
-    % Runtime follows the receiver's elapsed-time partition.
-    % $^{\dagger}$HomDecode denotes waiting for and receiving the returned
-    % ciphertexts; sender computation overlaps other intervals.
-    % Communication is rounded jointly to preserve the totals.}
-
-    % SOURCE / ACCOUNTING NOTES:
-    %
-    % Final blue parameter setting:
-    % n=2^20, epsilon=0.7, w=44, zeta=35, L'=201, N=8192.
-    %
-    % Receiver intervals before display rounding, in seconds:
-    % Offline=7.511436.
-    % Encode=0.936217.
-    % Enc/send=0.170561.
-    % output_recv=1.594310.
-    % Dec/diagnostics=0.068489.
-    % Receiver online GMW=0.030550.
-    % Official Total=10.311600.
-    %
-    % Receiver stage sum=10.311563 s.
-    % The 0.000037 s difference from the official Total is below
-    % the 0.01 s display precision.
-    %
-    % The receiver timeline agrees with protocol completion at the
-    % available precision. Individual run endpoint timestamps were
-    % not supplied, so no per-run last-finisher remeasurement is claimed.
-    %
-    % HomDecode runtime here is the receiver output_recv interval.
-    % It is not the sender's standalone HomDecode computation time.
-    % The equality runtime likewise uses the receiver interval.
-    %
-    % Previous mixed-endpoint values retained for traceability:
-    % Sender HomDecode=2.584560 s, previously displayed as 2.59.
-    % Sender GMW=0.104534 s.
-    % Receiver GMW=0.030550 s.
-    % Previous max-endpoint GMW summary=0.105 s, displayed as 0.11.
-    %
-    % Source decimal MB:
-    % Offline=28.252.
-    % Enc=42.906.
-    % HomDecode=52.717.
-    % ss-peqt=48.576.
-    % Total=172.452.
-    %
-    % Source MiB, retained only as provenance:
-    % Offline=26.943.
-    % Enc=40.919.
-    % HomDecode=50.275.
-    % ss-peqt=46.326.
-    % Total=164.463.
-    %
-    % Sum-preserving display rounding:
-    % Online runtime:
-    % 0.94 + 0.17 + 1.59 + 0.07 + 0.03 = 2.80.
-    % Total runtime:
-    % 7.51 + 2.80 = 10.31.
-    %
-    % Online communication:
-    % 42.91 + 52.72 + 48.57 = 144.20.
-    % Total communication:
-    % 28.25 + 144.20 = 172.45.
-    %
-    % ss-peqt communication 48.57 is a controlled rounding allocation.
-    % Independent nearest rounding of source 48.576 would give 48.58.
-    % The 0.01 MB allocation preserves the displayed phase/stage totals.
-    % Published stage inputs themselves are rounded:
-    % their MB sum is 172.451, versus reported Total 172.452.
-
-    % ARCHIVE ONLY:
-    %
-    % Original paper microbenchmark:
-    % Runtime s / communication as originally labeled.
-    % Offline: 9.439 / 32.28.
-    % Encode: 0.746 / --.
-    % Enc: 0.221 / 47.66.
-    % HomDecode: 2.824 / 62.28.
-    % Dec: 0.086 / --.
-    % ss-peqt: 0.050 / 58.77.
-    % Total: 13.366 / 200.99.
-    %
-    % Former green candidate, runtime s / source MiB:
-    % Offline: 7.583 / 27.42.
-    % Encode: 0.779 / --.
-    % Enc: 0.218 / 52.93.
-    % HomDecode: 2.222 / 51.28.
-    % Dec: 0.069 / --.
-    % ss-peqt: 0.101 / 47.25.
-    % Total: 10.019 / 178.87.
-
 \end{table}
 
+\begin{table}[t]
+  \centering
+  \caption{PSO-base comparison. The Fast and Low variants of
+    \cite{HWY+26} use ssPMT and psPMT, respectively. The DEL-leaky
+    RPMT baseline ($\ddagger$) is excluded from the ranking.}
+  \label{tab:sspmt-comparison}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.15}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{ccccccc}
+    \toprule
+    \multirow{2}{*}{\makecell{Set\\Size}} &
+    \multirow{2}{*}{Protocol} &
+    \multirow{2}{*}{\makecell{Comm.\\(MB)}} &
+    \multicolumn{4}{c}{Runtime (s)} \\
+    \cline{4-7}
+    & & & 10Gbps & 1Gbps & 100Mbps & 10Mbps \\
+    \midrule
+    \multirow{5}{*}{$2^{16}$}
+      & \cite{CZZ+24}$^{\ddagger}$ & 4.67 & 2.45 & 3.31 & 3.46 & 6.37 \\
+    \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
+      & \cite{WCS+26} & 246.35 & 2.83 & 13.66 & 30.08 & 206.93 \\
+      & \cite{HWY+26} Fast & 24.05 & \SECOND{1.52} & \SECOND{3.40} & \SECOND{4.66} & 21.32 \\
+      & \cite{HWY+26} Low & \BEST{6.92} & 1.91 & 4.30 & 4.67 & \SECOND{8.51} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{10.23} & \BEST{0.67} & \BEST{1.24} & \BEST{1.78} & \BEST{8.00} \\
+    \midrule
+    \multirow{5}{*}{$2^{18}$}
+      & \cite{CZZ+24}$^{\ddagger}$ & 18.66 & 9.80 & 11.12 & 11.95 & 23.99 \\
+    \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
+      & \cite{WCS+26} & 981.18 & 11.18 & 40.64 & 108.67 & 807.13 \\
+      & \cite{HWY+26} Fast & 95.31 & 8.40 & 11.14 & 16.27 & 83.11 \\
+      & \cite{HWY+26} Low & \BEST{26.32} & \SECOND{5.65} & \SECOND{8.54} & \SECOND{10.31} & \SECOND{25.59} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{31.60} & \BEST{2.15} & \BEST{2.73} & \BEST{4.24} & \BEST{23.07} \\
+    \midrule
+    \multirow{5}{*}{$2^{20}$}
+      & \cite{CZZ+24}$^{\ddagger}$ & 74.66 & 39.20 & 42.14 & 46.59 & 99.18 \\
+    \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
+      & \cite{WCS+26} & 3920.46 & 45.02 & 150.65 & 400.80 & 3217.59 \\
+      & \cite{HWY+26} Fast & 380.86 & 33.17 & 45.36 & 62.37 & 330.67 \\
+      & \cite{HWY+26} Low & \BEST{105.83} & \SECOND{21.85} & \SECOND{27.06} & \SECOND{35.15} & \SECOND{101.54} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{116.72} & \BEST{8.46} & \BEST{9.19} & \BEST{14.09} & \BEST{83.35} \\
+    \midrule
+    \multirow{5}{*}{$2^{22}$}
+      & \cite{CZZ+24}$^{\ddagger}$ & 298.63 & 158.97 & 168.52 & 187.18 & 404.55 \\
+    \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
+      & \cite{WCS+26} & 15677.34 & 179.12 & 594.24 & 1577.23 & 13077.83 \\
+      & \cite{HWY+26} Fast & 1526.44 & 149.25 & 187.06 & 254.85 & 1333.52 \\
+      & \cite{HWY+26} Low & \BEST{431.52} & \SECOND{95.04} & \SECOND{109.15} & \SECOND{135.77} & \SECOND{441.69} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{500.59} & \BEST{37.71} & \BEST{39.66} & \BEST{62.07} & \BEST{362.99} \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
 
-\FloatBarrier
+\begin{table}[t]
+  \centering
+  \caption{End-to-end PSU. The original benchmarks use 64-bit items.
+    DEL-leaky baselines ($\ddagger$) are excluded from the ranking.}
+  \label{tab:psu-comparison}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.15}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{ccccccc}
+    \toprule
+    \multirow{2}{*}{\makecell{Set\\Size}} &
+    \multirow{2}{*}{Protocol} &
+    \multirow{2}{*}{\makecell{Comm.\\(MB)}} &
+    \multicolumn{4}{c}{Runtime (s)} \\
+    \cline{4-7}
+    & & & 10Gbps & 1Gbps & 100Mbps & 10Mbps \\
+    \midrule
+    \multirow{10}{*}{$2^{16}$}
+      & \cite{CZZ+24}$^{\ddagger}$ & 6.78 & 2.47 & 3.66 & 3.82 & 8.26 \\
+      & \cite{PT26}$^{\dagger,\ddagger}$ & 40.99 / 31.18 & 0.14 & 3.07 & 5.27 & 26.87 \\
+      & \cite{HWY+26} Fast (PSU)$^{\ddagger}$ & 25.43 & 1.12 & 3.26 & 4.59 & 22.58 \\
+      & \cite{HWY+26} Low (PSU)$^{\ddagger}$ & 8.06 & 1.90 & 4.61 & 5.09 & 9.90 \\
+    \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
+      & \cite{TBZ+25} & 17.56 & 6.64 & 8.79 & 9.65 & 21.58 \\
+      & \cite{JSZG24} & 144.10 & \SECOND{1.60} & 31.41 & 52.82 & 120.00 \\
+      & \cite{WCS+26} & 249.05 & 2.80 & 14.30 & 30.24 & 206.47 \\
+      & \cite{HWY+26} Fast (ePSU) & 25.19 & 1.77 & \SECOND{4.70} & \SECOND{5.06} & 22.45 \\
+      & \cite{HWY+26} Low (ePSU) & \BEST{8.06} & 1.99 & \SECOND{4.70} & 5.18 & \BEST{10.03} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{11.91} & \BEST{0.87} & \BEST{2.07} & \BEST{2.73} & \SECOND{10.13} \\
+    \midrule
+    \multirow{10}{*}{$2^{18}$}
+      & \cite{CZZ+24}$^{\ddagger}$ & 27.07 & 9.83 & 11.61 & 12.97 & 31.01 \\
+      & \cite{PT26}$^{\dagger,\ddagger}$ & 136.39 / 104.72 & 0.53 & 7.99 & 13.83 & 87.87 \\
+      & \cite{HWY+26} Fast (PSU)$^{\ddagger}$ & 100.09 & 4.76 & 7.41 & 12.70 & 84.59 \\
+      & \cite{HWY+26} Low (PSU)$^{\ddagger}$ & 30.66 & 6.46 & 9.93 & 11.39 & 31.04 \\
+    \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
+      & \cite{TBZ+25} & 68.60 & 25.59 & 28.63 & 32.68 & 112.72 \\
+      & \cite{JSZG24} & 605.79 & \SECOND{5.47} & 37.27 & 68.42 & 501.62 \\
+      & \cite{WCS+26} & 991.60 & 11.24 & 41.29 & 104.03 & 818.09 \\
+      & \cite{HWY+26} Fast (ePSU) & 99.66 & 8.03 & 12.02 & 16.97 & 86.69 \\
+      & \cite{HWY+26} Low (ePSU) & \BEST{30.66} & 5.96 & \SECOND{9.29} & \SECOND{11.29} & \SECOND{31.67} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{37.77} & \BEST{2.73} & \BEST{4.10} & \BEST{6.06} & \BEST{29.29} \\
+    \midrule
+    \multirow{10}{*}{$2^{20}$}
+      & \cite{CZZ+24}$^{\ddagger}$ & 108.23 & 39.31 & 43.41 & 49.99 & 127.09 \\
+      & \cite{PT26}$^{\dagger,\ddagger}$ & 545.45 / 428.91 & 2.46 & 27.25 & 49.66 & 338.55 \\
+      & \cite{HWY+26} Fast (PSU)$^{\ddagger}$ & 398.05 & 15.89 & 25.50 & 47.01 & 333.69 \\
+      & \cite{HWY+26} Low (PSU)$^{\ddagger}$ & 122.96 & 24.39 & 29.18 & 37.24 & 119.50 \\
+    \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
+      & \cite{TBZ+25} & 275.73 & 100.77 & 108.51 & 125.10 & 321.20 \\
+      & \cite{JSZG24} & 2548.53 & 24.55 & 84.10 & 264.74 & 2203.63 \\
+      & \cite{WCS+26} & 3961.71 & 45.11 & 152.43 & 400.96 & 3254.43 \\
+      & \cite{HWY+26} Fast (ePSU) & 398.00 & 33.65 & 42.58 & 65.08 & 345.04 \\
+      & \cite{HWY+26} Low (ePSU) & \BEST{122.96} & \SECOND{22.30} & \SECOND{29.10} & \SECOND{38.22} & \SECOND{118.94} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{141.00} & \BEST{10.83} & \BEST{12.98} & \BEST{19.53} & \BEST{106.06} \\
+    \midrule
+    \multirow{10}{*}{$2^{22}$}
+      & \cite{CZZ+24}$^{\ddagger}$ & 432.87 & 159.74 & 172.78 & 199.89 & 514.25 \\
+      & \cite{PT26}$^{\dagger,\ddagger}$ & 2179.76 / 1712.90 & 10.82 & 103.97 & 186.30 & 1344.22 \\
+      & \cite{HWY+26} Fast (PSU)$^{\ddagger}$ & 1594.11 & 72.26 & 110.65 & 179.04 & 1329.89 \\
+      & \cite{HWY+26} Low (PSU)$^{\ddagger}$ & 499.78 & 95.73 & 113.71 & 139.33 & 496.49 \\
+    \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
+      & \cite{TBZ+25} & 1114.42 & 407.05 & 433.95 & 501.18 & 1319.57 \\
+      & \cite{JSZG24} & 10700.40 & 119.81 & 330.36 & 942.31 & 5453.89 \\
+      & \cite{WCS+26} & 15841.91 & 179.52 & 599.79 & 1594.22 & 13213.29 \\
+      & \cite{HWY+26} Fast (ePSU) & 1594.70 & 149.42 & 178.47 & 257.56 & 1403.14 \\
+      & \cite{HWY+26} Low (ePSU) & \BEST{499.78} & \SECOND{99.77} & \SECOND{111.37} & \SECOND{143.63} & \SECOND{505.74} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{599.14} & \BEST{47.32} & \BEST{54.99} & \BEST{82.63} & \BEST{452.74} \\
+    \bottomrule
+  \end{tabular}%
+  }
+  \caption*{\scriptsize $\dagger$ For \cite{PT26}, communication
+    is shown as LAN / WAN.}
+\end{table}
+
+\begin{table}[t]
+  \centering
+  \caption{End-to-end PSI-Cardinality, including aggregation of
+    the membership shares.}
+  \label{tab:psi-card-comparison}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.15}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{ccccccc}
+    \toprule
+    \multirow{2}{*}{\makecell{Set\\Size}} &
+    \multirow{2}{*}{Protocol} &
+    \multirow{2}{*}{\makecell{Comm.\\(MB)}} &
+    \multicolumn{4}{c}{Runtime (s)} \\
+    \cline{4-7}
+    & & & 10Gbps & 1Gbps & 100Mbps & 10Mbps \\
+    \midrule
+    \multirow{4}{*}{$2^{16}$}
+      & \cite{WCS+26} & 246.70 & 2.83 & 13.72 & 30.19 & 207.27 \\
+      & \cite{HWY+26} Fast & 24.65 & \SECOND{1.55} & \SECOND{4.01} & 5.08 & 22.15 \\
+      & \cite{HWY+26} Low & \BEST{7.53} & 1.99 & 4.68 & \SECOND{5.03} & \SECOND{9.60} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{10.72} & \BEST{0.68} & \BEST{1.58} & \BEST{2.14} & \BEST{8.69} \\
+    \midrule
+    \multirow{4}{*}{$2^{18}$}
+      & \cite{WCS+26} & 982.54 & 11.22 & 40.79 & 108.92 & 808.42 \\
+      & \cite{HWY+26} Fast & 97.53 & 8.35 & 11.86 & 16.60 & 84.77 \\
+      & \cite{HWY+26} Low & \BEST{28.53} & \SECOND{5.72} & \SECOND{9.06} & \SECOND{10.61} & \SECOND{28.64} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{33.04} & \BEST{2.21} & \BEST{3.11} & \BEST{4.68} & \BEST{24.57} \\
+    \midrule
+    \multirow{4}{*}{$2^{20}$}
+      & \cite{WCS+26} & 3925.81 & 45.09 & 151.18 & 401.73 & 3221.38 \\
+      & \cite{HWY+26} Fast & 389.48 & 31.75 & 42.11 & 61.62 & 337.86 \\
+      & \cite{HWY+26} Low & \BEST{114.44} & \SECOND{24.08} & \SECOND{32.47} & \SECOND{36.89} & \SECOND{111.21} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{121.78} & \BEST{8.96} & \BEST{9.92} & \BEST{14.97} & \BEST{87.77} \\
+    \midrule
+    \multirow{4}{*}{$2^{22}$}
+      & \cite{WCS+26} & 15698.54 & 179.54 & 595.25 & 1579.79 & 13094.60 \\
+      & \cite{HWY+26} Fast & 1560.63 & 153.32 & 170.72 & 257.89 & 1372.45 \\
+      & \cite{HWY+26} Low & \BEST{465.70} & \SECOND{98.31} & \SECOND{111.14} & \SECOND{140.39} & \SECOND{466.75} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{519.95} & \BEST{39.06} & \BEST{41.10} & \BEST{63.12} & \BEST{377.68} \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
+
+\begin{table}[t]
+  \centering
+  \caption{End-to-end PSI-Sum. The rows for \cite{HWY+26} include
+    aggregation of 64-bit weights over the intersection.}
+  \label{tab:psi-sum-comparison}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.15}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{ccccccc}
+    \toprule
+    \multirow{2}{*}{\makecell{Set\\Size}} &
+    \multirow{2}{*}{Protocol} &
+    \multirow{2}{*}{\makecell{Comm.\\(MB)}} &
+    \multicolumn{4}{c}{Runtime (s)} \\
+    \cline{4-7}
+    & & & 10Gbps & 1Gbps & 100Mbps & 10Mbps \\
+    \midrule
+    \multirow{4}{*}{$2^{16}$}
+      & \cite{WCS+26} & 246.70 & 2.84 & 13.72 & 30.19 & 207.27 \\
+      & \cite{HWY+26} Fast & 24.65 & 2.02 & \SECOND{4.56} & \SECOND{5.02} & 22.16 \\
+      & \cite{HWY+26} Low & \BEST{7.53} & \SECOND{1.96} & 4.82 & 5.07 & \SECOND{9.50} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{10.72} & \BEST{0.69} & \BEST{1.56} & \BEST{2.14} & \BEST{8.69} \\
+    \midrule
+    \multirow{4}{*}{$2^{18}$}
+      & \cite{WCS+26} & 982.54 & 11.23 & 40.82 & 108.94 & 808.44 \\
+      & \cite{HWY+26} Fast & 97.53 & 9.34 & 11.88 & 17.32 & 85.25 \\
+      & \cite{HWY+26} Low & \BEST{28.53} & \SECOND{5.94} & \SECOND{10.53} & \SECOND{10.83} & \SECOND{28.55} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{33.04} & \BEST{2.21} & \BEST{3.09} & \BEST{4.69} & \BEST{24.60} \\
+    \midrule
+    \multirow{4}{*}{$2^{20}$}
+      & \cite{WCS+26} & 3925.81 & 45.33 & 151.40 & 401.91 & 3222.72 \\
+      & \cite{HWY+26} Fast & 389.48 & 32.04 & 42.04 & 61.81 & 336.46 \\
+      & \cite{HWY+26} Low & \BEST{114.44} & \SECOND{24.44} & \SECOND{32.13} & \SECOND{37.42} & \SECOND{112.24} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{121.78} & \BEST{8.58} & \BEST{9.69} & \BEST{14.94} & \BEST{87.87} \\
+    \midrule
+    \multirow{4}{*}{$2^{22}$}
+      & \cite{WCS+26} & 15698.54 & 181.28 & 597.41 & 1581.31 & 13097.98 \\
+      & \cite{HWY+26} Fast & 1560.63 & 178.16 & 193.47 & 260.44 & 1365.38 \\
+      & \cite{HWY+26} Low & \BEST{465.70} & \SECOND{102.64} & \SECOND{110.55} & \SECOND{141.03} & \SECOND{467.18} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{519.96} & \BEST{38.40} & \BEST{41.46} & \BEST{63.83} & \BEST{378.19} \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
+
+\begin{table}[t]
+  \centering
+  \caption{End-to-end PSI-Threshold. For \cite{HWY+26} and HE-rot,
+    $|X\cap Y|=t=n/2$. \cite{HWY+26} returns one at equality.}
+  \label{tab:psi-threshold-comparison}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.15}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{ccccccc}
+    \toprule
+    \multirow{2}{*}{\makecell{Set\\Size}} &
+    \multirow{2}{*}{Protocol} &
+    \multirow{2}{*}{\makecell{Comm.\\(MB)}} &
+    \multicolumn{4}{c}{Runtime (s)} \\
+    \cline{4-7}
+    & & & 10Gbps & 1Gbps & 100Mbps & 10Mbps \\
+    \midrule
+    \multirow{4}{*}{$2^{16}$}
+      & \cite{WCS+26} & 246.72 & 2.84 & 13.87 & 30.35 & 207.43 \\
+      & \cite{HWY+26} Fast & 24.81 & \SECOND{2.04} & \SECOND{4.43} & \SECOND{6.09} & 23.02 \\
+      & \cite{HWY+26} Low & \BEST{7.68} & 2.05 & 5.50 & 6.21 & \SECOND{10.72} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{10.87} & \BEST{0.70} & \BEST{2.30} & \BEST{2.90} & \BEST{9.54} \\
+    \midrule
+    \multirow{4}{*}{$2^{18}$}
+      & \cite{WCS+26} & 982.58 & 11.23 & 41.01 & 109.12 & 808.66 \\
+      & \cite{HWY+26} Fast & 97.69 & 8.78 & 13.17 & 17.65 & 85.79 \\
+      & \cite{HWY+26} Low & \BEST{28.69} & \SECOND{6.11} & \SECOND{9.90} & \SECOND{11.83} & \SECOND{29.69} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{33.20} & \BEST{2.21} & \BEST{3.83} & \BEST{5.43} & \BEST{25.41} \\
+    \midrule
+    \multirow{4}{*}{$2^{20}$}
+      & \cite{WCS+26} & 3925.85 & 45.10 & 151.56 & 402.19 & 3221.88 \\
+      & \cite{HWY+26} Fast & 389.63 & 37.72 & 42.90 & 73.09 & 340.62 \\
+      & \cite{HWY+26} Low & \BEST{114.60} & \SECOND{24.27} & \SECOND{28.51} & \SECOND{36.59} & \SECOND{113.08} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{121.94} & \BEST{8.64} & \BEST{10.45} & \BEST{15.74} & \BEST{88.67} \\
+    \midrule
+    \multirow{4}{*}{$2^{22}$}
+      & \cite{WCS+26} & 15698.61 & 179.56 & 595.97 & 1580.33 & 13095.35 \\
+      & \cite{HWY+26} Fast & 1560.78 & 154.63 & 167.06 & 250.52 & 1380.46 \\
+      & \cite{HWY+26} Low & \BEST{465.86} & \SECOND{102.16} & \SECOND{111.84} & \SECOND{140.61} & \SECOND{471.51} \\
+      & \textbf{Ours (HE-rot)} & \SECOND{520.11} & \BEST{38.00} & \BEST{40.89} & \BEST{64.73} & \BEST{378.80} \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
+
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % \section{Conclusion}
 % We presented an efficient ssPMT protocol based on RLWE-batched homomorphic OKVS decoding, by tweaking \cite{ZCL+23} in a novel way. Our main technical contribution is a spacing variant of RB-OKVS~\cite{BPSY23}, together with a span-constrained sequencing algorithm that arranges colliding query rows into SIMD-friendly layers. We then resolve the security issue introduced by sequencing, and gave a formal security proof of the resulting protocol.
