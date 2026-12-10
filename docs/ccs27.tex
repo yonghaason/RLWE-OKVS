@@ -209,13 +209,14 @@
     \item Technical overview 수정
     \item \sout{PSO 프로토콜 설명 본문으로 가져오기} \blue{5.3절로 가져옴 + 6절에 PSO 성능 배치}, PSO 프로토콜 설계 framework 적당히 어필되도록 서술
     \item \magenta{[merge 12/9] Overleaf 판과 로컬 판을 합침. 6절의 PSU, PSI 연산 문단은 새 표(HWY+26 행 포함) 기준으로 다시 써야 함. HWY+26 수치는 기본 batch 측정값이고, WCS 통신량은 표마다 MB/MiB 환산이 다름.}
-    \item \magenta{[표기 12/9] 집합 이름을 WCS+26, HWY+26과 같게 바꾸기로 함: sender가 $X=(x_1,\dots,x_{n_x})$, receiver가 $Y$, 판정은 $\mathbf 1[x_i\in Y]$. 지금은 반대(sender $Y$, receiver $X$, $\mathbf 1[y_j\in X]$)임. 본문이 굳은 뒤 한 번에 바꿈. 바꿀 것: $X,Y$, $x_i,y_j$, $n_x,n_y$, $\vec b_X,\vec b_Y$ (functionality 상자, 2절, 5--6절, 그림, 증명, 평가 표). 주의: RLWE 쪽의 다항식 변수 $X$는 그대로 두어야 하므로 일괄 치환 금지, 현지와 시점 맞춰서 진행.}
+    \item \magenta{[표기 12/9] 집합 이름을 WCS+26, HWY+26과 같게 바꾸기로 함: sender가 $X=(x_1,\dots,x_{n_x})$, receiver가 $Y$, 판정은 $\mathbf{1}(x_i\in Y)$. 지금은 반대(sender $Y$, receiver $X$, $\mathbf{1}(y_j\in X)$)임. 본문이 굳은 뒤 한 번에 바꿈. 바꿀 것: $X,Y$, $x_i,y_j$, $n_x,n_y$, $\vec b_X,\vec b_Y$ (functionality 상자, 2절, 5--6절, 그림, 증명, 평가 표). 주의: RLWE 쪽의 다항식 변수 $X$는 그대로 두어야 하므로 일괄 치환 금지, 현지와 시점 맞춰서 진행.}
+    \item \magenta{[표기 12/10] share 이름이 절마다 다름: functionality 상자(\Cref{fig:F-sspmt}), 6절 프로토콜, 부록 증명은 $\vec b_Y,\vec b_X$, 4.2절(PSO 연산)은 $\vec b_{\sender},\vec b_{\receiver}$였고 12/10에 $\vec b_Y,\vec b_X$로 맞춤. 4.2절의 합 share $z_{\sender},z_{\receiver}$는 당사자 첨자 그대로임. 위의 집합 이름 변경 때 같이 봄.}
 \end{itemize}
 \newpage
 %%
 %% The "title" command has an optional parameter,
 %% allowing the author to define a "short title" to be used in page headers.
-\title[Private Set Operations from Homomorphic OKVS Decoding]{Private Set \texorpdfstring{\magenta{Operations}}{Operations} from Homomorphic OKVS Decoding}
+\title[Secret-Shared Private Membership Test via Batched Homomorphic OKVS Decoding]{\texorpdfstring{\magenta{Secret-Shared Private Membership Test for Private Set Operations via Batched}}{Secret-Shared Private Membership Test for Private Set Operations via Batched} Homomorphic OKVS Decoding}
 % \title{Batch-Decodable RLWE-Based Oblivious Key-Value Stores and Application to Private Set Union}
 
 
@@ -263,12 +264,12 @@
 % \renewcommand{\shortauthors}{Trovato et al.}
 
 \begin{abstract}
-Private set operations (PSOs) compute set functions on private inputs. A common building block for PSOs is reverse private membership test (RPMT), but RPMT reveals the membership vector to one party and thus at least the intersection cardinality during execution. As an alternative to RPMT, secret-shared private membership test (ssPMT) instead returns XOR shares for subsequent PSO computation, but existing efficient ssPMT constructions remain costly.
+\magenta{In a secret-shared private membership test (ssPMT), a party holding a set $X$ and a party holding a set $Y$ obtain XOR shares of the membership bit of each element of $Y$ in $X$, and it serves as a main building block of recent leakage-free private set operations (PSOs). Most existing ssPMT constructions follow the cuckoo-hashing-based framework (also known as circuit-PSI), or come at the cost of a generic two-party computation or of a higher communication.}
 
-In this work, we propose a substantially faster ssPMT protocol leveraging RLWE encryption.
-Our starting point is the Oblivious Key-Value Store (OKVS) based RPMT framework of Zhang et al.~(USENIX Security~2023), whose direct adaptation to RLWE is obstructed by the batching structure of RLWE encryption. To address this, we co-design a batching-friendly variant of OKVS and a homomorphic batched decoding procedure tailored to its structure, requiring minimal, lightweight homomorphic operations.
+\magenta{In this work, we present a new framework for ssPMT that combines OKVS with RLWE-based homomorphic encryption, and build PSO protocols on it.}
+The starting point is the \magenta{OKVS-based} framework of Zhang et al.~(USENIX Security~2023), whose direct adaptation to RLWE is obstructed by the batching structure of RLWE encryption. To address this, we co-design a batching-friendly variant of OKVS and a homomorphic batched decoding procedure tailored to its structure, requiring minimal, lightweight homomorphic operations.
 
-For sets of size $n=2^{20}$, our ssPMT \magenta{reduces total communication by a factor of $33.59$ compared with Wu et al.~(IEEE S\&P~2026). Across four network settings from 10\,Gbps to 10\,Mbps, the total runtime speedup ranges from $5.32\times$ to $38.60\times$.}
+\magenta{For sets of size $n=2^{20}$ on a 10\,Gbps network, our ssPMT is $2.9\times$ faster than the cuckoo-hashing-based approach at $1.15\times$ the communication. Compared with the PSO framework of Wu et al.~(IEEE S\&P~2026), it reduces total communication by a factor of $33.59$, and the total runtime speedup ranges from $5.32\times$ to $38.60\times$ across four network settings from 10\,Gbps to 10\,Mbps.}
 \end{abstract}
 
 %%
@@ -332,29 +333,36 @@ For sets of size $n=2^{20}$, our ssPMT \magenta{reduces total communication by a
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%%%%%%%%%%%%%%%%Intro%%%%%%%%%%%%%%%%%%%%%%%
 \section{Introduction} \label{sec:introduction}
-Private set operations (PSOs) allow two parties to compute set-theoretic functionalities on their private inputs without revealing additional information beyond the prescribed output. \magenta{Besides private set intersection (PSI), they include private set union (PSU) and functions of the intersection such as its cardinality (PSI-Cardinality), a sum over associated values (PSI-Sum), and a threshold test on its size (PSI-Threshold).}
+\magenta{A secret-shared private membership test (ssPMT)~\cite{LG23} is a two-party protocol between a party holding a set $X$ and a party holding a set $Y$. For each element $y$ of $Y$, the two parties obtain XOR shares of the membership bit \(\mathbf{1}(y\in X)\), and neither party learns the bit itself.}
 
-\magenta{A common building block of PSO protocols is the reverse private membership test (RPMT)~\cite{KRTW19,ZCL+23,CZZ+24}, in which the party holding a set $X$ obtains the membership bit \(\vec{1}(y\in X)\) for each element \(y\) of the other party. However, this party thereby learns at least the intersection cardinality before the protocol terminates. Such intermediate leakage was identified as \emph{during-execution leakage} (DEL) in \cite{JSZG24}.}\footnote{\cite{PGT26} argued that enhanced PSU and standard PSU are equivalent in the semi-honest setting, but \cite[Appendix~B]{JSZG24} subsequently rebutted this equivalence claim.} \magenta{In response, enhanced PSU protocols~\cite{JSZG24,TBZ+25} and, more generally, protocols built on the secret-shared private membership test (ssPMT)~\cite{LG23} and its variants~\cite{DZBC25,WCS+26,HWY+26} have been proposed. Instead of revealing the membership bit to one party, an ssPMT gives the two parties secret shares of it, which can then be passed to a subsequent OT or secure-computation step.}
+\magenta{The ssPMT is a main building block of} private set operations (PSOs)\magenta{, which} allow two parties to compute set-theoretic functionalities on their private inputs without revealing additional information beyond the prescribed output; representative examples are private set union (PSU) \magenta{and} functions of the private set intersection (PSI) such as its cardinality (PSI-Cardinality), a sum over associated values (PSI-Sum), and a threshold test on its size (PSI-Threshold)~\cite{LG23,DZBC25,WCS+26,HWY+26}.
+% \magenta{The parties pass the shares to a subsequent OT or secure-computation step, and thereby compute private set union (PSU) or functions of the private set intersection (PSI) such as its cardinality (PSI-Cardinality), a sum over associated values (PSI-Sum), and a threshold test on its size (PSI-Threshold)~\cite{LG23,DZBC25,WCS+26,HWY+26}. 
+\magenta{For example, an advertiser and a publisher run PSI-Sum to compute the total amount spent by the users who saw an advertisement, without identifying these users~\cite{IKN+20}. Similarly, two organizations run PSU to merge their IP blacklists without revealing which addresses they have in common~\cite{HLS+16,LV04}.}
 
-\magenta{However, most of the existing ssPMT constructions~\cite{DZBC25,WCS+26,HWY+26} are built upon the framework of the circuit-PSI protocol~\cite{PSTY19}, where the parties first hash their sets into bins with cuckoo hashing, and then compare the contents of each bin in secret-shared form by an oblivious programmable PRF (OPPRF)~\cite{KMP+17} and an equality test.%\footnote{It seems that ssPMT works do not state the relation explicitly. \Cref{app:decomposition} summarizes the correspondence.} 
+\magenta{The mainstream line of ssPMT constructions~\cite{DZBC25,WCS+26,HWY+26} follows the circuit-PSI protocol~\cite{PSTY19}, where the parties first hash their sets into bins with cuckoo hashing, and then compare the contents of each bin in secret-shared form by an oblivious programmable PRF (OPPRF)~\cite{KMP+17} and an equality test.
 The improvements in this circuit-PSI framework have mainly concerned these two components, namely the oblivious key-value store (OKVS) that instantiates the OPPRF~\cite{GPR+21,RS21,RR22,BPSY23} and the equality test~\cite{CGS22}, but the framework itself has remained unchanged.}
+
+\magenta{The other line of ssPMT constructions uses an OKVS directly. More precisely, one party encodes its set into an OKVS, and the parties run one test for each element of the other party on the value decoded for this element. Liu and Gao~\cite{LG23} proposed the mq-ssPMT, a construction based on symmetric-key encryption (SKE) that decrypts the OKVS-decoded values inside a generic two-party computation. Subsequently, the ssPMT-fast of~\cite{HWY+26} improved \cite{LG23} by replacing the SKE with a secret-shared oblivious PRF~\cite{APRR24}, but it still communicates more than the circuit-PSI-based protocol of the same work.}
 
 % \footnote{In fact, \cite{WCS+26} introduce the permuted-batch ssPMT, which incorporates a permutation phase. To keep the concepts simple, we uniformly use the term ssPMT.} 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Our Contributions}
-\magenta{In this work, we present a new ssPMT that departs from the cuckoo-hashing-based approach of most existing constructions. Our ssPMT is based on RLWE homomorphic OKVS decoding, and we build PSO protocols on it.}
+\magenta{In this work, we present a new ssPMT construction with OKVS and RLWE-based homomorphic encryption.}
 
-\paragrap{\magenta{ssPMT from homomorphic OKVS decoding}}
+\paragrap{\magenta{Technical core: Homomorphic OKVS decoding}}
 \magenta{Our construction builds on the framework of Zhang et al.~\cite{ZCL+23}, which decodes an OKVS over ElGamal-encrypted state, and replaces its heavy elliptic-curve core with a much lighter one based on ring learning with errors (RLWE).
-However, this is not merely a switch of the encryption scheme: RLWE-based encryption packs multiple messages into a single ciphertext, and the technical core of this work is a new homomorphic decoding procedure that accounts for this packing, applied to a batching-friendly modification of the state-of-the-art random-band OKVS~\cite{BPSY23}.}
+However, replacing the encryption scheme alone does not suffice, because RLWE-based encryption packs multiple messages into a single ciphertext. We therefore design a new homomorphic decoding procedure that accounts for this packing, and apply it to a batching-friendly modification of the state-of-the-art random-band OKVS~\cite{BPSY23}.}
 
 \paragrap{Implementation and Performance}
 We implement our ssPMT and the resulting PSO protocols, and evaluate them for set sizes $2^{16}$--$2^{22}$ over networks ranging from 10~Gbps to 10~Mbps.
-At $n=2^{20}$, compared with the DEL-free PSO framework of \cite{WCS+26}, our ssPMT \magenta{reduces total communication from $3920.46$~MB to $116.72$~MB, a $33.59\times$ reduction, and achieves $5.32\times$--$38.60\times$ total-runtime speedups.} \magenta{Adding a permutation on top of our ssPMT gives a PSU protocol, which reduces the communication of the PSU of \cite{WCS+26} from $3961.71$~MB to $141.00$~MB, a $28.10\times$ reduction, and achieves $4.17\times$--$30.68\times$ speedups.} \cite{WCS+26} optimizes online latency through costly single-use preprocessing. For ssPMT, this preprocessing sends $3{,}607.71$~MB in~\cite{WCS+26} \magenta{and $4.85$~MB in ours, and our online phase also finishes sooner on all four networks, taking $3.97$ versus $4.13$~s on LAN and $76.93$ versus $116.10$~s at 10~Mbps.}
+\magenta{At $n=2^{20}$ on the 10~Gbps network, our ssPMT takes $8.46$~s and sends $116.72$~MB, whereas the OPPRF and the equality test of circuit-PSI take $24.9$~s and send $101.5$~MB in the implementation of \cite{HWY+26}. Our ssPMT is therefore $2.9\times$ faster at $1.15\times$ the communication. Compared with the PSO framework of \cite{WCS+26} at the same set size,} our ssPMT \magenta{reduces total communication from $3920.46$~MB to $116.72$~MB, a $33.59\times$ reduction, and achieves $5.32\times$--$38.60\times$ total-runtime speedups.} \magenta{Adding a permutation on top of our ssPMT gives a PSU protocol, which reduces the communication of the PSU of \cite{WCS+26} from $3961.71$~MB to $141.00$~MB, a $28.10\times$ reduction, and achieves $4.17\times$--$30.68\times$ speedups.}
 
-\paragrap{\magenta{Clarifying the ssPMT functionality}}
-\magenta{As a non-technical side contribution, we point out that most PSOs do not require the secret permutation that the PSO framework of \cite{WCS+26} applies to the output shares of its ssPMT. Circuit-PSI protocols~\cite{PSTY19,RS21} already compute functions of the intersection on shares without such a permutation. Our ssPMT therefore omits this permutation, and we call it a \emph{relaxed ssPMT}.}
+\paragrap{\magenta{Remark: On the relation to circuit-PSI}}
+\magenta{Apart from the technical side, we found that recent PSO works do not clearly state how their ssPMTs relate to circuit-PSI.\footnote{The meta-review of~\cite[Appendix~C]{WCS+26} notes the same point for that work. Moreover, these works do not report how their performance differs from that of circuit-PSI.} For example, \cite{WCS+26} build their PSO framework on an ssPMT that outputs the shares under a secret permutation, although the circuit-PSI works~\cite{PSTY19,RS21,HMS21} already show that most PSOs need no permutation.
+\Cref{sec:pso} recalls the relevant results and definitions, and \Cref{app:decomposition} compares the ssPMT constructions in the literature with circuit-PSI. We clarify that this is not our technical contribution, but it seems worth stating explicitly.}
+%We clarify that most PSOs do not require the secret permutation that the PSO framework of \cite{WCS+26} applies to the output shares of its ssPMT. 
+%already compute functions of the intersection on shares without such a permutation. Our ssPMT therefore omits this permutation, and we call it a \emph{relaxed ssPMT}.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%% sec2 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -371,11 +379,11 @@ This section provides a technical overview of our secret-shared private membersh
 Zhang et al.~\cite{ZCL+23} (ZCLZL) proposed a private set union protocol, whose technical core tests membership in an encrypted state using OKVS and ElGamal PKE. %\footnote{\cite{ZCL+23} also proposed SKE based instantiation, but we only focus on PKE version because SKE version has poor performance, due to expensive preprocessing to generate Beaver Triple.}
 The main idea is simple: the receiver $\receiver$ creates $n_x = |X|$ different ciphertexts $c_i$ of some indicator string ${\sf IS}$, and OKVS-encodes them by using each $x_i$ as a key and the corresponding ciphertext $c_i$ as its value. The sender $\sender$ then receives the OKVS-encoding, and decodes it at each $y_j \in Y$ to obtain $c_j^*$. Then, when $y_j \in X$, $c_j^*$ is a ciphertext of ${\sf IS}$; otherwise, it is a ciphertext that contains another value than ${\sf IS}$. 
 The original construction of \cite{ZCL+23} returns $c_j^*$ to the receiver,\footnote{Strictly speaking, $c_j^*$ must
-first be re-randomized. The same requirement arises in our construction and is discussed in the main body.} who decrypts it and directly learns the membership vector $\vec b$, thereby realizing the so-called Reverse-PMT functionality. As pointed out in \cite{JSZG24,TBZ+25}, this construction is vulnerable to DEL. 
-Nevertheless, the same basic idea can be adapted to ssPMT with a minor modification by exploiting the additive homomorphic property of ElGamal PKE.
+first be re-randomized. The same requirement arises in our construction and is discussed in the main body.} who decrypts it and directly learns the membership vector $\vec b$, thereby realizing the so-called Reverse-PMT \magenta{(RPMT)} functionality. 
+\magenta{However,} the same basic idea can be adapted to ssPMT with a minor modification by exploiting the additive homomorphic property of ElGamal PKE.
 Specifically, the sender homomorphically masks each $c_j^*$ with a uniform value $r_j$ before returning it. 
 Let $d_j$ denote the receiver's decryption result. Then, $ d_j-r_j=\mathsf{IS} \quad\text{if }y_j\in X,$ whereas $d_j-r_j\neq\mathsf{IS} \quad\text{if }y_j\notin X.$
-The parties then use a generic two-party computation to evaluate $\mathbf{1}[r_j=d_j-\mathsf{IS}]$ in secret-shared form, as formalized by $\mathcal{F}_{\mathsf{ss\mbox{-}peqt}}$~\cite{TBZ+25} (formally defined in \Cref{sec:Funtionality}), and thereby obtain the ssPMT output. We summarize this adaptation in \Cref{fig:zcl_pke_framework} and use it as the starting point of our construction.
+The parties then use a generic two-party computation to evaluate $\mathbf{1}(r_j=d_j-\mathsf{IS})$ in secret-shared form, as formalized by $\mathcal{F}_{\mathsf{ss\mbox{-}peqt}}$~\cite{TBZ+25} (formally defined in \Cref{sec:Funtionality}), and thereby obtain the ssPMT output. We summarize this adaptation in \Cref{fig:zcl_pke_framework} and use it as the starting point of our construction.
 
 
 
@@ -390,7 +398,7 @@ The parties then use a generic two-party computation to evaluate $\mathbf{1}[r_j
 \item $\mathcal{R}$ computes the OKVS encoding $\vec p$ of the key-value table $\{(x_i, c_i)\}_{i\in[n_x]}$, and send $\vec p$ to $\mathcal{S}$.
 \item $\mathcal{S}$ decodes the OKVS encoding $\vec p$ for each $y_j$ to have a ciphertext $c_j^*$, re-randomizes $c_j^*$ by adding an encryption of zero.
 \item $\mathcal{S}$ masks each $c_j^*$ with a random masking $r_j$, and send back it to $\mathcal{R}$, who decrypts it to have $d_j$.
-\item Two parties engage (secret-shared) private equality test on input $r_j$ and $d_j - \mathsf{IS}$, to have $b_{\sender, j}$ and $b_{\receiver, j}$ s.t. $b_{\sender, j} \oplus b_{\receiver, j} = \vec 1(r_j = d_j - \mathsf{IS})$.
+\item Two parties engage (secret-shared) private equality test on input $r_j$ and $d_j - \mathsf{IS}$, to have $b_{\sender, j}$ and $b_{\receiver, j}$ s.t. $b_{\sender, j} \oplus b_{\receiver, j} = \mathbf{1}(r_j = d_j - \mathsf{IS})$.
 \end{enumerate}
 \end{minipage}
 }
@@ -575,71 +583,7 @@ To hide the input-dependent layer count, we set an upper bound $L'$ derived only
 This clearly incurs larger return communication and more equality tests, but does not affect the main homomorphic decoding cost, which depends only on the actual number of layers $L$. 
 The concrete choice of $L'$ is analyzed in \Cref{lemma:Lprime}.
 
-\subsection{\texorpdfstring{\magenta{The Relaxed ssPMT Functionality}}{The Relaxed ssPMT Functionality}}\label{sec:framework}
-\magenta{The sequencing above determines the position of each result, and the output shares therefore do not follow the input order. We formalize this output as the relaxed ssPMT of \Cref{fig:F-sspmt}, and \Cref{fig:output-order} compares it with the existing functionalities. The ssPMT of \cite{LG23,HWY+26} outputs the shares in the order of the sender's input (\Cref{fig:output-order}(a)), and the permuted batch ssPMT (pbssPMT) of \cite{WCS+26} outputs them under a secret permutation chosen by the sender (\Cref{fig:output-order}(b)). In a relaxed ssPMT, a placement map $\phi$ that the sender knows determines the position of each share, and the unused positions hold shares of zero (\Cref{fig:output-order}(c)). The operations of \Cref{sec:pso} other than PSU are computed on these shares directly, and PSU applies a permutation on top. This functionality is the circuit-PSI functionality of \cite[Fig.~9]{RS21} without payloads. The recent ssPMT variants~\cite{DZBC25,WCS+26,HWY+26} are closely related to it as well, but the works that introduce them use new names and do not state this relation explicitly, as \Cref{app:decomposition} discusses. Since the PSO literature now refers to these primitives as ssPMTs, we use the name relaxed ssPMT, so that our functionality can be compared with these variants directly.}
-
-\begin{figure}[htbp]
-\centering
-\color{magenta}\captionsetup{font+={color=magenta}}
-\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,
-  cell/.style={draw,minimum width=0.52cm,minimum height=0.40cm,inner sep=0pt,outer sep=0pt},
-  pad/.style={cell,fill=magenta!15},
-  map/.style={-{Stealth[length=1.3mm,width=1.0mm]},line width=0.35pt},
-  hid/.style={map,densely dashed}]
-% (a) input order
-\begin{scope}
-  \foreach \i in {1,...,4}{
-    \node[cell] (aL\i) at (0,{-0.40*(\i+1)}) {$y_\i$};
-    \node[cell] (aR\i) at (1.5,{-0.40*(\i+1)}) {$b_\i$};
-    \draw[map] (aL\i.east)--(aR\i.west);}
-  \node[anchor=north,align=center] at (0.75,-2.75) {(a) Input order\\(ssPMT)};
-\end{scope}
-% (b) secret permutation
-\begin{scope}[xshift=2.8cm]
-  \foreach \i in {1,...,4}{\node[cell] (bL\i) at (0,{-0.40*(\i+1)}) {$y_\i$};}
-  \foreach \p/\t in {1/2,2/4,3/1,4/3}{\node[cell] (bR\p) at (1.5,{-0.40*(\p+1)}) {$b_\t$};}
-  \foreach \i/\p in {1/3,2/1,3/4,4/2}{\draw[hid] (bL\i.east)--(bR\p.west);}
-  \node at (0.75,-0.40) {$\pi$};
-  \node[anchor=north,align=center] at (0.75,-2.75) {(b) Secret permutation\\(pbssPMT)};
-\end{scope}
-% (c) public placement
-\begin{scope}[xshift=5.6cm]
-  \foreach \i in {1,...,4}{\node[cell] (cL\i) at (0,{-0.40*(\i+1)}) {$y_\i$};}
-  \foreach \p/\t/\s in {1/b_2/cell,2/0/pad,3/b_1/cell,4/b_4/cell,5/0/pad,6/b_3/cell}{\node[\s] (cR\p) at (1.5,{-0.40*\p}) {$\t$};}
-  \foreach \i/\p in {1/3,2/1,3/6,4/4}{\draw[map] (cL\i.east)--(cR\p.west);}
-  \node at (0.75,-0.40) {$\phi$};
-  \node[anchor=north,align=center] at (0.75,-2.75) {(c) Sender-known placement\\(relaxed ssPMT)};
-\end{scope}
-\end{tikzpicture}
-\caption{Order of the output shares, where $b_j$ denotes the shares of $\mathbf 1[y_j\in X]$.}
-\label{fig:output-order}
-\Description{Three panels. In the first, each input element maps to the output position with the same index. In the second, the input elements map to permuted positions through a hidden permutation. In the third, four input elements map to four of six output positions through a placement map, and the two unused positions hold zero.}
-\end{figure}
-
-\begin{figure}[htbp]
-\centering
-\color{blue}
-\captionsetup{font+={color=blue}}
-\fbox{%
-\begin{minipage}{0.95\linewidth}
-\small
-{\centering \textbf{\magenta{Functionality $\mathcal F_{\mathsf{rssPMT}}$ (relaxed ssPMT)}}\par}
-\smallskip\hrule height 0.4pt\relax\smallskip
-\textbf{Parameters.} Set sizes $n_x,n_y$, capacity $\ell_b\ge n_y$, and a public placement rule $\mathsf{Reorder}$.
-
-\textbf{Inputs.} $\sender$ supplies a sequence $Y$ of $n_y$ distinct items. $\receiver$ supplies a set $X$ of size $n_x$.
-\begin{enumerate}
-\item Using the public coins for this execution, compute the injection $\phi=\mathsf{Reorder}(Y)$ from $[n_y]$ to $[\ell_b]$.
-\item Initialize $\vec b=0^{\ell_b}$. For each $j\in[n_y]$, set $b_{\phi(j)}=\mathbf1[y_j\in X]$.
-\item Sample $\vec b_Y$ uniformly from $\{0,1\}^{\ell_b}$ and set $\vec b_X=\vec b_Y\oplus\vec b$.
-\end{enumerate}
-\textbf{Outputs.} Give $(\vec b_Y,\phi)$ to $\sender$ and $\vec b_X$ to $\receiver$.
-\end{minipage}%
-}
-\caption{\magenta{Relaxed ssPMT:} secret-shared membership test with sender-known placement.}
-\label{fig:F-sspmt}
-\Description{The functionality places membership bits in a padded vector and gives each party one XOR share. Only the sender also learns the placement map.}
-\end{figure}
+\magenta{Note that the sequencing also determines the position of each result, and the output shares therefore follow a placement that the sender knows instead of the input order, which \Cref{sec:framework} formalizes as the relaxed ssPMT.}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Preliminaries}\label{sec:prelim}
@@ -647,6 +591,7 @@ For $n\in \mathbb{N}$, we denote the set $\{0,1,\dots,n-1\}$ by $[n]$.
 We use $\kappa,\lambda$ to indicate the computational and statistical security parameters, respectively.
 Vectors are written in lowercase bold letters (e.g., $\vec{v}$) or by its elements wrapped in parenthesis with the range of index (e.g., $(v_i)_{i\in [n]}$). Matrices are written in uppercase bold letters (e.g., $\mat{A}$), their elements are denoted by subscripts $\mat{A}_{i,j}$, or sometimes $\mat A[i][j]$. Each $i$-th row of matrix $\mat A$ is denoted by $\mat A[i]$. 
 We use the indicator notation $\mathbf{1}(S)$, which equals $1$ if a statement $S$ is true.
+\magenta{We use the standard functionalities of oblivious transfer, secret-shared private equality test, and Permute+Share, which \Cref{sec:Funtionality} recalls.}
 
 \subsection{RLWE-based Encryptions and Batching}\label{sec:rlwe_and_batch}
 We use an encryption scheme whose security is based on the hardness of Ring Learning with Errors (RLWE)~\cite{LPR10}. Its message space is $R_p := \mathbb{Z}_p[X]/(X^{N}+1)$ for some message modulus $p$ and dimension $N$, and ciphertext space is $R_q^2$ for some ciphertext modulus $q$.
@@ -758,8 +703,65 @@ The details of the $(\varepsilon,w)$ parameter-selection methodology of~\cite{BP
 
 
 %%%%%%%%%%%%%%%%
-\subsection{\texorpdfstring{\magenta{Equality Test and Auxiliary Functionalities}}{Equality Test and Auxiliary Functionalities}}\label{subsec:sspmt}
-{\hypersetup{linkcolor=blue}\blue{\Cref{fig:sspmt-auxiliary} specifies the equality test used by ssPMT and the auxiliary functionalities used by the PSO protocols.}}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% \paragrap{Private set operations derived from ssPMT}
+% It is known that ssPMT (or RPMT) easily extends to several private set operations~\cite{PSTY19,CGS22,CZZ+24}; see \Cref{app:pso} for details. 
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%Sec PSO%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{\texorpdfstring{\magenta{Clarifying the ssPMT Functionality}}{Clarifying the ssPMT Functionality}}\label{sec:pso}\label{subsec:pso}\label{sec:framework}
+\magenta{Recall that in an ssPMT, the sender holds a set $Y=\{y_1,\dots,y_{n_y}\}$, the receiver holds a set $X$, and for each $y_j$ the two parties obtain XOR shares of the membership bit $b_j=\mathbf{1}(y_j\in X)$. The PSO literature contains three related notions of ssPMT, which differ in the order of these shares, as \Cref{fig:output-order} compares.
+\begin{itemize}
+\item The ssPMT of \cite{LG23,HWY+26} outputs the shares in the order of the sender's input (\Cref{fig:output-order}(a)).
+\item The permuted-batch ssPMT (pbssPMT) of \cite{WCS+26} outputs them under a secret permutation chosen by the sender (\Cref{fig:output-order}(b)). %Here ``batch'' refers to the batch ssPMT of \cite{DZBC25}, which tests one element against one set in each bin.
+\item The circuit-PSI of \cite{RS21,HLP+24} outputs them at the positions given by a placement map $\phi$ that the sender knows, and the unused positions hold shares of zero (\Cref{fig:output-order}(c)).
+\end{itemize}
+
+
+\begin{figure}[htbp]
+\centering
+\color{magenta}\captionsetup{font+={color=magenta}}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,
+  cell/.style={draw,minimum width=0.52cm,minimum height=0.40cm,inner sep=0pt,outer sep=0pt},
+  pad/.style={cell,fill=magenta!15},
+  map/.style={-{Stealth[length=1.3mm,width=1.0mm]},line width=0.35pt},
+  hid/.style={map,densely dashed}]
+% (a) input order
+\begin{scope}
+  \foreach \i in {1,...,4}{
+    \node[cell] (aL\i) at (0,{-0.40*(\i+1)}) {$y_\i$};
+    \node[cell] (aR\i) at (1.5,{-0.40*(\i+1)}) {$b_\i$};
+    \draw[map] (aL\i.east)--(aR\i.west);}
+  \node[anchor=north,align=center] at (0.75,-2.75) {(a) Input order\\(ssPMT)};
+\end{scope}
+% (b) secret permutation
+\begin{scope}[xshift=2.8cm]
+  \foreach \i in {1,...,4}{\node[cell] (bL\i) at (0,{-0.40*(\i+1)}) {$y_\i$};}
+  \foreach \p/\t in {1/2,2/4,3/1,4/3}{\node[cell] (bR\p) at (1.5,{-0.40*(\p+1)}) {$b_\t$};}
+  \foreach \i/\p in {1/3,2/1,3/4,4/2}{\draw[hid] (bL\i.east)--(bR\p.west);}
+  \node at (0.75,-0.40) {$\pi$};
+  \node[anchor=north,align=center] at (0.75,-2.75) {(b) Sender's secret\\permutation (pbssPMT)};
+\end{scope}
+% (c) public placement
+\begin{scope}[xshift=5.6cm]
+  \foreach \i in {1,...,4}{\node[cell] (cL\i) at (0,{-0.40*(\i+1)}) {$y_\i$};}
+  \foreach \p/\t/\s in {1/b_2/cell,2/0/pad,3/b_1/cell,4/b_4/cell,5/0/pad,6/b_3/cell}{\node[\s] (cR\p) at (1.5,{-0.40*\p}) {$\t$};}
+  \foreach \i/\p in {1/3,2/1,3/6,4/4}{\draw[map] (cL\i.east)--(cR\p.west);}
+  \node at (0.75,-0.40) {$\phi$};
+  \node[anchor=north,align=center] at (0.75,-2.75) {(c) Sender-known placement\\(relaxed ssPMT)};
+\end{scope}
+\end{tikzpicture}
+\caption{Order of the output shares.}
+\label{fig:output-order}
+\Description{Three panels. In the first, each input element maps to the output position with the same index. In the second, the input elements map to permuted positions through a hidden permutation. In the third, four input elements map to four of six output positions through a placement map, and the two unused positions hold zero.}
+\end{figure}
+
+We argue that the sender-known placement (c) is the most basic of these notions, because each of (a) and (b) can be obtained from (c) by one additional secret permutation. In fact, the currently most efficient construction of (a) is built in this way.\footnote{There is a direct way to achieve (a) without going through (c)~\cite{HWY+26}, which is presented as the faster of the two variants in that work. However, our measurements in \Cref{sec:performance} show that this is not the case when properly evaluated.}
+Moreover, although \cite{WCS+26} build their general PSO framework on the secret permutation (b), several circuit-PSI works~\cite{PSTY19,RS21,HMS21} already show that most PSOs can be performed directly on (c), and only PSU requires an additional permutation that shuffles the membership shares~\cite{GMR+21,CSSW24}. More details can be found in \Cref{sec:pso-ops}.
+
+Accordingly, we will consider (c) as the basic form of ssPMT for PSOs and give its formal definition in \Cref{fig:F-sspmt}; our main protocol also realizes this functionality. Note that we introduce a new term \emph{relaxed ssPMT} instead of the existing term \emph{circuit-PSI}, because the latter occasionally means only the cuckoo-hashing-based constructions, whereas the new term also covers ours and indicates the relation to the ssPMT more clearly.}
+%This is because the term \emph{circuit-PSI} is sometimes understood to mean only the cuckoo-hashing-based constructions. 
+% The purpose of this new name is to cover both cuckoo-hashing-based one and ours, as well and to indicate the relation to the ssPMT.}
 
 \begin{figure}[htbp]
 \centering
@@ -768,53 +770,23 @@ The details of the $(\varepsilon,w)$ parameter-selection methodology of~\cite{BP
 \fbox{%
 \begin{minipage}{0.95\linewidth}
 \small
-{\centering \textbf{Functionality $\mathcal F_{\mathsf{ss\mbox{-}peqt}}$}\par}
+{\centering \textbf{\magenta{Functionality $\mathcal F_{\mathsf{rssPMT}}$ (relaxed ssPMT)}}\par}
 \smallskip\hrule height 0.4pt\relax\smallskip
-\textbf{Parameters.} Batch size $s$ and input bit length $a$.
+\textbf{Parameters.} Set sizes $n_x,n_y$, capacity $\ell_b\ge n_y$, and a public placement rule $\mathsf{Reorder}$.
 
-\textbf{Inputs.} $\sender$ supplies $(u_k)_{k\in[s]}$ and $\receiver$ supplies $(v_k)_{k\in[s]}$, each entry an $a$-bit string.
+\textbf{Inputs.} $\sender$ supplies a sequence $Y$ of $n_y$ distinct items. $\receiver$ supplies a set $X$ of size $n_x$.
 \begin{enumerate}
-\item Draw independent uniform bits $t_k$.
-\item Give $(t_k)_k$ to $\sender$ and $(t_k\oplus\mathbf1[u_k=v_k])_k$ to $\receiver$.
+\item Using the public coins for this execution, compute the injection $\phi=\mathsf{Reorder}(Y)$ from $[n_y]$ to $[\ell_b]$.
+\item Initialize $\vec b=0^{\ell_b}$. For each $j\in[n_y]$, set $b_{\phi(j)}=\mathbf{1}(y_j\in X)$.
+\item Sample $\vec b_Y$ uniformly from $\{0,1\}^{\ell_b}$ and set $\vec b_X=\vec b_Y\oplus\vec b$.
 \end{enumerate}
+\textbf{Outputs.} Give $(\vec b_Y,\phi)$ to $\sender$ and $\vec b_X$ to $\receiver$.
 \end{minipage}%
 }
-\par\smallskip
-\fbox{%
-\begin{minipage}{0.95\linewidth}
-\small
-{\centering \textbf{Functionality $\mathcal F_{\mathsf{ot}}$}\par}
-\smallskip\hrule height 0.4pt\relax\smallskip
-\textbf{Parameter.} Message length $a$.
-
-\textbf{Inputs.} $\sender$ supplies $m_0,m_1\in\{0,1\}^a$ and $\receiver$ supplies $c\in\{0,1\}$.
-
-\textbf{Output.} Give $m_c$ to $\receiver$. The sender receives no output.
-\end{minipage}%
-}
-\par\smallskip
-\fbox{%
-\begin{minipage}{0.95\linewidth}
-\small
-{\centering \textbf{Functionality $\mathcal F_{\mathsf{P\&S}}$}\par}
-\smallskip\hrule height 0.4pt\relax\smallskip
-\textbf{Parameter.} Vector length $s$.
-
-\textbf{Inputs.} $\sender$ supplies a permutation $\pi$ of $[s]$ and $\receiver$ supplies $\vec c\in\{0,1\}^s$.
-\begin{enumerate}
-\item Sample $\vec u$ uniformly from $\{0,1\}^s$.
-\item Give $\vec u$ to $\sender$ and $(u_i\oplus c_{\pi(i)})_{i\in[s]}$ to $\receiver$.
-\end{enumerate}
-\end{minipage}%
-}
-\caption{Auxiliary functionalities. We use fixed-length canonical encodings for field elements and residues. Only the union protocol calls permutation and sharing.}
-\label{fig:sspmt-auxiliary}
-\Description{Three boxes specify secret-shared equality testing, one-out-of-two oblivious transfer, and permutation and sharing.}
+\caption{\magenta{Relaxed ssPMT:} secret-shared membership test with sender-known placement.}
+\label{fig:F-sspmt}
+\Description{The functionality places membership bits in a padded vector and gives each party one XOR share. Only the sender also learns the placement map.}
 \end{figure}
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-
-% \paragrap{Private set operations derived from ssPMT}
-% It is known that ssPMT (or RPMT) easily extends to several private set operations~\cite{PSTY19,CGS22,CZZ+24}; see \Cref{app:pso} for details. 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%sec4%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -1373,85 +1345,6 @@ The formal proof is given in \Cref{app:security}.
 \end{proof}
 
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%Sec PSO%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\section{\texorpdfstring{\magenta{Private Set Operations from Relaxed ssPMT}}{Private Set Operations from Relaxed ssPMT}}\label{sec:pso}\label{subsec:pso}
-%%%%% high-level overview figure, from Overleaf (moved here from the Technical Overview)
-\begin{figure}[t]
-\centering
-\begin{tikzpicture}[
-  x=1cm,y=1cm,
-  every node/.style={font=\small,align=center,inner sep=1.5pt},
-  newblock/.style={draw=black,line width=.45pt,inner xsep=5pt,inner ysep=3pt},
-  flow/.style={-{Latex[length=1.5mm,width=1.0mm]},line width=.45pt},
-  tag/.style={fill=white,inner sep=1.5pt,font=\small}]
-% PSO extensions: a common stem and three branches.
-\node (card) at (2.08,3.95) {PSI-Card / Threshold};
-\node (sum)  at (4.28,3.95) {PSI-Sum};
-\node (psu)  at (6.24,3.95) {PSU};
-\node[newblock] (ss) at (4.28,1.96) {\magenta{relaxed ssPMT}};
-\coordinate (fork) at (4.28,2.99);
-\draw[line width=.45pt] (ss.north) -- (fork);
-\draw[flow] (fork) -| node[tag,pos=.74] {OT-based 2PC} (card.south);
-\draw[flow] (fork) -- node[tag,pos=.50] {OT} (sum.south);
-\draw[flow] (fork) -| node[tag,pos=.74] {P\&S + OT} (psu.south);
-% RSB-OKVS and secret-shared equality.
-\node[newblock] (rsb) at (3.52,.27) {RSB-OKVS};
-\node[anchor=west] (primitives) at (4.56,.27) {$+$ ssPEQT};
-\node[font=\footnotesize,anchor=north] at (rsb.south) {\Cref{sec:rsb}};
-\draw[line width=.45pt]
-  (2.38,.70) .. controls (2.45,.88) and (2.58,.91) .. (2.81,.91)
-  -- (3.73,.91) .. controls (4.03,.91) and (4.24,.94) .. (4.28,1.11)
-  .. controls (4.32,.94) and (4.53,.91) .. (4.83,.91)
-  -- (5.75,.91) .. controls (5.98,.91) and (6.11,.88) .. (6.18,.70);
-\draw[flow] (4.28,1.11) -- node[tag,pos=.48] {\Cref{subsec:oursspmtProtocol}} (ss.south);
-\end{tikzpicture}
-\caption{\magenta{Operations obtained from the relaxed ssPMT. Boxes denote the components constructed in this paper.}}
-\label{fig:protocol-building-blocks}
-\end{figure}
-
-\magenta{\Cref{fig:protocol-building-blocks} summarizes how each operation is obtained from the relaxed ssPMT.}
-Let \(\vec b_{\sender}\) and \(\vec b_{\receiver}\) denote the output shares of $\mathcal{F}_{\mathsf{rssPMT}}$, which satisfy \(\vec b_{\sender}\oplus\vec b_{\receiver}=\vec b\in\{0,1\}^{\ell_b}\), and let \(\phi\) denote the placement map known to the sender. Recall that $b_k=0$ for every position $k\notin\phi([n_y])$.
-
-
-\paragrap{Weighted sum of the membership bits}
-The three permutation-free operations share the following subprotocol. The sender inputs weights $w_k\in\Z_{2^\ell}$ for $k\in[\ell_b]$, and the parties obtain additive shares of $z=\sum_{k} b_k w_k \bmod 2^\ell$.
-For every position $k$, the sender samples a uniform $r_k\in\Z_{2^\ell}$ and the parties run one OT in which the sender inputs
-\[
-(m_{k,0},m_{k,1})=\bigl(r_k+b_{\sender,k}\cdot w_k,\; r_k+\bar b_{\sender,k}\cdot w_k\bigr)
-\]
-and the receiver inputs the choice bit $b_{\receiver,k}$. The receiver obtains $\tilde m_k=r_k+b_k\cdot w_k$.
-The sender outputs $z_\sender=-\sum_k r_k$ and the receiver outputs $z_\receiver=\sum_k\tilde m_k$, so that $z_\sender+z_\receiver=z$.
-
-In the OT-hybrid model the sender receives no message, and the receiver receives only the values $\tilde m_k$. Each $\tilde m_k$ is masked by the uniform value $r_k$, so the receiver's view is independent of the individual bits $b_k$. The subprotocol is therefore secure for any order of the positions, and the parties run it on the public layout of $\mathcal{F}_{\mathsf{rssPMT}}$ without modification. We instantiate the OTs with silent OT. The derandomization costs one bit from the receiver and one $\ell$-bit message from the sender per position.
-
-\paragrap{PSI-Cardinality}
-The sender sets $w_k=1$ for every $k$, so that $z=|X\cap Y|$. The sender sends $z_\sender$ to the receiver, and the receiver outputs $z_\sender+z_\receiver$.
-
-\paragrap{PSI-Sum}
-Assume that the sender holds a payload $d_j\in\Z_{2^\ell}$ for each $y_j\in Y$. The sender sets $w_{\phi(j)}=d_j$ and $w_k=0$ for $k\notin\phi([n_y])$, so that $z=\sum_{y_j\in X\cap Y}d_j$. The sender sends $z_\sender$ to the receiver, and the receiver outputs $z_\sender+z_\receiver$.
-
-\paragrap{PSI-Threshold}
-The sender sets $w_k=1$ for every $k$. The parties keep the shares $z_\sender$ and $z_\receiver$ and evaluate a comparison circuit on them with a generic two-party computation, which reveals only $\vec 1(|X\cap Y|>t)$ to the receiver.
-
-\paragrap{\magenta{Comparison with the permutation of \cite{WCS+26}}}
-\magenta{That these operations do not need a permutation is already known from circuit-PSI~\cite{RS21}. In contrast, the protocol of \cite[Fig.~12]{WCS+26} applies one permutation inside its membership test and runs every operation on the permuted shares. Its PSI-Sum masks every OT message additively, as the weighted-sum subprotocol does, and therefore does not use the permutation. However, its PSI-Cardinality sends the two possible values of the membership bit as the OT messages, so the receiver learns every membership bit, and this message design requires the permutation. The additive masks of the weighted-sum subprotocol remove this requirement.}
-
-\paragrap{Private Set Union} We can compute $X\cup Y$, or equivalently $Y\setminus X$, as follows.
-As a naive approach, following the idea of PSI-Sum, one may set 
-\[
-(m_0,m_1)=
-\begin{cases}
-(y_k',\bot) & \text{if } b_{\sender,k}=0,\\[2pt]
-(\bot,y_k') & \text{if } b_{\sender,k}=1,
-\end{cases}
-\]
-where $y'_{\phi(j)} = y_j$ and $y_k' = \bot$ for $k \notin \phi(Y)$, analogously to $d_k'$.
-This satisfies the basic functionality of transmitting only the set difference.
-However, it has been repeatedly shown that this approach is insecure due to the placement map $\phi$ determining the ssPMT layout~\cite{KRTW19,JSZG24,LLT24}.
-Accordingly, many related works~\cite{GMR+21,CSSW24,JSZG24,TBZ+25,WCS+26} address this issue by obliviously shuffling the layout, formalized as Permute+Share (P\&S)~\cite{CGP20,PRRS25,HHL+25}.
-Similarly, PSU can be obtained from ssPMT by first shuffling the membership-bit shares and then applying the above OT-based approach.
-For further details, see~\cite{CSSW24}.
-
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%Sec 6%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 
@@ -1571,9 +1464,11 @@ conditions in \Cref{app:noise}.
 \paragrap{Comparison of PSO base}
 \Cref{tab:sspmt-comparison} compares the RPMT of \cite{CZZ+24}, the {\em permuted-batch} ssPMT of \cite{WCS+26}, and our ssPMT at the {\em PSO-base} layer: the dominant intermediate stage from which the PSOs are constructed. 
 
-The RPMT of~\cite{CZZ+24} allows DEL and communicates fewer bytes than our ssPMT at all four set sizes. \magenta{However, our ssPMT is faster than this RPMT in every measured setting except $n=2^{16}$ at 10\,Mbps.}
+\magenta{An RPMT reveals the membership bits to the receiver, who thereby learns at least the intersection cardinality before the protocol terminates. This intermediate leakage was identified as \emph{during-execution leakage} (DEL) in \cite{JSZG24}, and an ssPMT has no DEL because it reveals the membership bits to neither party.} The RPMT of~\cite{CZZ+24} communicates fewer bytes than our ssPMT at all four set sizes. \magenta{However, our ssPMT is faster than this RPMT in every measured setting except $n=2^{16}$ at 10\,Mbps.}
 
 Compared with the DEL-free permuted-batch ssPMT of~\cite{WCS+26}, our protocol is faster in all 16 comparisons. Across the four set sizes, \magenta{its LAN speedup ranges from $4.22\times$ to $5.32\times$, and the protocol of~\cite{WCS+26} sends $24.08 \times$ to $33.59 \times$ as many bytes. At $n=2^{20}$, our protocol sends $116.72$\,MB and takes $8.46$\,s on LAN.}
+
+\magenta{The ssPMTs of \cite{DZBC25,WCS+26,HWY+26} follow the framework of circuit-PSI, and \cite{WCS+26,HWY+26} do not report a comparison with it. We therefore also measure circuit-PSI as the OPPRF and equality-test stages of the Low variant of \cite{HWY+26}, which amount to this variant without its permutation. At $n=2^{20}$ on LAN, with the batch size of the triple generation set to $2^{18}$ as in our implementation, these two stages take $24.9$~s and send $101.5$~MB. Our ssPMT is therefore $2.9\times$ faster at $1.15\times$ the communication.}
 
 
 
@@ -1596,7 +1491,7 @@ We now turn to the DEL-free protocols. Among the previous ones, \cite{TBZ+25} ha
 %%%%%%%%%%%%%%%%PSO%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 \paragrap{Comparison of PSI-Cardinality, PSI-Threshold, and PSI-Sum}
-\Cref{tab:psi-card-comparison,tab:psi-sum-comparison,tab:psi-threshold-comparison} reports the end-to-end performance of PSI-Cardinality, PSI-Threshold, and PSI-Sum derived from our ssPMT by the constructions of \Cref{sec:pso}, and of the same operations derived from the permuted-batch ssPMT of \cite{WCS+26}. One can also observe that the end-to-end figures stay close to the corresponding base costs in \Cref{tab:sspmt-comparison}, which confirms that the PSO-base stage indeed dominates the end-to-end cost. 
+\Cref{tab:psi-card-comparison,tab:psi-sum-comparison,tab:psi-threshold-comparison} reports the end-to-end performance of PSI-Cardinality, PSI-Threshold, and PSI-Sum derived from our ssPMT by the constructions of \Cref{sec:pso-ops}, and of the same operations derived from the permuted-batch ssPMT of \cite{WCS+26}. One can also observe that the end-to-end figures stay close to the corresponding base costs in \Cref{tab:sspmt-comparison}, which confirms that the PSO-base stage indeed dominates the end-to-end cost. 
 
 
 \paragrap{Online-offline separation view}
@@ -2052,6 +1947,8 @@ At $n=2^{20}$, our ssPMT is faster than the online-optimized protocol of~\cite{W
 \bibliography{mybib}
 
 \appendix
+\crefalias{section}{appendix}
+\crefalias{subsection}{subappendix}
 
 \section*{Ethical Considerations}
 This work develops privacy-preserving protocols for private set operations and does not involve human participants, the collection of personal information, or experiments on operational systems. Our evaluation measures the computation and communication costs of the proposed protocols in a controlled local environment with simulated network conditions.
@@ -2079,7 +1976,7 @@ The overall protocol was designed without AI assistance, whereas the optimality 
 \section{\texorpdfstring{\magenta{ssPMT Variants in the Literature}}{ssPMT Variants in the Literature}}\label{app:decomposition}
 \magenta{The concept of an ssPMT is stated differently across the literature. Functionalities under the name ssPMT differ in whether the hashing and the permutation are inside the primitive, and constructions that run the same steps appear under different names, such as circuit-PSI, batch ssPMT, and pbssPMT. Moreover, the works that introduce these primitives relate them to circuit-PSI only through citations of components or applications. More precisely, \cite{DZBC25} attributes the batch OPPRF and the equality test of its batch ssPMT to \cite{PSTY19,CGS22}, \cite{GNBT25} cites circuit-PSI protocols as applications of the ssPMT, and \cite{WCS+26} describes circuit-PSI as an alternative approach. None of these works includes circuit-PSI among its experimental baselines. Consequently, the correspondence between these primitives is difficult to read from their definitions. \Cref{tab:decomposition} therefore decomposes each test, including the membership tests inside recent PSU protocols, into four steps, namely hashing, derivation of the strings to compare, equality test, and permutation. Each row follows the protocol figures of the cited work.}
 
-\magenta{The first group of the table outputs the shares at positions that one party knows. Its first three rows run the steps of the first stage of circuit-PSI, and the positions are the cuckoo bins. Among them, the batch ssPMT of \cite{DZBC25,GNBT25} takes the bins as its input, so that the hashing precedes the primitive, and \cite{DZBC25} notes that the order of the resulting shares depends on the cuckoo hash positions. Our relaxed ssPMT differs from these rows in two steps. It derives the strings by homomorphic OKVS decoding, and the sequencing of \Cref{subsec:sequencing} takes the place of the hashing inside this decoding, so that the placement cannot be given as an input as in the batch ssPMT. The second group outputs the shares in the input order. The mq-ssPMT of \cite{LG23} and the ssPMT-fast of \cite{HWY+26} run one test for every element without hashing, whereas the ssPMT-low of \cite{HWY+26} hashes the sets and then obliviously applies the inverse of the placement map. The third group applies a secret permutation, as the pbssPMT of \cite{WCS+26} does on the bit shares after the test.}
+\magenta{The first group of the table outputs the shares at positions that one party knows. Its first three rows run the steps of the first stage of circuit-PSI, and the positions are the cuckoo bins. Among them, the batch ssPMT of \cite{DZBC25,GNBT25} takes the bins as its input, so that the hashing precedes the primitive, and \cite{DZBC25} notes that the order of the resulting shares depends on the cuckoo hash positions. Our relaxed ssPMT differs from these rows in two steps. It derives the strings by homomorphic OKVS decoding, and the sequencing of \Cref{subsec:sequencing} takes the place of the hashing inside this decoding, so that the placement cannot be given as an input as in the batch ssPMT. The second group outputs the shares in the input order. The mq-ssPMT of \cite{LG23} and the ssPMT-fast of \cite{HWY+26} run one test for every element without hashing, whereas the ssPMT-low of \cite{HWY+26} hashes the sets and then obliviously applies the inverse of the placement map. The third group applies a secret permutation, as the pbssPMT of \cite{WCS+26} does on the bit shares after the test. With respect to the two approaches of \Cref{sec:introduction}, the mq-ssPMT of \cite{LG23}, the ssPMT-fast of \cite{HWY+26}, and our relaxed ssPMT decode an OKVS for each element, and all the other rows use the cuckoo and simple hashing of the circuit-PSI framework.}
 
 \begin{table*}[t]
 \centering
@@ -2110,35 +2007,139 @@ Ours & relaxed ssPMT & sequencing, inside the decoding & homomorphic OKVS decodi
 
 
 \section{Ideal Functionalities}\label{sec:Funtionality}
-The ideal functionalities for oblivious transfer and Secret-Shared Private Equality Test are as follows.
+\magenta{\Cref{fig:sspmt-auxiliary} specifies the ideal functionalities of the secret-shared private equality test, oblivious transfer, and Permute+Share.}
 
-
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \begin{figure}[htbp]
 \centering
+\color{blue}
+\captionsetup{font+={color=blue}}
 \fbox{%
 \begin{minipage}{0.95\linewidth}
-\textbf{Parameters:} Sender $\mathcal{S}$, Receiver $\mathcal{R}$, message length $\ell_m$ \\
-\textbf{Input:} $b \in \{0,1\}$ of $\receiver$, and $m_0, m_1 \in\{0,1\}^{\ell_m}$ of $\sender$\\
-\textbf{Functionality:} Output $m_b$ to $\mathcal{R}$.
-\end{minipage}%
-}
-\caption{(1-out-of-2) Oblivious transfer functionality $\mathcal{F}_{\mathsf{ot}}$.}\label{fig:ot}
-\end{figure}
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%5
+\small
+{\centering \textbf{Functionality $\mathcal F_{\mathsf{ss\mbox{-}peqt}}$}\par}
+\smallskip\hrule height 0.4pt\relax\smallskip
+\textbf{Parameters.} Batch size $s$ and input bit length $a$.
 
-% %%%%%%%%%%%%%%%%%%%%%%%%%%%5
-\begin{figure}[h]
-\centering
-\fbox{%
-\begin{minipage}{0.95\linewidth}
-\textbf{Parameters:} Sender $\mathcal{S}$, Receiver $\mathcal{R}$, message length $\ell_m$ \\
-\textbf{Input:} $\vec u = (u_i)$ from $\sender$, $\vec v = (v_i)$ from $\receiver$\\
-\textbf{Functionality:} Define a bit-string $\vec b = \left(\vec 1(u_i = v_i)\right)$. Sample a random bit-string $\vec s$, and output $\vec s$ to $\sender$, and $\vec s\oplus \vec b$ to $\receiver$.
+\textbf{Inputs.} $\sender$ supplies $(u_k)_{k\in[s]}$ and $\receiver$ supplies $(v_k)_{k\in[s]}$, each entry an $a$-bit string.
+\begin{enumerate}
+\item Draw independent uniform bits $t_k$.
+\item Give $(t_k)_k$ to $\sender$ and $(t_k\oplus\mathbf{1}(u_k=v_k))_k$ to $\receiver$.
+\end{enumerate}
 \end{minipage}%
 }
-\caption{Ideal functionality $\mathcal{F}_{\mathsf{ss\mbox{-}peqt}}$ for secret-shared private equality test.}\label{fig:ss-peqt}
+\par\smallskip
+\fbox{%
+\begin{minipage}{0.95\linewidth}
+\small
+{\centering \textbf{Functionality $\mathcal F_{\mathsf{ot}}$}\par}
+\smallskip\hrule height 0.4pt\relax\smallskip
+\textbf{Parameter.} Message length $a$.
+
+\textbf{Inputs.} $\sender$ supplies $m_0,m_1\in\{0,1\}^a$ and $\receiver$ supplies $c\in\{0,1\}$.
+
+\textbf{Output.} Give $m_c$ to $\receiver$. The sender receives no output.
+\end{minipage}%
+}
+\par\smallskip
+\fbox{%
+\begin{minipage}{0.95\linewidth}
+\small
+{\centering \textbf{Functionality $\mathcal F_{\mathsf{P\&S}}$}\par}
+\smallskip\hrule height 0.4pt\relax\smallskip
+\textbf{Parameter.} Vector length $s$.
+
+\textbf{Inputs.} $\sender$ supplies a permutation $\pi$ of $[s]$ and $\receiver$ supplies $\vec c\in\{0,1\}^s$.
+\begin{enumerate}
+\item Sample $\vec u$ uniformly from $\{0,1\}^s$.
+\item Give $\vec u$ to $\sender$ and $(u_i\oplus c_{\pi(i)})_{i\in[s]}$ to $\receiver$.
+\end{enumerate}
+\end{minipage}%
+}
+\caption{Auxiliary functionalities. We use fixed-length canonical encodings for field elements and residues. Only the union protocol calls permutation and sharing.}
+\label{fig:sspmt-auxiliary}
+\Description{Three boxes specify secret-shared equality testing, one-out-of-two oblivious transfer, and permutation and sharing.}
 \end{figure}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{\texorpdfstring{\magenta{Private Set Operations from the Relaxed ssPMT}}{Private Set Operations from the Relaxed ssPMT}}\label{sec:pso-ops}
+%%%%% high-level overview figure, from Overleaf (moved here from the Technical Overview)
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  x=1cm,y=1cm,
+  every node/.style={font=\small,align=center,inner sep=1.5pt},
+  newblock/.style={draw=black,line width=.45pt,inner xsep=5pt,inner ysep=3pt},
+  flow/.style={-{Latex[length=1.5mm,width=1.0mm]},line width=.45pt},
+  tag/.style={fill=white,inner sep=1.5pt,font=\small}]
+% PSO extensions: a common stem and three branches.
+\node (card) at (2.08,3.95) {PSI-Card / Threshold};
+\node (sum)  at (4.28,3.95) {PSI-Sum};
+\node (psu)  at (6.24,3.95) {PSU};
+\node[newblock] (ss) at (4.28,1.96) {\magenta{relaxed ssPMT}};
+\coordinate (fork) at (4.28,2.99);
+\draw[line width=.45pt] (ss.north) -- (fork);
+\draw[flow] (fork) -| node[tag,pos=.74] {OT-based 2PC} (card.south);
+\draw[flow] (fork) -- node[tag,pos=.50] {OT} (sum.south);
+\draw[flow] (fork) -| node[tag,pos=.74] {P\&S + OT} (psu.south);
+% RSB-OKVS and secret-shared equality.
+\node[newblock] (rsb) at (3.52,.27) {RSB-OKVS};
+\node[anchor=west] (primitives) at (4.56,.27) {$+$ ssPEQT};
+\node[font=\footnotesize,anchor=north] at (rsb.south) {\Cref{sec:rsb}};
+\draw[line width=.45pt]
+  (2.38,.70) .. controls (2.45,.88) and (2.58,.91) .. (2.81,.91)
+  -- (3.73,.91) .. controls (4.03,.91) and (4.24,.94) .. (4.28,1.11)
+  .. controls (4.32,.94) and (4.53,.91) .. (4.83,.91)
+  -- (5.75,.91) .. controls (5.98,.91) and (6.11,.88) .. (6.18,.70);
+\draw[flow] (4.28,1.11) -- node[tag,pos=.48] {\Cref{subsec:oursspmtProtocol}} (ss.south);
+\end{tikzpicture}
+\caption{\magenta{Operations obtained from the relaxed ssPMT. Boxes denote the components constructed in this paper.}}
+\label{fig:protocol-building-blocks}
+\end{figure}
+
+\magenta{The relaxed ssPMT suffices for PSI-Cardinality, PSI-Sum, and PSI-Threshold, and only PSU requires an additional permutation. \Cref{fig:protocol-building-blocks} summarizes how each operation is obtained from it.}
+Let \(\vec b_Y\) and \(\vec b_X\) denote the output shares of $\mathcal{F}_{\mathsf{rssPMT}}$, which satisfy \(\vec b_Y\oplus\vec b_X=\vec b\in\{0,1\}^{\ell_b}\), and let \(\phi\) denote the placement map known to the sender. Recall that $b_k=0$ for every position $k\notin\phi([n_y])$.
+
+
+\paragrap{Weighted sum of the membership bits}
+The three permutation-free operations share the following subprotocol. \magenta{It is the cardinality-sum protocol of \cite[Fig.~11]{GMR+21}, which \cite[Section~3.2]{HMS21} adapt to the secret-shared output of circuit-PSI.} The sender inputs weights $w_k\in\Z_{2^\ell}$ for $k\in[\ell_b]$, and the parties obtain additive shares of $z=\sum_{k} b_k w_k \bmod 2^\ell$.
+For every position $k$, the sender samples a uniform $r_k\in\Z_{2^\ell}$ and the parties run one OT in which the sender inputs
+\[
+(m_{k,0},m_{k,1})=\bigl(r_k+b_{Y,k}\cdot w_k,\; r_k+\bar b_{Y,k}\cdot w_k\bigr)
+\]
+and the receiver inputs the choice bit $b_{X,k}$. The receiver obtains $\tilde m_k=r_k+b_k\cdot w_k$.
+The sender outputs $z_\sender=-\sum_k r_k$ and the receiver outputs $z_\receiver=\sum_k\tilde m_k$, so that $z_\sender+z_\receiver=z$.
+
+In the OT-hybrid model the sender receives no message, and the receiver receives only the values $\tilde m_k$. Each $\tilde m_k$ is masked by the uniform value $r_k$, so the receiver's view is independent of the individual bits $b_k$. The subprotocol is therefore secure for any order of the positions, and the parties run it on the public layout of $\mathcal{F}_{\mathsf{rssPMT}}$ without modification. We instantiate the OTs with silent OT. The derandomization costs one bit from the receiver and one $\ell$-bit message from the sender per position.
+
+\paragrap{PSI-Cardinality}
+The sender sets $w_k=1$ for every $k$, so that $z=|X\cap Y|$. The sender sends $z_\sender$ to the receiver, and the receiver outputs $z_\sender+z_\receiver$.
+
+\paragrap{PSI-Sum}
+Assume that the sender holds a payload $d_j\in\Z_{2^\ell}$ for each $y_j\in Y$. The sender sets $w_{\phi(j)}=d_j$ and $w_k=0$ for $k\notin\phi([n_y])$, so that $z=\sum_{y_j\in X\cap Y}d_j$. The sender sends $z_\sender$ to the receiver, and the receiver outputs $z_\sender+z_\receiver$.
+
+\paragrap{PSI-Threshold}
+The sender sets $w_k=1$ for every $k$. The parties keep the shares $z_\sender$ and $z_\receiver$ and evaluate a comparison circuit on them with a generic two-party computation, which reveals only $\mathbf{1}(|X\cap Y|>t)$ to the receiver.
+
+\begin{remark}[{\magenta{Permutation in the PSI-Cardinality of \cite{WCS+26}}}]
+\magenta{The PSI-Cardinality of \cite[Fig.~12]{WCS+26} sends the two possible values of the membership bit as the OT messages. The receiver thereby learns every membership bit, and this design requires the secret permutation of the pbssPMT. In contrast, the weighted sum with $w_k=1$ reveals only the sum and therefore requires no permutation.}
+\end{remark}
+
+\paragrap{Private Set Union} We can compute $X\cup Y$, or equivalently $Y\setminus X$, as follows.
+As a naive approach, following the idea of PSI-Sum, one may set 
+\[
+(m_0,m_1)=
+\begin{cases}
+(y_k',\bot) & \text{if } b_{Y,k}=0,\\[2pt]
+(\bot,y_k') & \text{if } b_{Y,k}=1,
+\end{cases}
+\]
+where $y'_{\phi(j)} = y_j$ and $y_k' = \bot$ for $k \notin \phi([n_y])$.
+This satisfies the basic functionality of transmitting only the set difference.
+However, it has been repeatedly shown that this approach is insecure due to the placement map $\phi$ determining the ssPMT layout~\cite{KRTW19,JSZG24,LLT24}.
+Accordingly, many related works~\cite{GMR+21,CSSW24,JSZG24,TBZ+25,WCS+26} address this issue by obliviously shuffling the layout, formalized as Permute+Share (P\&S)~\cite{CGP20,PRRS25,HHL+25}.
+Similarly, PSU can be obtained from ssPMT by first shuffling the membership-bit shares and then applying the above OT-based approach.
+\magenta{After the shuffle, the sender announces which of the shuffled positions hold an element, so the OTs run on $n_y$ positions instead of $\ell_b$.}
+For further details, see~\cite{CSSW24}.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Full-field Random Band Widths}\label{sec:OKVS experiment}
@@ -2863,7 +2864,7 @@ random-oracle outputs. We use the protocol's nonzero indicator
 $\mathsf{IS}\in\mathbb Z_p^\times$ and the uniformly random XOR shares
 of \Cref{fig:F-sspmt}. Write $\ell_b=NL'$, and let
 $\mathbf b\in\{0,1\}^{\ell_b}$ be the ideal membership vector under
-the placement map $\phi$: $b_{\phi(j)}=\mathbf1[y_j\in X]$, with zero
+the placement map $\phi$: $b_{\phi(j)}=\mathbf{1}(y_j\in X)$, with zero
 in every other position. The public ordering rule agrees with sequencing
 whenever $L\le L'$; its choice on overflow does not affect the argument
 below, which charges that event to the failure probability.
