@@ -44,8 +44,12 @@
 %% for your publication.
 %%
 %%
-\documentclass[sigconf,anonymous]{acmart}
+\documentclass[sigconf,anonymous,review]{acmart}
 \usepackage{kotex}
+% Show a placeholder while a figure file is missing from the local checkout.
+\newcommand{\paperfigure}[2][]{%
+  \IfFileExists{#2}{\includegraphics[#1]{#2}}{\fbox{\strut\quad?\quad}}%
+}
 \usepackage{bm}       % for bold math
 \usepackage{mathtools}
 \usepackage{algorithm}
@@ -216,7 +220,7 @@
 %%
 %% The "title" command has an optional parameter,
 %% allowing the author to define a "short title" to be used in page headers.
-\title[Secret-Shared Private Membership Test via Batched Homomorphic OKVS Decoding]{\texorpdfstring{\magenta{Secret-Shared Private Membership Test for Private Set Operations via Batched}}{Secret-Shared Private Membership Test for Private Set Operations via Batched} Homomorphic OKVS Decoding}
+\title[Secret-Shared Private Membership Test via SIMD-aware Homomorphic OKVS Decoding]{\texorpdfstring{\magenta{Secret-Shared Private Membership Test via SIMD-aware}}{Secret-Shared Private Membership Test via SIMD-aware} Homomorphic OKVS Decoding}
 % \title{Batch-Decodable RLWE-Based Oblivious Key-Value Stores and Application to Private Set Union}
 
 
@@ -267,9 +271,9 @@
 \magenta{In a secret-shared private membership test (ssPMT), a party holding a set $X$ and a party holding a set $Y$ obtain XOR shares of the membership bit of each element of $Y$ in $X$, and it serves as a main building block of recent leakage-free private set operations (PSOs). Most existing ssPMT constructions follow the cuckoo-hashing-based framework (also known as circuit-PSI), or come at the cost of a generic two-party computation or of a higher communication.}
 
 \magenta{In this work, we present a new framework for ssPMT that combines OKVS with RLWE-based homomorphic encryption, and build PSO protocols on it.}
-The starting point is the \magenta{OKVS-based} framework of Zhang et al.~(USENIX Security~2023), whose direct adaptation to RLWE is obstructed by the batching structure of RLWE encryption. To address this, we co-design a batching-friendly variant of OKVS and a homomorphic batched decoding procedure tailored to its structure, requiring minimal, lightweight homomorphic operations.
+The starting point is the \magenta{OKVS-based} framework of Zhang et al.~(USENIX Security~2023), whose direct adaptation to RLWE is obstructed by the batching structure of RLWE encryption. To address this, we co-design a batching-friendly variant of OKVS and a \magenta{SIMD-aware homomorphic} decoding procedure tailored to its structure, requiring minimal, lightweight homomorphic operations.
 
-\magenta{For sets of size $n=2^{20}$ on a 10\,Gbps network, our ssPMT is $2.9\times$ faster than the cuckoo-hashing-based approach at $1.15\times$ the communication. Compared with the PSO framework of Wu et al.~(IEEE S\&P~2026), it reduces total communication by a factor of $33.59$, and the total runtime speedup ranges from $5.32\times$ to $38.60\times$ across four network settings from 10\,Gbps to 10\,Mbps.}
+\magenta{For sets of size $n=2^{20}$ on a 10\,Gbps network, our ssPMT is $3.0\times$ faster than the cuckoo-hashing-based approach at $1.15\times$ the communication. Compared with the PSO framework of Wu et al.~(IEEE S\&P~2026), it reduces total communication by a factor of $33.59$, and the total runtime speedup ranges from $5.58\times$ to $33.21\times$ across four network settings from 10\,Gbps to 10\,Mbps.}
 \end{abstract}
 
 %%
@@ -356,13 +360,12 @@ However, replacing the encryption scheme alone does not suffice, because RLWE-ba
 
 \paragrap{Implementation and Performance}
 We implement our ssPMT and the resulting PSO protocols, and evaluate them for set sizes $2^{16}$--$2^{22}$ over networks ranging from 10~Gbps to 10~Mbps.
-\magenta{At $n=2^{20}$ on the 10~Gbps network, our ssPMT takes $8.46$~s and sends $116.72$~MB, whereas the OPPRF and the equality test of circuit-PSI take $24.9$~s and send $101.5$~MB in the implementation of \cite{HWY+26}. Our ssPMT is therefore $2.9\times$ faster at $1.15\times$ the communication. Compared with the PSO framework of \cite{WCS+26} at the same set size,} our ssPMT \magenta{reduces total communication from $3920.46$~MB to $116.72$~MB, a $33.59\times$ reduction, and achieves $5.32\times$--$38.60\times$ total-runtime speedups.} \magenta{Adding a permutation on top of our ssPMT gives a PSU protocol, which reduces the communication of the PSU of \cite{WCS+26} from $3961.71$~MB to $141.00$~MB, a $28.10\times$ reduction, and achieves $4.17\times$--$30.68\times$ speedups.}
+\magenta{At $n=2^{20}$ on the 10~Gbps network, our ssPMT takes $8.07$~s and sends $116.72$~MB, whereas the OPPRF and the equality test of circuit-PSI take $24.0$~s and send $101.5$~MB in the implementation of \cite{HWY+26}. Our ssPMT is therefore $3.0\times$ faster at $1.15\times$ the communication. Compared with the PSO framework of \cite{WCS+26} at the same set size,} our ssPMT \magenta{reduces total communication from $3920.46$~MB to $116.72$~MB, a $33.59\times$ reduction, and achieves $5.58\times$--$33.21\times$ total-runtime speedups.} \magenta{Adding a permutation on top of our ssPMT gives a PSU protocol, which reduces the communication of the PSU of \cite{WCS+26} from $3961.71$~MB to $141.00$~MB, a $28.10\times$ reduction, and achieves $4.17\times$--$30.68\times$ speedups.}
 
 \paragrap{\magenta{Remark: On the relation to circuit-PSI}}
 \magenta{Apart from the technical side, we found that recent PSO works do not clearly state how their ssPMTs relate to circuit-PSI.\footnote{The meta-review of~\cite[Appendix~C]{WCS+26} notes the same point for that work. Moreover, these works do not report how their performance differs from that of circuit-PSI.} For example, \cite{WCS+26} build their PSO framework on an ssPMT that outputs the shares under a secret permutation, although the circuit-PSI works~\cite{PSTY19,RS21,HMS21} already show that most PSOs need no permutation.
-\Cref{sec:pso} recalls the relevant results and definitions, and \Cref{app:decomposition} compares the ssPMT constructions in the literature with circuit-PSI. We clarify that this is not our technical contribution, but it seems worth stating explicitly.}
-%We clarify that most PSOs do not require the secret permutation that the PSO framework of \cite{WCS+26} applies to the output shares of its ssPMT. 
-%already compute functions of the intersection on shares without such a permutation. Our ssPMT therefore omits this permutation, and we call it a \emph{relaxed ssPMT}.
+\Cref{sec:pso} recalls the relevant results and definitions, and \Cref{app:decomposition} compares the ssPMT constructions in the literature with circuit-PSI.}
+%We clarify that this is not our technical contribution, but it seems worth stating explicitly.}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%% sec2 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -406,7 +409,7 @@ The parties then use a generic two-party computation to evaluate $\mathbf{1}(r_j
 \label{fig:zcl_pke_framework}
 \end{figure}
 
-\subsection{RLWE-PKE instantiation of ZCLZL}\label{subsec:overview-rlwe}
+\subsection{RLWE-PKE instantiation of \Cref{fig:zcl_pke_framework}}\label{subsec:overview-rlwe}
 Our goal is to replace the ElGamal PKE in the ssPMT variant of \cite{ZCL+23} (\Cref{fig:zcl_pke_framework}) by the RLWE-based PKE. As a starting obstacle, note that the original construction implicitly assumes that one message corresponds to one ciphertext, which makes it possible to set the key-value table as $\{(x_i, c_i)\}$. However, RLWE-PKE instantiation immediately confronts a difficulty; it cannot associate one ciphertext to each key $x_i$, because one RLWE ciphertext contains multiple messages.
 
 \paragrap{Switching OKVS encoding and encryption}
@@ -425,9 +428,10 @@ However, when encryption is performed with RLWE-PKE, $\vec{p}$ is encrypted in a
 Therefore, the main technical problem is to compute the encrypted inner product~\eqref{eq:decodeinnerprod} where $\vec{p}$ is encrypted in a batched manner. For this, note that the sender after all needs to decode the OKVS \emph{for all} $y \in Y$. In this view, OKVS decoding actually corresponds to a matrix--vector product $\mat{M} \cdot \vec{p}$, where the row of $\mat{M}$ corresponding to $y$ is $\mathsf{row}(y)$ and $\vec{p}$ is the OKVS encoding vector. At this point, we focus on the random-band (RB) OKVS construction of~\cite{BPSY23},
 in which each query row is supported on $w$ consecutive columns starting at a random position. This structure allows efficient encoding by banded elimination, and decoding each query requires reading only the corresponding $w$ entries of the encoding vector.
 
-Considering that RLWE batching and slot-wise operations are particularly well suited for diagonal matrix--vector product~\cite{HS18,JVC18}, it is natural to realign the rows of $\mat{M}$ so that, with respect to their band starting positions, the matrix becomes (almost) diagonal; we can then formulate homomorphic OKVS decoding to a matrix--vector product where the matrix consists of consecutive diagonals. 
+Considering that RLWE batching and slot-wise operations are particularly well suited for diagonal matrix--vector product~\cite{HS18,JVC18}, it is natural to realign the rows of $\mat{M}$ so that, with respect to their band starting positions, the matrix becomes (almost) diagonal; we can then formulate homomorphic OKVS decoding to a matrix--vector product where the matrix consists of consecutive diagonals.
+\magenta{The sender can realign the rows freely, because it generates them from its own set $Y$ and a realignment only changes the order of the results.}
 
-\subsection{Homomorphic RB Matrix-Vector Product}
+\subsection{Homomorphic RB Matrix-Vector Product}\label{subsec:overview-matvec}
 The diagonalized random band is more homomorphic-friendly, but two problems remain.
 \begin{itemize}
     \item[(1)] Each row consists of a contiguous random band of length $w$. A naive matrix--vector product would therefore still be expensive, as it would require $w$ rotated copies of the encoding vector $\vec{p}$.
@@ -435,11 +439,15 @@ The diagonalized random band is more homomorphic-friendly, but two problems rema
 \end{itemize}
 
 \paragrap{Random spaced bands}
-A naive approach spaces consecutive band entries by $N$, the number of slots in one ciphertext. 
-We achieve this by permuting the columns of the RB matrix and the encoding vetcor $\vec p$, preserving the matrix--vector product.
+\magenta{We space} consecutive band entries by $N$, the number of slots in one ciphertext.
+We achieve this by permuting the columns of the RB matrix and the encoding vector $\vec p$, preserving the matrix--vector product.
+\magenta{We call the resulting matrix a \emph{random spaced band} (RSB) matrix.}
+\magenta{Since a column permutation is invertible, it also preserves the rank of the matrix. Consequently, the encoding failure probability and the parameters of the RB-OKVS~\cite{BPSY23} carry over to the permuted matrix without any new analysis, as shown in \Cref{lem:h-spacing-rank}.}
 
 In \Cref{fig:wRSB matrix2}(b), consider the main diagonal of an $N\times N$ block. 
 Its columns correspond to $N$ entries of $\vec p$, packed in order into one ciphertext, and its rows correspond to $N$ entries of the result. The diagonal coefficient in row $i$ lies in column $i$, so it multiplies the $i$th entry of this ciphertext block and contributes to the $i$th output. We therefore pack the diagonal coefficients in order into a plaintext. Slotwise multiplication places each product directly in its intended output slot. Adding these ciphertexts across the blocks in the same block row then sums their main-diagonal contributions without any rotation.
+
+\magenta{For simplicity, the description above treats the $N$ slots of a ciphertext as a single row. In the BGV scheme that we use, the slots are arranged as two rows of $N/2$ slots. The actual construction therefore spaces the bands by $N/2$, and its decoding uses a small number of rotations for each output ciphertext. More details can be found in \Cref{sec:rsb}.}
 
 %%%%%%%%%%%%%%%%%%Figure%%%%%%%%%%%%%%%%%%%%%%%%%
 \begin{figure}[h]
@@ -447,143 +455,36 @@ Its columns correspond to $N$ entries of $\vec p$, packed in order into one ciph
     % 왼쪽 그림
     \begin{subfigure}[h]{0.23\textwidth}
         \centering
-        \includegraphics[width=\textwidth]{images/RB matrix2.jpg}
+        \paperfigure[width=\textwidth]{images/RBmatrix3.jpg}
         \caption{(Diagonalized) Random bands}
     \end{subfigure}
     \hfill
     % 오른쪽 그림
     \begin{subfigure}[h]{0.23\textwidth}
         \centering
-        \includegraphics[width=\textwidth]{images/RSB matrix2.jpg}
+        \paperfigure[width=\textwidth]{images/RSBmatrix3.jpg}
         \caption{(Diagonalized) Random spaced bands}
     \end{subfigure}
-    \caption{Under our RSB matrix definition based on the column permutation, each row boundary cross of the $N$-spacing band induces one right shift. This is represented as a green super-diagonal in (b).}
+    \caption{\magenta{A diagonalized RB matrix before and after its bands are spaced by $N$.}}
     \label{fig:wRSB matrix2}
 \end{figure}
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-However, the column permutation also produces shifted diagonals, such
-as the green diagonal in \Cref{fig:wRSB matrix2}(b). Each entry on
-this diagonal needs the encoding value one slot to the right of its
-output position, so direct slotwise multiplication with the original
-ciphertext of $\vec{p}_i$ does not give the required contribution.
-
-There are two ways to align the inputs for the green diagonal.
-The first is to shift the affected blocks of the encoding vector
-$\vec{p}$ before encryption and transmit the resulting ciphertexts
-alongside the originals. For a band of width $w$, up to $w-1$
-distinct blocks can require a shifted copy. Covering all possible
-band starts therefore requires $w-1$ additional ciphertexts in
-this construction.
-
-The other option is to avoid this communication overhead by rotating
-the original ciphertexts during evaluation. The difficulty is that
-our BGV instantiation packs $N$ slots as two rows of $H=N/2$ slots
-each (\Cref{fig:BGV packing}). A column rotation shifts both rows
-cyclically by the same amount, and a row swap exchanges the two rows.
-A one-slot left shift across all $N$ slots must move the first entry
-of each row to the last slot of the opposite row. A column rotation
-returns each of these entries to the last slot of its own row.
-Implementing the desired shift thus requires selecting and recombining
-the boundary and interior slots.
-
-% \Cref{fig:wRSB matrix2}의 (b)에서 $N \times N$ 내 주대각선의 경우, the encrypted computation of $\mat{M}\cdot \vec{p}$ can be carried out using only slot-wise additive homomorphic operations.
-% 그러나 permutation 행렬 규칙 상 초록색 대각선과 같이 주대각선이 아닌 shift된 대각선이 생성될 수 밖에 없음. 이 경우 해결 후보로, 
-% 1) 초록색 대각선에 해당하는 인코딩 벡터의 암호문을 별도로 생성하여 전송하기, 2) ctxt rotation 적용하기를 생각할 수 있다. 
-% 그러나 전자의 경우 이러한 대각선이 생성되는 개수의 상한을 분석하여 암호문을 추가로 전송해줘야하므로 communication overhead가 발생한다. (우리가 분석해본 결과 최소 w-1개의 추가 암호문 전송이 필요함)
-% 후자의 경우도 쉽지 않다. BGV 암호문의 ptxt packing 구조 packs N slots as two rows of H = N/2 slots \Cref{fig:BGV packing}과 같다.instantiation . A row rotation shifts both rows cyclically by the same amount.
-%%%%%%%%%%%%%%%%%%%fig%%%%%%%%%%%%%%%%%%
-\begin{figure}[h]
-    \centering
-    \includegraphics[width=0.45\textwidth]{images/BGV packing.png}
-    \caption{The column rotation cyclically shifts each row one slot to the left, while the row swap exchanges the two rows.}
-    \label{fig:BGV packing}
-\end{figure}
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-% A column rotation swaps the two entries in every column, exchanging the entire rows. 
-% 즉, 우리에게 필요한  directly support a full cyclic rotation over all N slots을 제공하지 않으므로, emulating the flat rotation therefore requires extra work to select and recombine the boundary and interior slots, even for a one-position shift.
-\paragrap{The rule of spacing and packing for BGV}
-We construct the spacing of the RB matrix and pack its diagonals to match the two rotations supported by BGV encryption.
-
-\begin{enumerate}
-    \item We permute the columns of the RB matrix using $H=N/2$ as the spacing to obtain the RSB matrix. We reorder $\vec{p}$ to match and pack each group of $N$ entries into one ciphertext, with the first $H$ entries in the top row and the next $H$ in the bottom row. As shown in \Cref{fig:rsb-block-packing}, each
-    $N\times N$ part of the matrix consists of four $H\times H$ blocks, with entries on the main or shifted diagonals.
-
-    \item For the main diagonals, we pack the diagonal of $B_{00}$ in the top row of a plaintext and that of $B_{11}$ in the bottom row. Slotwise multiplication with the ciphertext places both sets of products in their intended rows. For the other two blocks, we pack the diagonals in the order $B_{10}\Vert B_{01}$:    $B_{10}$ multiplies values in the top row but contributes to the bottom row, and $B_{01}$ does the reverse. One row swap after multiplication puts both sets of products in place.
-    For the shifted diagonals, we use the same block pairs and place each coefficient in the slot of the encoding value it multiplies. After aligning the rows, one left column rotation of the shifted-diagonal sum moves the products one slot to the left in both rows. We then add this sum to the main-diagonal contribution.
-\end{enumerate}
-
-
-%%%%%%%%%%%%%%%%%%%fig%%%%%%%%%%%%%%%%%%
-\begin{figure}[h]
-    \centering
-    \includegraphics[width=0.4\textwidth]{images/rsb_block_packing.png}
-    \caption{Structure and packing of an $N\times N$ block after $H$-spacing. In a BGV ciphertext, the top row holds the first $H$ packed entries of the encoding vector and the bottom row holds the next $H$. Products from the blue blocks are already in the correct rows. For the orange blocks, one row swap after multiplication moves the $B_{10}$ products to the bottom row and the $B_{01}$ products to the top row.}
-    \label{fig:rsb-block-packing}
-\end{figure}
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-
-% 따라서 우리가 제안하는 BGV 암호문의 rotation에 friendly한 행렬구조와 OKVS 행렬의 패킹을 통해 최소한의 column, row rotation을 기반으로 homomorphic decoding을 달성하는 방법은 아래와 같다.
-% 1) RB 행렬에 H=N/2 spacing을 제공하는 permutation을 통해 RSB 행렬을 생성한다. 그럼 그림과 같아. 한 $N 
-% \times N$ 행렬 내에 $H \times H$ 블록 4개가 존재하며 각 블록 내에는 주대각선이나 shift된 대각선이 존재함. 
-% 2) RSB 행렬과 암호문의 동형연산을 위해 행렬 packing 구조를 BGV 패킹 구조와 연결해서 생각해보면, 1번째 블록과 4번째 블록은 각각 암호문의 0 layer slot과 1 layer slot에 해당하며, 2번째 블록과 3번째 블록은 각각 암호문의 1 layer slot과 0 layer slot에 해당함. 따라서 각 블록의 주대각선의 경우 1||4번째 블록을 packing하여 암호문과 동형연산을 진행하면 되고, 3||2 블록을 packing하여 암호문과 동형연산 후 row rotation을 수행하면 됨. shift된 대각선의 경우 colume rotation을 적용하면 현재 행렬 구조가 BGV의 column rotation 연산 수행시 0,1 layer가 쌍으로 rotation되는 구조와 잘 맞으므로 문제없음.
-
-
-\begin{remark}
-    To make this $H$-spacing idea more substantial, note that all prior OKVS-related matrix proposals~\cite{PRTY20,GPR+21,RR22,BPSY23} come with a delicate analysis of encoding/decoding efficiency and failure probability, which is usually the hardest part of proposing a new OKVS construction. We thus need to provide the same analysis for our new spaced matrix family. 
-    As a simple solution, we define the \emph{random spaced band} (RSB) matrix as a fixed column-wise permutation of a random-band matrix, where the permutation is determined by a rigorous extension of the $N$-spacing idea. More precisely, given a key set $K$, we construct the corresponding random spaced band matrix as in \Cref{alg:genmat}, where the concrete form of the permutation matrix $\mat C_H$ is given in the main body as \Cref{eq:N_perm_mat}.
-\end{remark}
-
-%%%%%%%%%%%%%%%%%%Figure%%%%%%%%%%%%%%%%%%%%%%%%%
-\newlength{\seqfigheight}
-\setlength{\seqfigheight}{3.9cm} 
-
-\begin{figure*}[t]
-    \centering
-    \begin{subfigure}[t]{0.26\textwidth}
-        \centering
-        \includegraphics[width=\linewidth,height=\seqfigheight,keepaspectratio]{images/seq1.png}
-        \caption{Original Random Spaced Matrix}
-        \label{fig:sequencing_overview_a}
-    \end{subfigure}\hfill
-    \begin{subfigure}[t]{0.465\textwidth}
-        \centering
-        \includegraphics[width=\linewidth,height=\seqfigheight,keepaspectratio]{images/seq2.png}
-        \caption{Diagonal $m\times m$ matrices}
-        \label{fig:sequencing_overview_b}
-    \end{subfigure}\hfill
-    \begin{subfigure}[t]{0.25\textwidth}
-        \centering
-        \includegraphics[width=\linewidth,height=\seqfigheight,keepaspectratio]{images/seq3.png}
-        \caption{Block-diagonal $N\times m$ matrices}
-        \label{fig:sequencing_overview_c}
-    \end{subfigure}
-
-    \caption{A toy-example of our matrix sequencing, with $n = 12, m = 20, w = 3, N = 8$, and $H = 4$. (b) corresponds to the naive diagonalization sequencing, and (c) is an example of our proposed sequencing.}
-    \label{fig:sequencing_overview}
-\end{figure*}
-
-
 \paragrap{Matrix sequencing to handle collisions}
-It remains to address the second issue, namely collisions between band starting positions. The most naive fix would be to build multiple $m \times m$ diagonalized matrices and distribute colliding rows across them like \Cref{fig:sequencing_overview_b}. However, it can be easily argued that the number of $m \times m$ matrices obtained in this way is $O(\log n)$~\cite{RS98}, which results in up to $O(\log n)$ multiplications of RSB matrix and OKVS encoding vector.\footnote{For $m = O(n)$, the maximum number of rows that share the same starting position is $O(\log n)$ with high probability by \cite{RS98}.}
+It remains to address the second issue, namely collisions between band starting positions. The most naive fix would be to build multiple $m \times m$ diagonalized matrices and distribute colliding rows across them. However, it can be easily argued that the number of $m \times m$ matrices obtained in this way is $O(\log n)$~\cite{RS98}, which results in up to $O(\log n)$ multiplications of RSB matrix and OKVS encoding vector.\footnote{For $m = O(n)$, the maximum number of rows that share the same starting position is $O(\log n)$ with high probability by \cite{RS98}.}
 
-We actually propose a more efficient method by utilizing the RSB matrix structure. Observe that if two rows have the same starting position {\em modulo $H$}, then their bands lie on the same diagonal within an $H \times H$ submatrix after diagonalization. Motivated by this observation, we design a procedure that packs the rows according to their {\em modulo $H$} starting positions to construct multiple $N \times m$ matrices in a diagonal-block shape like \Cref{fig:sequencing_overview_c}.
-We achieve only a constant-factor computational overhead compared to the ideally diagonalizable case that involves only one $m\times m$ matrix--vector product. More details can be found in ~\Cref{subsec:sequencing}.
+We actually propose a more efficient method by utilizing the RSB matrix structure. Observe that if two rows have the same starting position {\em modulo \magenta{$N$}}, then their bands lie on the same diagonal within an \magenta{$N \times N$ block} after diagonalization. Motivated by this observation, we design a procedure that packs the rows according to their {\em modulo \magenta{$N$}} starting positions to construct multiple $N \times m$ matrices in a diagonal-block shape.
+We achieve only a constant-factor computational overhead compared to the ideally diagonalizable case that involves only one $m\times m$ matrix--vector product.
 
 
-\subsection{Padding Sequencing Outputs}
-The random-spaced-band transformation and matrix sequencing described above enable an efficient homomorphic evaluation of $\mat M\vec p$. In other words, they provide an RLWE-based realization of the encrypted OKVS decoding step 3 in \Cref{fig:zcl_pke_framework}. However, sequencing introduces a new security issue absent from the entry-wise ElGamal instantiation, which must be resolved to complete the ssPMT construction.
+% \subsection{\texorpdfstring{\magenta{Fixing the Number of Layers}}{Fixing the Number of Layers}}
+% The random-spaced-band transformation and matrix sequencing described above enable an efficient homomorphic evaluation of $\mat M\vec p$. In other words, they provide an RLWE-based realization of the encrypted OKVS decoding step 3 in \Cref{fig:zcl_pke_framework}. However, sequencing introduces a new security issue absent from the entry-wise ElGamal instantiation, which must be resolved to complete the ssPMT construction.
+\paragrap{\magenta{Hiding the number of matrices}}
+The query matrix $\mat M$, whose rows are generated from the sender's input $Y$, is partitioned by \magenta{sequencing into $N\times m$ matrices}.
+Homomorphic decoding consequently produces one RLWE ciphertext for each \magenta{matrix}.
+Since the collision pattern of the query-row starting positions depends on $Y$, \magenta{the number of matrices that the queries require also depends} on the sender's input. Therefore, returning exactly \magenta{this number of} ciphertexts would reveal a function of $Y$ through the response length. 
 
-The query matrix $\mat M$, whose rows are generated from the sender's input $Y$, is partitioned by the sequencing
-algorithm into $L$ layer matrices of dimension $N\times m$.
-Homomorphic decoding consequently produces one RLWE ciphertext for each layer, for a total of $L$ ciphertexts.
-Since the collision pattern of the query-row starting positions depends on $Y$, the resulting layer count $L$ may
-also depend on the sender's input. Therefore, returning exactly these $L$ ciphertexts would reveal a function of $Y$ through the response length. 
-
-To hide the input-dependent layer count, we set an upper bound $L'$ derived only from public parameters of $L$, and let the sender pad the resulting ciphertexts up to $L'$ ciphertexts.\footnote{This follows the same high-level rationale as cuckoo-hashing-based protocols that choose a fixed public capacity so that the hashing overflow probability is below $2^{-40}$.} 
-This clearly incurs larger return communication and more equality tests, but does not affect the main homomorphic decoding cost, which depends only on the actual number of layers $L$. 
-The concrete choice of $L'$ is analyzed in \Cref{lemma:Lprime}.
-
-\magenta{Note that the sequencing also determines the position of each result, and the output shares therefore follow a placement that the sender knows instead of the input order, which \Cref{sec:framework} formalizes as the relaxed ssPMT.}
+\magenta{We therefore fix the number of matrices by public parameters.}\footnote{This follows the same high-level rationale as cuckoo-hashing-based protocols that choose a fixed public capacity so that the hashing overflow probability is below $2^{-40}$.}
+\magenta{The sender always returns one ciphertext for each matrix, and it fails to place all queries only with probability at most $2^{-40}$. More details can be found in \Cref{subsec:sequencing}.}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Preliminaries}\label{sec:prelim}
@@ -732,7 +633,7 @@ The details of the $(\varepsilon,w)$ parameter-selection methodology of~\cite{BP
     \node[cell] (aL\i) at (0,{-0.40*(\i+1)}) {$y_\i$};
     \node[cell] (aR\i) at (1.5,{-0.40*(\i+1)}) {$b_\i$};
     \draw[map] (aL\i.east)--(aR\i.west);}
-  \node[anchor=north,align=center] at (0.75,-2.75) {(a) Input order\\(ssPMT)};
+  \node[anchor=north,align=center] at (0.75,-2.75) {(a) Input order\\(ssPMT~\cite{LG23,HWY+26})};
 \end{scope}
 % (b) secret permutation
 \begin{scope}[xshift=2.8cm]
@@ -740,7 +641,7 @@ The details of the $(\varepsilon,w)$ parameter-selection methodology of~\cite{BP
   \foreach \p/\t in {1/2,2/4,3/1,4/3}{\node[cell] (bR\p) at (1.5,{-0.40*(\p+1)}) {$b_\t$};}
   \foreach \i/\p in {1/3,2/1,3/4,4/2}{\draw[hid] (bL\i.east)--(bR\p.west);}
   \node at (0.75,-0.40) {$\pi$};
-  \node[anchor=north,align=center] at (0.75,-2.75) {(b) Sender's secret\\permutation (pbssPMT)};
+  \node[anchor=north,align=center] at (0.75,-2.75) {(b) Sender's secret permutation\\(pbssPMT~\cite{WCS+26})};
 \end{scope}
 % (c) public placement
 \begin{scope}[xshift=5.6cm]
@@ -748,18 +649,29 @@ The details of the $(\varepsilon,w)$ parameter-selection methodology of~\cite{BP
   \foreach \p/\t/\s in {1/b_2/cell,2/0/pad,3/b_1/cell,4/b_4/cell,5/0/pad,6/b_3/cell}{\node[\s] (cR\p) at (1.5,{-0.40*\p}) {$\t$};}
   \foreach \i/\p in {1/3,2/1,3/6,4/4}{\draw[map] (cL\i.east)--(cR\p.west);}
   \node at (0.75,-0.40) {$\phi$};
-  \node[anchor=north,align=center] at (0.75,-2.75) {(c) Sender-known placement\\(relaxed ssPMT)};
+  \node[anchor=north,align=center] at (0.75,-2.75) {(c) Sender-known placement\\(circuit-PSI~\cite{RS21,HLP+24})};
 \end{scope}
+% derivations of (a) and (b) from (c)
+\draw[map] (6.10,-3.55) -- (6.10,-3.90) -- (3.55,-3.90) -- (3.55,-3.55);
+\node[anchor=north] at (4.83,-3.90) {permute by a random $\pi$};
+\draw[map] (6.60,-3.55) -- (6.60,-4.50) -- (0.75,-4.50) -- (0.75,-3.55);
+\node[anchor=north] at (3.68,-4.50) {permute by $\phi^{-1}$};
 \end{tikzpicture}
-\caption{Order of the output shares.}
+\caption{The arrows show that one additional permutation of the shares turns any protocol for (c) into one for (a) or (b).}
 \label{fig:output-order}
-\Description{Three panels. In the first, each input element maps to the output position with the same index. In the second, the input elements map to permuted positions through a hidden permutation. In the third, four input elements map to four of six output positions through a placement map, and the two unused positions hold zero.}
+\Description{Three panels. In the first, each input element maps to the output position with the same index. In the second, the input elements map to permuted positions through a hidden permutation. In the third, four input elements map to four of six output positions through a placement map, and the two unused positions hold zero. Two arrows lead from the third panel to the first and to the second, each labelled with a permutation of the shares.}
 \end{figure}
 
-We argue that the sender-known placement (c) is the most basic of these notions, because each of (a) and (b) can be obtained from (c) by one additional secret permutation. In fact, the currently most efficient construction of (a) is built in this way.\footnote{There is a direct way to achieve (a) without going through (c)~\cite{HWY+26}, which is presented as the faster of the two variants in that work. However, our measurements in \Cref{sec:performance} show that this is not the case when properly evaluated.}
-Moreover, although \cite{WCS+26} build their general PSO framework on the secret permutation (b), several circuit-PSI works~\cite{PSTY19,RS21,HMS21} already show that most PSOs can be performed directly on (c), and only PSU requires an additional permutation that shuffles the membership shares~\cite{GMR+21,CSSW24}. More details can be found in \Cref{sec:pso-ops}.
+At first glance, the sender-known placement (c) may seem inferior to (a) and (b), because its definition is more involved and its output contains redundant positions. However, (c) is in fact the most basic of these notions, because one additional permutation of the shares turns any protocol for (c) into one for (a) or (b). %
+Moreover, although \cite{WCS+26} build their general PSO framework on the secret permutation (b), several circuit-PSI works~\cite{PSTY19,RS21,HMS21} already show that most PSOs can be performed directly on (c), and only PSU requires an additional permutation that shuffles the membership shares~\cite{GMR+21,CSSW24}. More details can be found in \Cref{sec:pso-ops}.}
 
-Accordingly, we will consider (c) as the basic form of ssPMT for PSOs and give its formal definition in \Cref{fig:F-sspmt}; our main protocol also realizes this functionality. Note that we introduce a new term \emph{relaxed ssPMT} instead of the existing term \emph{circuit-PSI}, because the latter occasionally means only the cuckoo-hashing-based constructions, whereas the new term also covers ours and indicates the relation to the ssPMT more clearly.}
+\magenta{In practice, the currently most efficient construction of (a) is exactly (c) followed by one permutation~\cite{HWY+26}. That work also gives a direct way to achieve (a) without going through (c), which is presented as the faster of the two variants. However, our measurements in \Cref{sec:performance} show that this is not the case when properly evaluated.}
+
+\begin{remark}[{\magenta{Relation to (c) in recent works}}]
+\magenta{We found that the recent works on (a) and (b)~\cite{WCS+26,HWY+26} hardly mention this relation to (c), and they do not compare their constructions with the methods based on (c). \Cref{app:decomposition} discusses these issues in detail.}
+\end{remark}
+
+\magenta{Accordingly, we will consider (c) as the basic form of ssPMT for PSOs and give its formal definition in \Cref{fig:F-sspmt}; our main protocol also realizes this functionality. Regarding the name, we suggest using a new term \emph{relaxed ssPMT} instead of the existing term \emph{circuit-PSI}, because the latter occasionally means only the cuckoo-hashing-based constructions, whereas the new term also covers ours and indicates the relation to the ssPMT more clearly.}
 %This is because the term \emph{circuit-PSI} is sometimes understood to mean only the cuckoo-hashing-based constructions. 
 % The purpose of this new name is to cover both cuckoo-hashing-based one and ours, as well and to indicate the relation to the ssPMT.}
 
@@ -783,63 +695,53 @@ Accordingly, we will consider (c) as the basic form of ssPMT for PSOs and give i
 \textbf{Outputs.} Give $(\vec b_Y,\phi)$ to $\sender$ and $\vec b_X$ to $\receiver$.
 \end{minipage}%
 }
-\caption{\magenta{Relaxed ssPMT:} secret-shared membership test with sender-known placement.}
+\caption{\magenta{Relaxed ssPMT: the circuit-PSI functionality of~\cite[Fig.~9]{RS21} without associated values, for which we suggest this new name.}}
 \label{fig:F-sspmt}
 \Description{The functionality places membership bits in a padded vector and gives each party one XOR share. Only the sender also learns the placement map.}
 \end{figure}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%sec4%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\section{RSB Matrices with Homomorphic Decoding}\label{sec:matrices}\label{sec:rsb}
+\section{RSB-OKVS with \texorpdfstring{\magenta{SIMD-aware}}{SIMD-aware} Decoding}\label{sec:matrices}\label{sec:rsb}
 This section proposes a variant of the Random Band Oblivious Key-Value Stores (RB-OKVS) construction~\cite{BPSY23} that is compatible with RLWE batching, together with a tailored algorithm for efficient homomorphic OKVS decoding. 
 Specifically, given encryptions of the OKVS encoding vector $\vec p$, the algorithm homomorphically evaluates $\mat M\vec p$ where $\mat M$ is a plain random-band matrix induced by $K=\{k_i\}_{i\in[n]}$.
 
-To obtain the variant RB matrix compatible with batching and the minimal heavy homomorphic operations, \Cref{subsec:spacing} introduces a matrix family based on \emph{spacing} random bands by the half of the batching slot size $N/2$. 
-Then, \Cref{subsec:sequencing} addresses collisions among starting positions via a sequencing technique that produces multiple matrices, each of which admits an efficient diagonal-block evaluation. Finally, \Cref{subsec:decode} describes how we pack the sequenced matrices and use them for homomorphic OKVS decoding.
+To obtain this OKVS matrix that is compatible with batching and minimize ciphertext rotations, \Cref{subsec:spacing} introduces a batching-friendly variant of the RB matrix.
+Then, \Cref{subsec:sequencing} addresses collisions among starting positions via a sequencing technique that produces multiple matrices, each of which admits an efficient diagonal-block evaluation. 
+Finally, \Cref{subsec:decode} shows how the sender evaluates one encrypted matrix--vector product per layer.
 Throughout this section, we assume that the OKVS encoding length $m$ is a multiple of the RLWE slot size $N$.
-
+\magenta{Recall that \Cref{sec:overview} treated the $N$ slots of a ciphertext as a single row and spaced the bands by $N$. In the BGV scheme, the slots are arranged as two rows of $H=N/2$ slots, as described in \Cref{sec:rlwe_and_batch}. This section therefore spaces the bands by $H$.}
 
 \subsection{Random Spaced Band}\label{subsec:spacing}
-\blue{동형연산에 친화적인 sparse OKVS 행렬을 사용하면, 연산 비용이 큰 rotation 연산 횟수를 효과적으로 최소화할 수 있다. 즉, \cite{BPSY23}과 같이 full rank, Decode correctness를 만족함과 동시에 동형연산에 최적화된 대각행렬꼴을 만족하는 \emph{random spaced band} (RSB) matrix by permuting the columns of an RB matrix에 대한 설명은 as follows.}
-% [merge] English opening of this subsection kept from the local version; the blue note above is the Overleaf rewrite in progress.
-We introduce the \emph{random spaced band} (RSB) matrix family by applying $N/2$-spacing to the columns of RB matrices. Assuming collision-free band starts, a row permutation of the
-$N\times m$ matrix $\mat M$ aligns its band entries along diagonals in each $(N/2)\times(N/2)$ block. This layout lets us evaluate $\mat M\cdot\vec p$ homomorphically using only the
-$m/N$ ciphertexts encrypting the length-$N$ blocks of $\vec p$ and two rotation keys.
-% so that consecutive band coefficients occupy the same slot in successive BGV rows. When a band wraps from the last block to the first, the slot advances by one and the next coefficient lies on a shifted diagonal. \Cref{subsec:decode} shows how to combine these contributions using the $m/N$ input ciphertexts and two rotation keys.}
+All prior OKVS-related matrix proposals~\cite{PRTY20,GPR+21,RR22,BPSY23} come with a delicate analysis of encoding/decoding efficiency and failure probability, which is usually the hardest part of proposing a new OKVS construction. 
+% RB OKVS는 효율적인 인코딩 및 full rank 분석 등이 잘 되어 있으나 각 key 값에 따라 랜덤하게 시작점이 결정되는 continous한 RB 행렬 특성상 배칭에 친화적이지 않으며, 배칭 친화적인 RLWE 슬롯을 고려한 대각 OKVS 행렬 꼴이어야한다.
+% 즉, \cite{BPSY23}과 같이 full rank, Decode correctness를 만족함과 동시에 동형연산에 최적화된 대각행렬꼴을 만족하는 \emph{random spaced band} (RSB) matrix by permuting the columns of an RB matrix에 대한 설명은 as follows.
+
+Among these, RB-OKVS~\cite{BPSY23} admit efficient encoding and have well-understood full-rank probabilities. However, their contiguous bands with key-dependent starting positions can require many rotations for \magenta{SIMD-aware} homomorphic decoding.
+We therefore introduce the \emph{random spaced band} (RSB) matrix as a fixed column-wise permutation of a random-band matrix, where the permutation.
+The permutation facilitates diagonal packing for RLWE-based homomorphic evaluation while preserving the rank, decoding correctness, and encoding efficiency of the underlying RB-OKVS.
 
 \paragrap{Definition of RSB matrix family}
-Let $H := N/2$ and $b = m/H=2m/N$.
-% Each ciphertext packs two rows of $H$ slots.
-The $H$-spacing idea distributes consecutive band entries across blocks of $H$ columns, starting with the following column remapping:
+For a given spacing size $H$, $H$-spacing idea distributes consecutive band entries
+across blocks of $H$ columns, starting with the following column remapping:
 {\color{blue}
 \begin{equation}\label{eq:spacing_idea}
 0\mapsto 0,\quad 1\mapsto H,\quad 2\mapsto 2H,\quad\ldots,\quad b-1\mapsto (b-1)H.
 \end{equation}}
 
-\blue{ Write each index uniquely as $i=i_s b+i_b$, with $0\le i_s<H$ and $0\le i_b<b$. The $H$-spacing permutation sends column $i$ to}
-\begin{equation}\label{eq:spacing}
+To extend the idea in \Cref{eq:spacing_idea} to a column-wise bijection, we consider each column index $i \in [m]$ in its unique representation $i = (i_s - 1)\cdot b + i_b$ where $i_s \in [H],~ i_b \in [b]$ and $b := m/H$, and define a column-index permutation
+$\pi_H : [m] \rightarrow [m]$ by 
+$$ 
 \pi_H(i_s b+i_b)
     := i_b H+i_s.
-\end{equation}
-% To extend the idea in Equation~\ref{eq:spacing_idea} to  a column-wise bi
-% jection, we write each column index $i \in [m]$ uniquely as
-% $i=(i_s-1)b+i_b$, where $i_s \in [H]$ and $i_b \in [b]$.
-% We define the column-index permutation $\pi_H:[m]\rightarrow[m]$ by
-% \begin{equation}\label{eq:spacing}
-% \pi_H\bigl((i_s-1)b+i_b\bigr)
-%     := (i_b-1)H+i_s.
-% \end{equation}
-Here, $i_b$ determines the destination block of $H$ columns,
-and $i_s$ determines the position within that block.
-Each pair $(i_s,i_b)$ maps to a distinct column, so $\pi_H$
-is a permutation.
+$$
+Here, $i_b$ determines the destination block of $H$ columns, and $i_s$ determines the position within that block.
+Each pair $(i_s,i_b)$ maps to a distinct column, so $\pi_H$ is a permutation.
 
-We define the RSB matrix family as the image of the RB matrix
-family under this fixed column permutation.
-Given an RB matrix $\mat A \in \F^{n\times m}$, its RSB matrix
-is $\mat B := \mat A\cdot\mat C_H$, where
+We define the RSB matrix family as the image of the RB matrix family under this fixed column permutation.
+Given an RB matrix $\mat A \in \F^{n\times m}$, its RSB matrix is $\mat B := \mat A\cdot\mat C_H$, where
 $\mat C_H \in \{0,1\}^{m\times m}$ is defined by
-\begin{equation}\label{eq:N_perm_mat}
+\begin{equation}\label{eq:H_perm_mat}
   \mat C_H[i][j] =
   \begin{cases}
     1 & \text{if } j=\pi_H(i),\\
@@ -848,352 +750,367 @@ $\mat C_H \in \{0,1\}^{m\times m}$ is defined by
 \end{equation}
 Thus, column $i$ of $\mat A$ becomes column $\pi_H(i)$ of
 $\mat B$.
-RSB matrix generation and OKVS encoding can reuse the existing
-methods for RB matrices~\cite{BPSY23} together with this fixed
-permutation, as in \Cref{alg:genmat}.
+RSB matrix generation and OKVS encoding can reuse the existing methods for RB matrices~\cite{BPSY23} together with this fixed permutation, as in \Cref{alg:genmat}.
 
-\paragrap{Shape of diagonalized RSB matrices}
-We will perform the matrix--vector product after diagonalizing the
-starting positions of the RSB matrix, and hence we need to understand
-the resulting placement of elements.
-Here, however, a minor issue arises: the column permutation $\pi_H$
-does not move a consecutive band entirely into an $H$-spaced band.
-When the spaced band wraps from the last block of $H$ columns to the
-first, the position within a block increases by one.
-After a single such crossing, the affected entries lie one position
-to the right of the corresponding main diagonals, as illustrated
-in \Cref{fig:rsb_h_shift}.
-
-These shifted entries require different input-slot alignments.
-Consequently, directly multiplying the given ciphertexts by plaintext
-masks does not place their contributions in the intended output slots.
-We explain in \Cref{subsec:decode} how packing and rotations
-resolve this alignment issue.
-
-\begin{figure}[ht]
-  \centering
-  \includegraphics[width=\linewidth]{images/rsb_h_shift.pdf}
-  \caption{A diagonalized $H\times m$ submatrix with $H=4$,
-    $m=16$, and $w=3$.
-    Dashed lines mark the main diagonal of each $H\times H$ block.
-    Blue circles are aligned entries; orange squares are entries shifted one position to the right after a block wrap.}
-  \label{fig:rsb_h_shift}
-\end{figure}
-%%%%%%%%%%%%%%%%%%%Genmat%%%%%%%%%%%%%%%%%%%%%%%%%5
 \begin{algorithm}[t]
 \caption{RSB-OKVS.GenMat}\label{alg:genmat}
-{\color{blue}
+{\color{magenta}
 \begin{algorithmic}[1]
-\Input Keys $(k_i)_{i\in[n]}$, spacing $H$, public RB parameters and row functions
-\Output Sparse spaced rows $\widehat{\mat M}$ and band starts $(a_i)_{i\in[n]}$
-\For{$i\in[n]$}
-  \State $a_i\gets\mathsf H_1(k_i)-1$ \InlineComment{Zero-based start}
-  \State $(h_0,\ldots,h_{w-1})\gets\mathsf H_2(k_i)$
-  \State Initialize $\widehat{\mat M}[i]$ as an empty sparse row
-  \For{$t=0,\ldots,w-1$}
-    \State $\widehat{\mat M}[i][\pi_H(a_i+t)]\gets h_t$
-  \EndFor
-\EndFor
-\State \Return $\widehat{\mat M}$ and $(a_i)_{i\in[n]}$
+\Input Keys $(k_i)_{i\in[n]}$ and spacing $H$
+\Output RSB matrix $\widehat{\mat M}$ and starting columns $(c_i)_{i\in[n]}$ of its rows
+\State Generate the unpermuted RB matrix $\mat M$ for $(k_i)_{i\in[n]}$, with band starts $a_i=\mathsf H_1(k_i)-1$
+\State \Return $\widehat{\mat M}=\mat M\mat C_H$ and $(c_i)_{i\in[n]}$ with $c_i=\pi_H(a_i)$
 \end{algorithmic}}
 \end{algorithm}
 
+%%%%%%%%%%%%%%%%%%%Genmat%%%%%%%%%%%%%%%%%%%%%%%%%5
+% \begin{algorithm}[t]
+% \caption{RSB-OKVS.GenMat}\label{alg:genmat}
+% {\color{blue}
+% \begin{algorithmic}[1]
+% \Input Keys $(k_i)_{i\in[n]}$, spacing $H$, public RB parameters and row functions
+% \Output Sparse spaced rows $\widehat{\mat M}$ and band starts $(a_i)_{i\in[n]}$
+% \For{$i\in[n]$}
+%   \State $a_i\gets\mathsf H_1(k_i)-1$ 
+%   \State $(h_0,\ldots,h_{w-1})\gets\mathsf H_2(k_i)$
+%   \State Initialize $\widehat{\mat M}[i]$ as an empty sparse row
+%   \For{$t=0,\ldots,w-1$}
+%     \State $\widehat{\mat M}[i][\pi_H(a_i+t)]\gets h_t$
+%   \EndFor
+% \EndFor
+% \State \Return $\widehat{\mat M}$ and $(a_i)_{i\in[n]}$
+% \end{algorithmic}}
+% \end{algorithm}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
+\paragrap{\magenta{Wrap-around of a spaced band}}
+% \magenta{The column permutation $\pi_H$ maps consecutive band entries to consecutive blocks at the same position within the block. After diagonalization, these entries therefore lie on the main diagonals of their $H\times H$ blocks.} % 이 문장은 앞에서 당연하게 받아들이고 올텐데 설명이 없어도 될거같아.
+\magenta{A minor complication arises when the band wraps from the last block of $H$ columns to the first. The entries after the wrap then lie one position to the right of the main diagonals of their $H\times H$ blocks.}
+\magenta{Each of these shifted entries needs the encoding value one slot to the right of its output position, so slotwise multiplication with the given ciphertexts does not place its product in the intended output slot.} 
+\magenta{The sender can then align these products by one homomorphic rotation.}
+\magenta{Note that this explains why the spacing is $H = N/2$ rather than $N$: With $N$-spacing $N$, the required shift acts across all $N$ slots and moves the first entry of each row to the last slot of the other row. However, the BGV scheme supports only rotations within each row of $N/2$ slots, so this shift is cumbersome. With the spacing $H$, the shift stays within each row, and one column rotation performs it.}
+
+%%%%%%%%%%%%%%%%%%%%%Fig%%%%%%%%%%%%%%%%%%%%%
+
+
+
+
+
+%%%%%%%%%%%%%%%%%%%Algorithm%%%%%%%%%%%%%%%%%%%%
 \paragrap{OKVS Encoding}
-{\hypersetup{linkcolor=blue,citecolor=blue}\blue{In \Cref{alg:encode}, the receiver solves the banded system in its original column order and permutes the solution once. In \Cref{alg:genmat}, the sender constructs each sparse query row directly from its band start and coefficients. Neither party needs to store $\mat C_H$.}}
-
-{\color{blue}
-\begin{remark}[Properties preserved by $H$-spacing]\label{lem:h-spacing-rank}
-Since $\mat C_H$ is invertible, $\mat M$ and $\mat M\mat C_H$ have the same rank and hence the same probability of full row rank. For every RB query row $\vec r$, the spaced row and encoding give $(\vec r\mat C_H)(\mat C_H^{-1}\vec p)=\vec r\vec p$, so decoding returns the same value. Finally, the fixed public coordinate permutation $\vec p\mapsto\mat C_H^{-1}\vec p$ preserves indistinguishability and maps a uniform encoding to a uniform encoding. Thus RSB-OKVS inherits the obliviousness guarantee of the underlying RB-OKVS.
-\end{remark}}
-
+Using \Cref{eq:H_perm_mat}, we present the RSB-OKVS encoding algorithm in \Cref{alg:encode}.
 %%%%%%%%%%%%%%%Encode%%%%%%%%%%%%%%%%%
 \begin{algorithm}[t]
 \caption{RSB-OKVS.Encode}\label{alg:encode}
 {\color{blue}\hypersetup{citecolor=blue}
 \begin{algorithmic}[1]
 \Input Key--value pairs $(k_i,v_i)_{i\in[n]}$ with distinct keys, spacing $H$, public RB parameters and row functions
-\Output Spaced encoding $\widehat{\vec p}$ or failure $\bot$
+\Output Spaced encoding $\widehat{\vec p}$
 \State Generate the unpermuted RB matrix $\mat M$ for $(k_i)_{i\in[n]}$
 \State Apply band elimination~\cite{BPSY23} to $\mat M\vec p=\vec v$
-\If{$\operatorname{rank}(\mat M)<n$}
-  \State \Return $\bot$
-\EndIf
+% \If{$\operatorname{rank}(\mat M)<n$}
+%   \State \Return $\bot$
+% \EndIf
 \State Sample the free entries of $\vec p$ independently and uniformly from $\F$, then back-substitute
 \State \Return $\widehat{\vec p}=\mat C_H^{-1}\vec p$
 \end{algorithmic}}
 \end{algorithm}
 
 
-\subsection{Sequencing}\label{subsec:sequencing}
-Although we defined the RSB matrix family in a form well suited for diagonal matrix--vector product, this approach is effective only when the matrix can be fully diagonalized. However, because $\mathsf{H}_1(k_i)$ is random, collisions among row starting positions are inevitable. To address this, we present a technique, which we call \emph{sequencing}, as described below.
-
-
-\paragrap{Naive sequencing into $m \times m$ matrices} 
-A naive remedy is to distribute rows with colliding starting positions across multiple diagonalized $m\times m$ matrices like \Cref{fig:sequencing_overview_b}. 
-The number of matrices produced, denoted $L$, equals the maximum number of keys mapped to the same starting position, which can be modeled as the maximum load in the standard balls-into-bins process with $n$ balls and $m-w+1$ bins. 
-For $m = O(n)$, the maximum load is $O(\log n)$ with high probability (e.g.,~\cite{RS98}), so the naive method produces $O(\log n)$ diagonal matrices and incurs $O(\log n)$ multiplicative computational overhead.
-
-\paragrap{Compact sequencing into $N\times m$ matrices}
-To address this overhead, we adapt our sequencing method to the
-$H$-spaced layout shown in \Cref{fig:matrix-layout}. For diagonal
-alignment, we group rows by their starting positions modulo $H=N/2$
-after spacing, that is, by their within-row slots. Rows with the same
-within-row slot can occupy the same row index in
-separate $H\times m$ matrices. We stack two such matrices to form one
-$N\times m$ matrix. Since $H\ll n$, grouping the rows by the $H$
-within-row slots tends to balance the loads and leaves fewer rows empty
-than full
-$m\times m$ sequencing.
-
-However, the bands in a single $N\times m$ matrix may still start in
-widely separated blocks. Even when most rows are occupied, their nonzero
-entries can be scattered across many input blocks, increasing the number
-of plaintext--ciphertext multiplications needed to evaluate the matrix.
-We therefore introduce a span limit $\zeta$. Our sequencing algorithm
-constructs each $N\times m$ matrix by requiring the starting blocks in
-both halves to lie within a common window of at most $\zeta$ consecutive
-blocks (\Cref{alg:sequencing}).
-
-\paragrap{Optimality of our greedy sequencing}
-For fixed band starting positions and span limit $\zeta$, \Cref{alg:sequencing} produces the minimum number $L$ of
-$N\times m$ layers among assignments that place each row at its prescribed position within either half and satisfy the shared span constraint. The formal statement and proof appear in \Cref{prop:opt-Lprime}.
-
-
-%%%%%%%%%%%%%%%%%%%%%%%%Alg%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\begin{algorithm}[t]
-\caption{RSB-OKVS.Sequencing}\label{alg:sequencing}
-\begin{algorithmic}[1]
-\Input RSB matrix $\widehat M$ with original band starts $a_i$,
-       and span limit $\zeta$
-\Output Layer matrices $\{\widetilde M_\mu\}_{\mu\in[L]}$
-\State $L\gets 0$
-\State Let $g_i=a_i\bmod b$ be the starting block of row $i$
-\For{$i\in[n]$ in increasing order of $(g_i,i)$}
-  \State $j\gets\lfloor a_i/b\rfloor$ \InlineComment{Position within the block}
-  \State On every second visit to this position, set $j\gets j+H$
-  \State Find the smallest $\mu\in[L]$ such that row $j$ of
-         $\widetilde M_\mu$ is free and
-         $\max(\beta_\mu,g_i)-\min(\alpha_\mu,g_i)\le\zeta-1$
-  \If{such a $\mu$ exists}
-    \State $(\alpha_\mu,\beta_\mu)\gets
-           (\min(\alpha_\mu,g_i),\max(\beta_\mu,g_i))$
-  \Else
-    \State $\mu\gets L$, $L\gets L+1$
-    \State $(\alpha_\mu,\beta_\mu)\gets(g_i,g_i)$ and
-           $\widetilde M_\mu\gets\mathbf{0}_{N\times m}$
-  \EndIf
-  \State $\widetilde M_\mu[j]\gets\widehat M[i]$
-\EndFor
-\State \Return $\{\widetilde M_\mu\}_{\mu\in[L]}$
-\end{algorithmic}
-\end{algorithm}
-
-\subsection{Full Homomorphic Decoding Procedure}\label{subsec:decode}
-Sequencing produces $L$ matrices $M^{(0)},\ldots,M^{(L-1)}$ of size $N\times m$. Recall that the encoding vector $\mathbf p$ is seperated to $b=m/H$ blocks of $H=N/2$ entries each, and generates $B=m/N$ ciphertexts. It packs each even-numbered block in the upper BGV row and the following odd-numbered block in the lower row, giving the input ciphertexts
-\[
- C_t=\mathsf{RLWE.Enc}(P_{2t}\Vert P_{2t+1}),
- \qquad 0\le t<B.
-\]
-We compute $M^{(\mu)}\mathbf p$ using $\mathsf{PlainMult}$ and $\mathsf{CtxtAdd}$ with the given ciphertexts and sequenced matrices.To form the required products, we pack the sequenced matrix into plaintext masks according to the slot positions of the encoding values in the input ciphertexts.
-Since $\mathsf{CtxtAdd}$ adds values slotwise, these products must be aligned with the output positions specified by the sequenced matrix. We use column rotations and row swaps as needed to achieve this alignment.
-The packing and rotation rules are described below.
-
-\paragrap{Packing the sequenced matrices}
-Fix one sequenced matrix $M^{(\mu)}$ and write it in $H\times H$ blocks as
-\[
- M^{(\mu)}=
- \begin{pmatrix}
- M_{0,0}&M_{0,1}&\cdots&M_{0,b-1}\\
- M_{1,0}&M_{1,1}&\cdots&M_{1,b-1}
- \end{pmatrix}.
-\]
-
-\begin{itemize}
-    \item \textbf{Row swap.}
-    In block column $g\in[b]$, both $M_{0,g}$ and $M_{1,g}$ multiply the same input block $P_g$. Products from $M_{0,g}$ contribute to the top ciphertext output row, while those from $M_{1,g}$ contribute to the bottom row. In the input ciphertexts, $P_g$ is packed in the top row when $g$ is even and in the bottom row when $g$ is odd. A row swap is therefore needed when a product's input and output rows differ as shown in \Cref{fig:matrix-he}.
-    \item \textbf{Column rotation.}
-    Within each nonempty block, the coefficients lie on the main diagonal or on diagonals to its right.
-    Let $u\in[H]$ denote a row index within the block, and let $r\ge0$ denote a diagonal's offset to the
-    right of the main diagonal. The coefficient in row    $u$, column $u+r$ multiplies $P_g[u+r]$ and contributes
-    to slot $u$ of the corresponding output row.
-    We therefore place this coefficient in slot $u+r$ of the mask row associated with $P_g$.
-    The resulting product must then move $r$ slots to the left to reach output slot $u$, requiring a
-    column rotation when $r>0$. We use only entries with $u+r<H$ and fill unused mask slots with zero.
-\end{itemize}
-
-Combining these two alignment rules, for each input ciphertext $C_t$ and offset $r$, we form two plaintext
-masks $E_{t,r,c}$. The mask with $c=0$ collects coefficients whose products stay in the same BGV row, while the mask with $c=1$ collects those whose products require a row swap.
-The following table identifies the block supplying theo ffset-$r$ coefficients for each mask row.
-\begin{equation}
-\begin{array}{c|cc}
- \text{Mask} & \text{Upper row }(P_{2t}) & \text{Lower row }(P_{2t+1})\\ \hline
- E_{t,r,0} & M_{0,2t} & M_{1,2t+1}\\
- E_{t,r,1} & M_{1,2t} & M_{0,2t+1}
-\end{array}
-\label{eq:outputwrap-masks}
-\end{equation}
-
- 
-\begin{remark}
-    When $w \le b$, a band wraps at most once. Accordingly, we set our parameters such that $r \le 1$ (see \Cref{tab:rsb_params}), thereby bounding the maximum number of required column rotations to one.
+\begin{remark}[Properties preserved by $H$-spacing]\label{lem:h-spacing-rank}
+Since $\mat C_H$ is invertible, $\mat M$ and $\mat M\mat C_H$ have the same rank and hence the same probability of full row rank. For every RB query row $\vec r$, the spaced row and encoding give $(\vec r\mat C_H)(\mat C_H^{-1}\vec p)=\vec r\vec p$, so decoding returns the same value. Finally, the fixed public coordinate permutation $\vec p\mapsto\mat C_H^{-1}\vec p$ preserves indistinguishability and maps a uniform encoding to a uniform encoding. Thus RSB-OKVS inherits the obliviousness guarantee of the underlying RB-OKVS.
 \end{remark}
 
 
-\paragrap{Multiplying and accumulating}
-The sender multiplies each nonzero mask by its corresponding input
-ciphertext $C_t$. It uses $\mathsf{CtxtAdd}$ to accumulate products
-with the same diagonal offset $r$ and mask type $c$, obtaining
-\begin{equation}
- A_{r,c}=\sum_t \mathsf{PlainMult}(C_t,E_{t,r,c}).
- \label{eq:outputwrap-accumulators}
-\end{equation}
-For the main diagonal ($r=0$), each product already occupies the
-correct slot within its row. The products in $A_{0,1}$ still need
-to exchange rows. Let $\sigma$ denote the BGV row swap, which
-exchanges the upper and lower rows at every slot position. The
-main-diagonal contribution is then $A_{0,0}+\sigma(A_{0,1})$.
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Sequencing}\label{subsec:sequencing}
 
-\paragrap{Optimized homomorphic operations for the shifted diagonal}
-For $r=1$, the product destined for slot $u$ is computed in slot
-$u+1$. Rotating it after adding the main-diagonal terms would move
-those terms out of place. The sender therefore first aligns the rows
-of the shifted products by forming $A_{1,0}+\sigma(A_{1,1})$.
-A single column rotation $\rho$ then shifts this entire sum one slot
-to the left in both BGV rows. For $w\le b$, adding the result to
-the main-diagonal sum gives
-\begin{equation}
- C_\mu^*=A_{0,0}+\sigma(A_{0,1})
-         +\rho\!\left(A_{1,0}+\sigma(A_{1,1})\right).
- \label{eq:outputwrap-four}
-\end{equation}
-For example, the coefficient $3$ for query $y_3$ in
-\Cref{fig:matrix-he} belongs to the lower layer but multiplies
-$P_0[1]=5$ in the upper row of $C_0$. The product $3\cdot5$
-therefore enters $A_{1,1}$. The swap moves it to the lower row,
-and the left rotation places it in slot~$0$, as required for $y_3$.
+\magenta{To exploit the fact that SIMD multiplication computes a diagonal matrix--vector product, the sender attempts to realign the rows derived from its own keys so that the resulting RSB matrix becomes diagonal.}
+However, distinct keys may have the same starting position
+under $\mathsf{H}_1$, and the column permutation $\pi_H$
+preserves such collisions.
+\magenta{Recall from \Cref{subsec:overview-matvec} that the naive solution, which scatters the colliding rows over several $m\times m$ matrices, requires $O(\log n)$ matrix--vector products~\cite{RS98} and leaves most rows empty.
+Since the starting positions are independent and uniformly random, this is a balls-into-bins problem: the $n$ rows are balls thrown into $m$ bins, one for each starting column, and the number of matrices is the maximum load of a bin, as illustrated in \Cref{fig:seq-bins}(a).}
+Thus, we devise another assignment of the rows, which we call \emph{sequencing}. 
 
-For wider bands, the same rule applies to each occupied offset $r$.
-After aligning the rows, the sender rotates the corresponding sum
-$r$ slots to the left, giving
-\begin{equation}
- C_\mu^*=\sum_r \rho^r\!\left(A_{r,0}+\sigma(A_{r,1})\right).
- \label{eq:outputwrap-general}
-\end{equation}
-Each coefficient thus multiplies its designated input and contributes
-to the output row and slot assigned to its query. Hence $C_\mu^*$
-encrypts $M^{(\mu)}\mathbf p$.
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{images/seq_bins_wide.pdf}
+  \caption{\magenta{Sequencing as a balls-into-bins problem: rows are balls, and a layer takes at most one ball from each bin. The number in a ball is its starting block.}}
+  \Description{Four panels for twelve rows. In the first, twenty-four bins in six blocks hold the rows, and one bin holds three. In the second, four bins hold the same rows in five layers whose rows start in up to five blocks. In the third, six layers each hold rows of two neighbouring blocks. In the fourth, three such layers hold nine rows, and one additional layer holds the other three, one of which has moved to the neighbouring bin.}
+  \label{fig:seq-bins}
+\end{figure*}
 
-Empty sums require no rotation. In the single-wrap case, each output
-uses at most two row swaps and one column rotation, with one evaluation
-key for $\sigma$ and one for $\rho$. Because the sender performs all
-rotations after $\mathsf{PlainMult}$, the key-switching errors they
-introduce are never multiplied by the decoding masks.
+\paragrap{Idea 1: $H\times m$ matrices with starting positions modulo $H$} 
+\magenta{We consider the starting position modulo $H$ and arrange the rows in several $H\times m$ matrices, which we call \emph{layers}.
+More precisely, recall that $c_i$ is the starting column of row $i$ of $\widehat{\mat M}$. We call $g_i=\lfloor c_i/H\rfloor$ its \emph{starting block} and $\tau_i=c_i\bmod H$ its \emph{within-block slot}.} 
+The key observation is \magenta{that placing row $i$ at row $\tau_i$ of an $H\times m$ matrix puts its band start on the main diagonal of an $H\times H$ block.
+Thanks to the $H$-spacing, this makes the whole band lie on the main diagonals of the $H\times H$ blocks, so that the product is computed by SIMD multiplications. At the same time, the $H\times m$ matrices arranged in this way hold the rows far more compactly than the $m\times m$ matrices.
+In terms of balls and bins, the $n$ balls are now thrown into only $H$ bins, one for each within-block slot, and a layer takes at most one ball from each bin. The number of layers is therefore the maximum load of a bin, as illustrated in \Cref{fig:seq-bins}(b).}
+
+\paragrap{Idea 2: \magenta{Windowing}}
+\magenta{The modulo $H$ row arrangement above gives more compact matrices, but each $H\times m$ matrix--vector product can still be expensive, because the number of plaintext--ciphertext multiplications for each layer is proportional to the number of nonzero $H\times H$ (diagonal) blocks. 
+More precisely, a row whose band starts in block $g$ involves the $w$ consecutive blocks from $g$ on, so a layer whose rows start in arbitrary blocks may involve all $b=m/H$ blocks.
+We therefore restrict a layer to a window of at most $\zeta$ consecutive blocks, so that the layer accepts only the queries whose starting block lies in its window.
+Such a layer} involves at most $w+\zeta-1$ input blocks.
+\magenta{In terms of balls and bins, a layer now accepts only the balls whose starting blocks lie in its window. Some positions of a layer therefore stay empty, and more layers are needed, as illustrated in \Cref{fig:seq-bins}(c).}
+% \magenta{A larger $\zeta$ lets more queries fit in a layer} but may increase the number of input ciphertexts involved in each layer. 
+
+\paragrap{\magenta{Idea 3: Two-tier sequencing}}
+\magenta{The windowing idea above reduces the computation for each layer, but it does not reduce the number of layers.
+Recall that, regardless of windowing, the number of layers is at least the maximum load of a bin.}
+\magenta{In the ideal case, where the balls are evenly distributed over the bins and the windowing fits perfectly, $n/H$ layers would suffice. However, the number of layers has to cover the maximum load, which is noticeably larger than $n/H$.}
+\magenta{We therefore fix in advance the number of layers to which the windowing applies, at a value slightly larger than $n/H$, and then place the balls that do not fit into them in a few additional layers.}  
+\magenta{We call the former \emph{windowed layers} and the latter \emph{overflow layers}.\footnote{This is similar to the stash of cuckoo hashing, which stores the items that the hashing procedure fails to place~\cite{PSTY19}.}}
+\magenta{The windowed layers hold almost all balls at the low cost of the windowing. The overflow layers only hold the few remaining balls, which are unevenly distributed over the bins and scattered over all blocks.
+An overflow layer therefore has no window, and a ball may move to a bin up to a fixed number $D$ of bins away, so that the excess of a heavily loaded bin is spread over its neighbouring bins, as illustrated in \Cref{fig:seq-bins}(d).
+A ball moved by $d$ bins costs $d$ homomorphic rotations.} 
+
+% \paragrap{\magenta{Two layers per ciphertext}}
+% \magenta{The description above treats each layer separately. However, a ciphertext has $N=2H$ slots, so the sender evaluates two layers in one ciphertext.
+% The sequencing therefore handles the layers in pairs. More precisely, the two layers of a ciphertext share one window, because the multiplications are counted per ciphertext.}
+% \magenta{\Cref{app:twotier} gives the complete procedure, 다른 details들을 포함하여}
+\paragrap{\magenta{Remaining details}}
+\magenta{The description above treats each layer separately. However, a ciphertext has $N=2H$ slots, so the sender evaluates two layers in one ciphertext, and the two layers share one window.
+\Cref{app:twotier} gives the complete procedure, including the windows, the bound on the shifts, and the number of ciphertexts.}
+% We denote by $T_{\rm win}$ and $T_{\rm ov}$ the numbers of ciphertexts that hold windowed layers and overflow layers.
+
+% \magenta{The sender returns $T=T_{\rm win}+T_{\rm ov}$ ciphertexts, and $T$ does not depend on the queries. It aborts if the rows do not fit into these layers. \Cref{app:twotier} gives the complete procedure and shows that $T=O(n/N+\lambda_{\rm seq}+\log N)$ ciphertexts suffice for an abort probability of at most $2^{-\lambda_{\rm seq}}$. For example, for $n=2^{20}$, $N=2^{13}$, and an abort probability of $2^{-40}$, $T=147$ ciphertexts suffice, which is close to $n/N=128$. Without overflow layers, the maximum bin load alone would require about $198$ ciphertexts.}
+
+\begingroup
+\color{blue}
+\hypersetup{linkcolor=blue}
+\subsection{\texorpdfstring{\magenta{SIMD-aware}}{SIMD-aware} Homomorphic Decoding}\label{subsec:decode} \kwag{검토 및 수정 예정}
+
+We now describe how to perform \magenta{SIMD-aware} OKVS decoding
+on an encrypted encoding vector using the sequenced matrices.
+First, we partition the spaced encoding $\mathbf p$ obtained from
+\Cref{alg:encode} into $b=m/H$ consecutive blocks
+$P_0,\ldots,P_{b-1}\in\mathbb F_p^H$.
+Since each RLWE ciphertext accommodates two rows of
+$H=N/2$ slots, we encrypt $\mathbf p$ into $B=m/N$
+ciphertexts
+\[
+    C_t=\mathsf{RLWE.Enc}(P_{2t}\Vert P_{2t+1}),
+    \qquad 0\le t<B.
+\]
+{\sloppy
+Given these ciphertexts $\mathcal C=(C_t)_{t\in[B]}$
+and query keys $K$, $\mathsf{HomDecode}$ generates the
+corresponding RSB matrix and sequences its rows into
+\magenta{layers. Let $T$ denote the number of ciphertexts that the sender returns, which is fixed by the public parameters of the sequencing. For $\mu\in[T]$, let $\widetilde M_\mu\in\F^{N\times m}$ denote the matrix that stacks the two layers of ciphertext $\mu$.}
+Our goal is to homomorphically compute each matrix--vector
+product $\widetilde M_\mu\mathbf p$ in a single output
+ciphertext $C_\mu^*$.\par} 
+
+\begingroup\color{black}
+% \paragrap{The rule of spacing and packing for BGV}
+% We construct the spacing of the RB matrix and pack its diagonals to match the two rotations supported by BGV encryption.
+% 
+% \begin{enumerate}
+%     \item We permute the columns of the RB matrix using $H=N/2$ as the spacing to obtain the RSB matrix. We reorder $\vec{p}$ to match and pack each group of $N$ entries into one ciphertext, with the first $H$ entries in the top row and the next $H$ in the bottom row. As shown in \Cref{fig:rsb-block-packing}, each
+%     $N\times N$ part of the matrix consists of four $H\times H$ blocks, with entries on the main or shifted diagonals.
+% 
+%     \item For the main diagonals, we pack the diagonal of $B_{00}$ in the top row of a plaintext and that of $B_{11}$ in the bottom row. Slotwise multiplication with the ciphertext places both sets of products in their intended rows. For the other two blocks, we pack the diagonals in the order $B_{10}\Vert B_{01}$:    $B_{10}$ multiplies values in the top row but contributes to the bottom row, and $B_{01}$ does the reverse. One row swap after multiplication puts both sets of products in place.
+%     For the shifted diagonals, we use the same block pairs and place each coefficient in the slot of the encoding value it multiplies. After aligning the rows, one left column rotation of the shifted-diagonal sum moves the products one slot to the left in both rows. We then add this sum to the main-diagonal contribution.
+% \end{enumerate}
 
 
+%%%%%%%%%%%%%%%%%%%fig%%%%%%%%%%%%%%%%%%
+\begin{figure}[h]
+    \centering
+    \paperfigure[width=0.4\textwidth]{images/rsb_block_packing.png}
+    \caption{Structure and packing of an $N\times N$ block after $H$-spacing. In a BGV ciphertext, the top row holds the first $H$ packed entries of the encoding vector and the bottom row holds the next $H$. Products from the blue blocks are already in the correct rows. For the orange blocks, one row swap after multiplication moves the $B_{10}$ products to the bottom row and the $B_{01}$ products to the top row.}
+    \label{fig:rsb-block-packing}
+\end{figure}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-%%%%%%%%%%%%%%%%Alg%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\begin{algorithm}[t]
-\caption{RSB-OKVS.HomDecode}
+% 따라서 우리가 제안하는 BGV 암호문의 rotation에 friendly한 행렬구조와 OKVS 행렬의 패킹을 통해 최소한의 column, row rotation을 기반으로 homomorphic decoding을 달성하는 방법은 아래와 같다.
+% 1) RB 행렬에 H=N/2 spacing을 제공하는 permutation을 통해 RSB 행렬을 생성한다. 그럼 그림과 같아. 한 $N 
+% \times N$ 행렬 내에 $H \times H$ 블록 4개가 존재하며 각 블록 내에는 주대각선이나 shift된 대각선이 존재함. 
+% 2) RSB 행렬과 암호문의 동형연산을 위해 행렬 packing 구조를 BGV 패킹 구조와 연결해서 생각해보면, 1번째 블록과 4번째 블록은 각각 암호문의 0 layer slot과 1 layer slot에 해당하며, 2번째 블록과 3번째 블록은 각각 암호문의 1 layer slot과 0 layer slot에 해당함. 따라서 각 블록의 주대각선의 경우 1||4번째 블록을 packing하여 암호문과 동형연산을 진행하면 되고, 3||2 블록을 packing하여 암호문과 동형연산 후 row rotation을 수행하면 됨. shift된 대각선의 경우 colume rotation을 적용하면 현재 행렬 구조가 BGV의 column rotation 연산 수행시 0,1 layer가 쌍으로 rotation되는 구조와 잘 맞으므로 문제없음.
+\endgroup
+
+\paragrap{Homomorphic evaluation}
+Recall that each sequenced layer consists of
+$H\times H$ blocks with a diagonal structure.
+Using plaintext--ciphertext multiplications, we can
+compute the products of the matrix coefficients and
+their corresponding encoding entries in parallel.
+However, these products may occupy different slots
+and must be aligned before they can be summed to obtain
+the desired inner products.
+
+{\color{black}
+As shown in \Cref{fig:rsb-block-packing}, each $N\times N$ part of the matrix consists of four $H\times H$ blocks, with entries on the main or shifted diagonals.
+For the main diagonals, we pack the diagonal of $B_{00}$ in the top row of a plaintext and that of $B_{11}$ in the bottom row. Slotwise multiplication with the ciphertext places both sets of products in their intended rows. For the other two blocks, we pack the diagonals in the order $B_{10}\Vert B_{01}$: $B_{10}$ multiplies values in the top row but contributes to the bottom row, and $B_{01}$ does the reverse. One row swap after multiplication puts both sets of products in place.
+
+\magenta{Recall that the entries of a band shift one position to the right at each wrap, and that an overflow layer may place a row up to $D$ slots away from its within-block slot. Consequently, the entries of a row lie on the $r$-th upper diagonal of their blocks for some $r\ge0$, where $r=0$ denotes the main diagonal. We call $r$ the diagonal offset.}
+For the shifted diagonals, we use the same block pairs and place each coefficient in the slot of the encoding value it multiplies. After aligning the rows, \magenta{a left column rotation by $r$ slots} of the \magenta{offset-$r$} sum moves the products \magenta{$r$ slots} to the left in both rows. We then add \magenta{the rotated sums} to the main-diagonal contribution.
+}
+
+% Within each block, products on the main diagonal are
+% already at the desired column positions, whereas products
+% on the $r$-th upper diagonal require a left column rotation
+% by $r$ positions.
+% A row swap is also required when the input and output
+% slots belong to different ciphertext rows.
+
+The key observation is that products corresponding to
+the same diagonal offset across different blocks require
+the same column rotation.
+By the linearity of rotations, we can sum these products
+across input ciphertexts before applying the rotation.
+Similarly, products requiring a row swap can be summed
+before applying the swap.
+
+\Cref{alg:homdecode} describes the resulting algorithm.
+A detailed example of matrix packing and homomorphic
+evaluation is provided in \Cref{app:homdecode-example}.
+
+\begin{algorithm}[H]
+\color{blue}
+\captionsetup{font+={color=blue}}
+\caption{RSB-OKVS.HomDecode$(K,N,\zeta,\mathcal C)$}
 \label{alg:homdecode}
 \begin{algorithmic}[1]
-\Input A key set $K$, a slot count $N$, a span limit $\zeta$,
-and ciphertexts $\{C_j\}_{j=0}^{B-1}$ of the form
-$C_j=\mathsf{RLWE.Enc}(P_{2j}\Vert P_{2j+1})$,
-together with evaluation keys for $\rho$ and $\sigma$,
-where $H=N/2$, $b=m/H$, and
-$\mathbf p=P_0\Vert\cdots\Vert P_{b-1}$ with
-$P_g\in\mathbb F_p^H$.
-\Output OKVS decoded ciphertexts $\{c_t^*\}_{t\in[L]}$.
-
-\State $\widehat M\gets\mathsf{RSB\mbox{-}OKVS.GenMat}(K,H)$
-\State $\{\widetilde M_i\}_{i\in[L]}
-  \gets\mathsf{RSB\mbox{-}OKVS.Sequencing}(\widehat M,\zeta)$
-\For{$t=0,\ldots,L-1$}
-  \State Compute $c_t^*$ encrypting $\widetilde M_t\cdot\mathbf p$
-    using PlainMult, CtxtAdd, and the output-wrap rotations
-    in Equation~\eqref{eq:outputwrap-general}.
+\Input Query keys $K=(k_i)$, slot count $N$, \magenta{window size}
+       $\zeta$, and ciphertexts $\mathcal C=(C_t)_{t\in[B]}$
+\Output Ciphertexts $(C_\mu^*)_{\mu\in[\magenta{T}]}$ and placement
+        map $\phi$
+\State $(\widehat M,\magenta{(c_i)})\gets
+       \mathsf{GenMat}(K,N/2)$
+       (\Cref{alg:genmat})
+\State $((\widetilde M_\mu)_{\mu\in[\magenta{T}]},\phi)\gets
+       \mathsf{Sequencing}(\widehat M,\magenta{(c_i)},\zeta)$
+       (\Cref{alg:sequencing})
+\For{$\mu\in[\magenta{T}]$}
+    \For{each occupied diagonal offset $r$ in the blocks
+         of $\widetilde M_\mu$}
+        \State Compute the plaintext--ciphertext products
+               corresponding to offset $r$.
+        \State Sum the products requiring no row swap
+               into $A_{r,0}$.
+        \State Sum the products requiring a row swap
+               into $A_{r,1}$.
+        \State $A_r\gets A_{r,0}+\sigma(A_{r,1})$
+    \EndFor
+    \State $C_\mu^*\gets\displaystyle\sum_r\rho^r(A_r)$
 \EndFor
-\State \Return $\{c_t^*\}_{t\in[L]}$
+\State \Return $\bigl((C_\mu^*)_{\mu\in[\magenta{T}]},\phi\bigr)$
 \end{algorithmic}
 \end{algorithm}
 
-
-\paragrap{Optimization with full-field random bands}
-RB-OKVS~\cite{BPSY23} uses binary band coefficients to enable efficient XOR-based encoding over characteristic-two fields. Our setting instead requires arithmetic over the prime field $\mathbb Z_p$, so this XOR advantage no longer applies. We therefore sample band coefficients uniformly from$\mathbb Z_p$.
-
-Our experimental estimates indicate that, for the same $n$, expansion ratio $\varepsilon$, and target full-rank probability $1-2^{-\lambda}$, full-field bands allow a smaller width $w$ (\Cref{sec:OKVS experiment}). This reduces the computation and communication costs of our homomorphic decoding procedure (\Cref{alg:homdecode}).
-
-\paragrap{Interface}
-\blue{Fix an even slot count $N$ dividing the encoding length $m$. In addition to ordinary encoding and decoding, RSB-OKVS provides $\mathsf{HomDecode}$. Its inputs are $m/N$ encryptions of consecutive blocks of the encoding $\widehat{\vec p}$, an ordered batch of plaintext queries $(y_i)_{i\in[s]}$, and the public evaluation parameters. It returns $L$ ciphertexts and an injection $\phi:[s]\to[NL]$. If $\vec z$ concatenates their decryptions in order, the required relation is}
+\paragrap{Correctness}
+The column rotations and row swaps align all products
+corresponding to each query row at its assigned output
+slot. Summing these products therefore yields the same
+inner product as ordinary OKVS decoding.
+Assuming correct homomorphic evaluation, we have
 \[
- z_{\phi(i)}=\mathsf{Decode}_H(y_i,\widehat{\vec p})
- \quad(i\in[s]),\qquad H=N/2.
+    \mathsf{RLWE.Dec}(C_\mu^*)
+    =\widetilde M_\mu\mathbf p,
+    \qquad 0\le\mu<\magenta{T}.
 \]
-\red{Unused slots decrypt to zero. This guarantee is conditional on correct HE evaluation and covers all queries, including keys outside the store.} \blue{\Cref{alg:homdecode} uses only exact slotwise addition, multiplication by plaintext vectors, and the two permutations $\rho$ and $\sigma$ of \Cref{sec:rlwe_and_batch}. They do not require an encryption of the queries.}
+Since sequencing preserves each query row, the value
+at slot $\phi(i)$ is exactly
+$\mathsf{Decode}(k_i,\mathbf p)$.
+Unassigned slots contain zero.
 
+\paragrap{Efficiency}
+Spacing and sequencing restrict the number of diagonal
+offsets and hence the number of rotations.
+In particular, when $w\leq b$, each band wraps from the last block
+to the first at most once. Thus, all nonzero entries \magenta{of a windowed layer}
+lie on either the main diagonal or the first upper
+diagonal of each block.
 
+Consequently, evaluating \magenta{a windowed ciphertext} requires at most
+two row swaps, one for each diagonal offset, and a
+single one-slot left column rotation, regardless of
+the number of input ciphertexts involved.
+\magenta{In an overflow ciphertext, the shifts increase the diagonal offsets by up to $D$. Its evaluation therefore requires at most $D$ additional row swaps and $D$ additional one-slot column rotations, because the sender evaluates $\sum_r\rho^r(A_r)$ by Horner's rule. When $w>b$, a band can wrap $\lceil(w-1)/b\rceil$ times, and each additional wrap adds one row swap and one column rotation to every ciphertext.}
+The entire computation requires only one level of
+plaintext--ciphertext multiplication and two evaluation
+keys, one for the column rotation $\rho$ and the other
+for the row swap $\sigma$.
+% Redistributing overflow queries may introduce additional
+% diagonal offsets and hence require additional rotations.
 
-%%%%%%%%%%%%%%%%%%%%%  sec5  %%%%%%%%%%%%%%%
+\magenta{Regarding the multiplications, a windowed ciphertext requires at most $w+\zeta$ plaintext--ciphertext multiplications thanks to its window. In contrast, an overflow ciphertext has no window and requires up to $b$ multiplications for each diagonal offset. However, only a few ciphertexts are overflow ciphertexts.}
+\par
+\endgroup
 
+%%%%%%%%%%%%%%%%%%%%%%%%%%%sec5%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Our Secret-Shared PMT Protocol}\label{sec:protocol}\label{sec:sspmt}
 In \Cref{sec:rsb}, we presented an RSB-OKVS construction that supports homomorphic decoding with few ciphertext rotations. Building on this construction, the parties can obtain secret-shared membership indicators by masking the encrypted decoding results before decryption and then applying a secret-shared equality test. This section addresses the remaining security issues and proves that the resulting protocol, shown in \Cref{fig:protocol-wrap}, is secure against semi-honest adversaries.
 
 %%%%%%%%%%%%%%%%%%%%%%5.1%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\subsection{Dummy Layer Padding}\label{sec:padding}\label{subsec:dummy-padding}
-Integrated sequencing places the sender's queries in $L$ matrices of size $N\times m$. Since $L$ depends on the starting positions of the queries in $Y$, returning exactly $L$ ciphertexts would reveal information about $Y$ through the response length.
+% \subsection{Dummy Layer Padding}\label{sec:padding}\label{subsec:dummy-padding}
+% Integrated sequencing places the sender's queries in $L$ matrices of size $N\times m$. Since $L$ depends on the starting positions of the queries in $Y$, returning exactly $L$ ciphertexts would reveal information about $Y$ through the response length.
+%
+% We therefore fix a public layer budget $L'$ from the input sizes and protocol parameters. The sender returns exactly $L'$ ciphertexts.
+% The following lemma bounds $\Pr[L>L']$ for \Cref{alg:sequencing}, with the budget formula and proof in \Cref{app:Lprime}. \Cref{app:twotier} gives the corresponding analysis for redistributed overflow queries.
+%
+% \begin{lemma}[Layer budget (simplified)]\label{lemma:Lprime}
+% For $n_y\geq 1$ fixed distinct queries, suppose that their original RB band starts are independent and uniform on $\{0,\ldots,m-w\}$, where $1\leq w\leq m$. For every integer $\zeta\geq 1$ and $\lambda_{\rm seq}>0$, there is a computable public budget $L'=L'(n_y,N,m,w,\zeta,\lambda_{\rm seq})$ with $NL'\geq n_y$ such that the number $L$ of matrices produced by integrated sequencing satisfies
+% \begin{equation}
+%   \Pr[L>L']\leq 2^{-\lambda_{\rm seq}}.
+%   \label{eq:pair-budget}
+% \end{equation}
+% If $m=\Theta(n_y)$, $m-w+1=\Theta(m)$,
+% $\lambda_{\rm seq}\geq\log_2(Hb^2)$, and
+% $\zeta\geq\min\{\lambda_{\rm seq},b\}$, then
+% $L'=O(n_y/N+\lambda_{\rm seq})$.
+% \end{lemma}
+%
+% \begin{remark}
+% Padding also arises in hashing-based protocols for unbalanced
+% PSI~\cite{CLR17}. Subsequent PSI protocols use OPRF preprocessing
+% to address this issue~\cite{CHLR18,CMdG+21}. Matching inputs,
+% however, receive the same OPRF image, so this preprocessing alone
+% does not hide a query-dependent response length in our ssPMT setting.
+% \end{remark}
+%
+% \paragrap{Choice of padding ciphertexts}
+% For each $L\leq\mu<L'$, the sender generates a fresh encryption of the all-zero vector in $\mathbb F_p^N$. Unoccupied rows in the first $L$ matrices also decode to zero. After the sender adds its mask, the receiver therefore decrypts $d_k=r_k$ at every unused or padded coordinate $k$. Since the receiver's indicator $\mathsf{IS}$ is nonzero, the equality test on $r_k$ and $d_k-\mathsf{IS}$ gives shares of zero at every such coordinate.
+%
+% \paragrap{Overheads on performance}
+% Only the $L$ actual matrices require homomorphic OKVS decoding.
+% Padding brings the number of masked, rerandomized, and decrypted ciphertexts to $L'$, and the number of equality-test coordinates to $\ell_b=NL'$. The choice of $\zeta$ and its effect on $L'$ are discussed in \Cref{subsec:RSB parameter choice}.
+%
+% %%%%%%%%%%%%%%%%%%%%%%%%%%%5.2%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% \subsection{Remaining Details and Full Protocol}\label{subsec:oursspmtProtocol}
+\paragrap{\magenta{Hiding the number of ciphertexts}}\label{sec:padding}\label{subsec:dummy-padding}
+\magenta{The number of layers that the sender's queries require depends on the starting positions of the queries in $Y$. Returning exactly as many ciphertexts as the queries require would therefore reveal information about $Y$ through the response length. For this reason, the number $T$ of ciphertexts is fixed by the public parameters of the sequencing, and the sender always returns exactly $T$ ciphertexts. The following lemma bounds the probability that the sequencing fails to place all queries in these ciphertexts. \Cref{app:twotier} gives the complete statement and the proof.}
 
-We therefore fix a public layer budget $L'$ from the input sizes and protocol parameters. The sender returns exactly $L'$ ciphertexts. The following lemma bounds the overflow probability for the integrated sequencer of \Cref{alg:sequencing}. The formula for $L'$ and its proof appear in \Cref{app:Lprime}.
-
-\begin{lemma}[Layer budget (simplified)]\label{lemma:Lprime}
-For $n_y\geq 1$ fixed distinct queries, suppose that their original RB band starts are independent and uniform on $\{0,\ldots,m-w\}$, where $1\leq w\leq m$. For every integer $\zeta\geq 1$ and $\lambda_{\rm seq}>0$, there is a computable public budget $L'=L'(n_y,N,m,w,\zeta,\lambda_{\rm seq})$ with $NL'\geq n_y$ such that the number $L$ of matrices produced by integrated sequencing satisfies
-\begin{equation}
-  \Pr[L>L']\leq 2^{-\lambda_{\rm seq}}.
-  \label{eq:pair-budget}
-\end{equation}
-If $m=\Theta(n_y)$, $m-w+1=\Theta(m)$,
-$\lambda_{\rm seq}\geq\log_2(Hb^2)$, and
-$\zeta\geq\min\{\lambda_{\rm seq},b\}$, then
-$L'=O(n_y/N+\lambda_{\rm seq})$.
+\begin{lemma}[\magenta{Number of ciphertexts (simplified)}]\label{lem:fixedT}\label{lemma:Lprime}
+For $n_y\geq 1$ fixed distinct queries, suppose that their original RB band starts are independent and uniform on $\{0,\ldots,m-w\}$, where $1\leq w\leq m$. \magenta{For every $\lambda_{\rm seq}>0$, there are public sequencing parameters for which the sequencing fails with probability at most $2^{-\lambda_{\rm seq}}$. If $m=\Theta(n_y)$ and $m-w+1=\Theta(m)$, such parameters exist with $T=O(n_y/N+\lambda_{\rm seq}+\log N)$.}
 \end{lemma}
 
-\begin{remark}
-Padding also arises in hashing-based protocols for unbalanced
-PSI~\cite{CLR17}. Subsequent PSI protocols use OPRF preprocessing
-to address this issue~\cite{CHLR18,CMdG+21}. Matching inputs,
-however, receive the same OPRF image, so this preprocessing alone
-does not hide a query-dependent response length in our ssPMT setting.
-\end{remark}
+\magenta{Unoccupied rows of the $T$ matrices decode to zero.} After the sender adds its mask, the receiver therefore decrypts $d_k=r_k$ at every unused coordinate $k$. Since the receiver's indicator $\mathsf{IS}$ is nonzero, the equality test on $r_k$ and $d_k-\mathsf{IS}$ gives shares of zero at every such coordinate. \magenta{The number of equality-test coordinates is $\ell_b=NT$.} The choice of $\zeta$ and its effect on \magenta{$T$} are discussed in \Cref{subsec:RSB parameter choice}.
 
-\paragrap{Choice of padding ciphertexts}
-For each $L\leq\mu<L'$, the sender generates a fresh encryption of the all-zero vector in $\mathbb F_p^N$. Unoccupied rows in the first $L$ matrices also decode to zero. After the sender adds its mask, the receiver therefore decrypts $d_k=r_k$ at every unused or padded coordinate $k$. Since the receiver's indicator $\mathsf{IS}$ is nonzero, the equality test on $r_k$ and $d_k-\mathsf{IS}$ gives shares of zero at every such coordinate.
-
-\paragrap{Overheads on performance}
-Only the $L$ actual matrices require homomorphic OKVS decoding.
-Padding brings the number of masked, rerandomized, and decrypted ciphertexts to $L'$, and the number of equality-test coordinates to $\ell_b=NL'$. The choice of $\zeta$ and its effect on $L'$ are discussed in \Cref{subsec:RSB parameter choice}.
-
-%%%%%%%%%%%%%%%%%%%%%%%%%%%5.2%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\subsection{Remaining Details and Full Protocol}\label{subsec:oursspmtProtocol}
+\label{subsec:oursspmtProtocol}
 
 \paragrap{Re-randomization and noise flooding}
 The plaintext masks hide the decoded values, but the receiver also holds the decryption key and can inspect the noise in a returned ciphertext. 
 The sender therefore rerandomizes every masked ciphertext with a fresh encryption of zero and noise flooding. 
-Concretely, for every L' ciphertexts, the sender adds an independent encryption of zero whose
+Concretely, for every \magenta{$T$} ciphertexts, the sender adds an independent encryption of zero whose
 noise includes a sufficient flooding margin. Following the smudging argument of ~\cite{AJLA+12}, the flooding noise is drawn from a distribution that is $\lambda$ bits larger than the noise of the ciphertext to be randomized, which is quite typical in the HE literature~\cite{CLR17}.
 \Cref{app:noise} gives the noise accounting and states the joint privacy requirement.
 
-\begin{remark}
-    In the output-wrap decoder, the rotations follow plaintext multiplication, so the decoding masks do not multiply the key-switching errors introduced by those rotations. The return-noise bound must still account for these errors, their accumulation, flooding, and modulus switching.
-\end{remark} 
+% \begin{remark}
+%     In the output-wrap decoder, the rotations follow plaintext multiplication, so the decoding masks do not multiply the key-switching errors introduced by those rotations. The return-noise bound must still account for these errors, their accumulation, flooding, and modulus switching.
+% \end{remark} 
 
 \paragrap{Parameter setting for correctness}
 The receiver samples the indicator $\mathsf{IS}$ uniformly from
-$\mathbb F_p^N=\mathbb F_p\setminus\{0\}$. A nonmember $y\notin X$
+$\mathbb F_p^{\magenta{*}}=\mathbb F_p\setminus\{0\}$. A nonmember $y\notin X$
 may decode to $\mathsf{IS}$ by chance, so the indicator length
 $\ell_{\mathsf{IS}}$ must be large enough to control false matches.
 Under the random-oracle model of \Cref{sec:prelim}, the probability
 of such a match is at most $1/p$ per nonmember query. Since unused
-and padded slots decode to zero, a union bound over the $n_y$
+slots decode to zero, a union bound over the $n_y$
 queries gives
 \begin{equation}
   \Pr[\text{false match}] \leq n_y/p.
@@ -1206,8 +1123,8 @@ by $2^{-\lambda}$. We also require $p\equiv 1\pmod{2N}$ for batching.
 
 The homomorphic decoder uses one level of $\mathsf{PlainMult}$, for
 which $\log_2 q\gtrsim 2\log_2 p$ gives a rough sizing rule. We
-choose the evaluation modulus $q$ using the noise bound for the full
-computation in \Cref{subsec:decode}, including additions and the key
+choose the evaluation modulus $q$ using the decoding noise bound
+in \Cref{app:noise}, including additions and the key
 switches required by rotations. The return modulus $q'$ must allow
 correct decryption after noise flooding and modulus switching.
 Finally, we choose the ring dimension $N$ to meet the target RLWE
@@ -1232,15 +1149,16 @@ The return procedure and its noise analysis are detailed in
 \Cref{app:noise}.
 
 \paragrap{Sequencing-induced placement map}
-The sender records where the integrated sequencer places each query.
+The placement map $\phi$ returned by \Cref{alg:homdecode} identifies
+the equality-test coordinate for each sender query.
 Using the zero-based indexing of \Cref{sec:prelim}, if $y_j$ occupies
-row $i\in[N]$ of output matrix $\mu\in[L]$, define
+row $i\in[N]$ of output matrix $\mu\in[\magenta{T}]$, define
 \[
   \phi(j)=\mu N+i.
 \]
 Here $i$ counts rows from the top of the $N\times m$ matrix. Thus
 slot $u$ in the upper BGV row has $i=u$, and slot $u$ in the lower
-row has $i=H+u$. Since each position holds at most one query,
+row has $i=H+u$. \magenta{Each} position holds at most one query, so
 $\phi:[n_y]\to[\ell_b]$ is injective. The sender retains $\phi$
 together with its output share. The receiver obtains its share in
 the same flattened order.
@@ -1255,7 +1173,7 @@ the same flattened order.
 \textbf{Input.}
 The sender $\sender$ holds $Y=\{y_j\}_{j\in[n_y]}$, and the
 receiver $\receiver$ holds $X=\{x_i\}_{i\in[n_x]}$.
-The output length is $\ell_b=NL'$.
+The output length is $\ell_b=N\magenta{T}$.
 
 \textbf{Output.}
 $\sender$ obtains $\vec b_Y=(b_{Y,k})_{k\in[\ell_b]}$ together
@@ -1265,7 +1183,7 @@ obtains $\vec b_X=(b_{X,k})_{k\in[\ell_b]}$.
 \noindent
 \textbf{1) Setup.}
 \begin{itemize}
-    \item The parties agree on RLWE parameters $(N,q,q')$, plaintext modulus $\log p \ge \lceil \lambda + \log n_y \rceil$, a sequencing span parameter $\zeta$, a fixed layer budget $L'$, and then RSB\mbox{-}OKVS parameters $w$, $m$ s.t. $b:= m/H \in \Z$ and $B:= m/N \in \Z$.
+    \item The parties agree on RLWE parameters $(N,q,q')$, plaintext modulus $\log p \ge \lceil \lambda + \log n_y \rceil$, \magenta{the sequencing parameters of \Cref{app:twotier}, including the window size $\zeta$ and the number $T$ of return ciphertexts}, and then RSB\mbox{-}OKVS parameters $w$, $m$ s.t. $b:= m/H \in \Z$ and $B:= m/N \in \Z$.
 
     \item $\receiver$ generates an RLWE-PKE key pair
     $(\mathsf{pk},\mathsf{sk})$ and sends $\mathsf{pk}$ and the
@@ -1287,23 +1205,24 @@ obtains $\vec b_X=(b_{X,k})_{k\in[\ell_b]}$.
 \noindent
 \textbf{3) Homomorphic RSB-OKVS decoding, masking, and decryption.}
 \begin{itemize}
-    \item $\sender$ computes $(c_\mu^*)_{\mu\in[L]}\leftarrow \mathsf{RSB\mbox{-}OKVS.HomDecode}(Y,N,\zeta,\mathcal C)$ using the two evaluation keys (\Cref{alg:homdecode}) and
-    records the placement map $\phi$ produced during sequencing.
-    If $L>L'$, $\sender$ aborts. Otherwise, for $L\leq\mu<L'$,  it sets $c_\mu^*\leftarrow
-    \mathsf{RLWE.Enc}_{\mathsf{pk}}(\vec 0)$.
+    \item Using the evaluation keys from setup, $\sender$ computes
+    $\bigl((C_\mu^*)_{\mu\in[\magenta{T}]},\phi\bigr)\leftarrow
+    \mathsf{RSB\mbox{-}OKVS.HomDecode}(Y,N,\zeta,\mathcal C)$ (\Cref{alg:homdecode}).
+%    If $L>L'$, $\sender$ aborts. Otherwise, for $L\leq\mu<L'$, it sets $C_\mu^*\leftarrow
+%    \mathsf{RLWE.Enc}_{\mathsf{pk}}(\vec 0)$.
 
-    \item For each $\mu\in[L']$, $\sender$ independently samples
+    \item For each $\mu\in[\magenta{T}]$, $\sender$ independently samples
     $\vec r_\mu\xleftarrow{\$}\mathbb Z_p^N$ and computes $c_\mu\leftarrow
-    \mathsf{RLWE.PlainAdd}(c_\mu^*,\vec r_\mu)$.
+    \mathsf{RLWE.PlainAdd}(C_\mu^*,\vec r_\mu)$.
 
-    \item $\sender$ rerandomizes the $L'$ masked ciphertexts with noise flooding and sends them to $\receiver$. $\receiver$ decrypts them to obtain $\vec d_\mu=(d_{\mu,i})_{i\in[N]}$
-    for $\mu\in[L']$.
+    \item $\sender$ rerandomizes the $\magenta{T}$ masked ciphertexts with noise flooding and sends them to $\receiver$. $\receiver$ decrypts them to obtain $\vec d_\mu=(d_{\mu,i})_{i\in[N]}$
+    for $\mu\in[\magenta{T}]$.
 \end{itemize}
 
 \noindent
 \textbf{4) Secret-shared equality testing.}
 \begin{itemize}
-    \item Two parties flatten $(\vec r_\mu)_{\mu\in[L']}$ and $(\vec d_\mu)_{\mu\in[L']}$ into $(r_k)_{k\in[\ell_b]}$ and $(d_k)_{k\in[\ell_b]}$.
+    \item Two parties flatten $(\vec r_\mu)_{\mu\in[\magenta{T}]}$ and $(\vec d_\mu)_{\mu\in[\magenta{T}]}$ into $(r_k)_{k\in[\ell_b]}$ and $(d_k)_{k\in[\ell_b]}$.
 
     \item For $k\in[\ell_b]$, the parties invoke $\mathcal F_{\mathsf{ss\mbox{-}peqt}}$ on input $r_k$ from $\sender$ and $d_k-\mathsf{IS}$ from $\receiver$, obtaining $b_{Y,k}$ and $b_{X,k}$, respectively.
 
@@ -1334,28 +1253,27 @@ in which each party receives a uniformly random share of each equality
 bit. The corrupted sender sees $\mathsf{pk}$, the two evaluation keys,
 and the fresh ciphertexts $\mathcal C$, which can be simulated by
 encryptions of a random vector due to the stated IND-CPA security.
-On nonaborting executions, the corrupted receiver sees exactly $L'$
+\magenta{The} corrupted receiver sees exactly \magenta{$T$}
 returned ciphertexts, whose intended plaintexts are jointly uniform
 due to the independent masks $\vec r_\mu$. Circuit privacy therefore
 permits simulation of the complete return message from these plaintexts
 and the receiver's state. Except for the stated failure events and
 nonmember false matches, the equality bits are the required membership
 bits, so the output shares have the ideal joint distribution.
-The formal proof is given in \Cref{app:security}.
+\magenta{The full statement and the} formal proof \magenta{are} given in \Cref{app:security}.
 \end{proof}
 
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%Sec 6%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-
-
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%Sec PSO%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Performance Evaluation}\label{sec:performance}
 In this section, we evaluate our ssPMT protocol, which is the main building block for several private set operations, and our PSU protocol. \Cref{subsec:RSB parameter choice} presents our concrete parameter choices and the cost analysis, and \Cref{subsec:experimental comparison} reports experimental comparisons with state-of-the-art protocols. The evaluation targets $\lambda=40$ bits of statistical security and $\kappa=128$ bits of computational security. 
 %%%%%%%%%%%%%%%%%%%%%%%%6.1%%%%%%%%%%%%%%%%%
 \subsection{Parameter Selection and Asymptotics} \label{subsec:RSB parameter choice}
-Our ssPMT protocol involves several parameters. We explain the concrete choices, considering the correctness and security constraints of \Cref{sec:protocol}, along with the OKVS expansion ratio $\varepsilon$, the band width $w$, and the span limit $\zeta$.
+Our ssPMT protocol involves several parameters. We explain the concrete choices, considering the correctness and security constraints of \Cref{sec:protocol}, along with the OKVS expansion ratio $\varepsilon$, the band width $w$, and the \magenta{window size} $\zeta$.
 
 \paragrap{HE parameters}
-All four balanced instances use $N=2^{13}$. For $n=n_x=n_y$, we target a nonmember false-match probability of at most $2^{-40}$ across the $n_y$ queries, for which we choose $\log_2 p\geq\lambda+\lceil\log_2 n_y\rceil$(\Cref{eq:false-match-wrap}). \Cref{tab:rsb_params} lists the plaintext and ciphertext modulus sizes. The evaluation modulus $q$ must support one level of $\mathsf{PlainMult}$, the additions, and the rotations applied to their sums. Since the rotations follow the multiplications, the decoding masks do not amplify their key-switching errors. The return modulus $q'$ must allow decryption after flooding and modulus switching (\Cref{app:noise}). The modulus relevant to RLWE security also includes the special prime used for key switching.
+All four balanced instances use $N=2^{13}$. % balanced 라는 말은 왜 하는거야?? unbalanced 를 할것도 아니면서??
+For $n=n_x=n_y$, we target a nonmember false-match probability of at most $2^{-40}$ across the $n_y$ queries, for which we choose $\log_2 p\geq\lambda+\lceil\log_2 n_y\rceil$(\Cref{eq:false-match-wrap}). \Cref{tab:rsb_params} lists the plaintext and ciphertext modulus sizes. The evaluation modulus $q$ must support one level of $\mathsf{PlainMult}$, the additions, and the rotations applied to their sums. Since the rotations follow the multiplications, the decoding masks do not amplify their key-switching errors. The return modulus $q'$ must allow decryption after flooding and modulus switching (\Cref{app:noise}). The modulus relevant to RLWE security also includes the special prime used for key switching.
 
 \paragrap{R(S)B parameters}
  According to \Cref{lem:h-spacing-rank}, the full rank failure-probability analysis for the RB matrix in~\cite{BPSY23} remains valid for the RSB matrix as well. More precisely, if the row size $m\approx(1+\varepsilon) n$ and the band width $w$ provide failure probability $2^{-\lambda}$ for the random-band matrix, then of course the RSB matrix produced by \Cref{alg:genmat} does as well. Therefore, we also choose $(\varepsilon,w)$ like \cite{BPSY23}by extrapolating measured encoding-failure rates to the target $2^{-40}$, as described in \Cref{sec:OKVS experiment}.
@@ -1363,13 +1281,13 @@ All four balanced instances use $N=2^{13}$. For $n=n_x=n_y$, we target a nonmemb
 Increasing $\varepsilon$ lengthens the encoding and can allow a narrower band. The encoding length determines how many input ciphertexts are sent, while the band width affects the number of plaintext--ciphertext products.
 The parameters in \Cref{tab:rsb_params} are balancing choices from internal experiments.
 
-\paragrap{Choice of the span limit $\zeta$}
-Recall from \Cref{subsec:sequencing} that the span limit $\zeta$ creates a trade-off: a larger $\zeta$ decreases both the sequenced results $L$ and the budget $L'$, but increases the per-layer homomorphic operations of $w+\zeta$ diagonals. Note that the communication cost, which depends only on $L'$, is never subject to this trade-off, since $L'$ monotonically decreases as $\zeta$ grows. We therefore choose the $\zeta$ that minimizes the running time, which consists of a per-layer part proportional to $L'$ (one returned ciphertext, its decryption, and $N$ equality tests) and a per-diagonal part proportional to $L\cdot(w+\zeta)$.\footnote{For the asymptotic analysis below, we restrict the choice to $\zeta \ge \min(\lambda, b)$; the restriction changes the running time by less than $1\%$.}
+\paragrap{Choice of the \magenta{window size} $\zeta$}
+\magenta{The window size} $\zeta$ creates a trade-off: a larger $\zeta$ decreases both the sequenced results $L$ and the budget $L'$, but increases the per-layer homomorphic operations of $w+\zeta$ diagonals. Note that the communication cost, which depends only on $L'$, is never subject to this trade-off, since $L'$ monotonically decreases as $\zeta$ grows. We therefore choose the $\zeta$ that minimizes the running time, which consists of a per-layer part proportional to $L'$ (one returned ciphertext, its decryption, and $N$ equality tests) and a per-diagonal part proportional to $L\cdot(w+\zeta)$.\footnote{For the asymptotic analysis below, we restrict the choice to $\zeta \ge \min(\lambda, b)$; the restriction changes the running time by less than $1\%$.}
 
 \begin{table}[h]
     \centering
     \caption{Our deployed parameters for RSB-OKVS: $(\varepsilon, w)$ are
-    the RB-OKVS parameters, $\zeta$ is the span limit for sequencing, and
+    the RB-OKVS parameters, $\zeta$ is the \magenta{window size} for sequencing, and
     $(\log p, \log q, \log q')$ are the plaintext, fresh-ciphertext, and
     return-ciphertext moduli. $L'$ is the two-tier layer budget of \Cref{lem:twotier}, i.e., the number of returned ciphertexts.}
     \label{tab:rsb_params}
@@ -1464,11 +1382,11 @@ conditions in \Cref{app:noise}.
 \paragrap{Comparison of PSO base}
 \Cref{tab:sspmt-comparison} compares the RPMT of \cite{CZZ+24}, the {\em permuted-batch} ssPMT of \cite{WCS+26}, and our ssPMT at the {\em PSO-base} layer: the dominant intermediate stage from which the PSOs are constructed. 
 
-\magenta{An RPMT reveals the membership bits to the receiver, who thereby learns at least the intersection cardinality before the protocol terminates. This intermediate leakage was identified as \emph{during-execution leakage} (DEL) in \cite{JSZG24}, and an ssPMT has no DEL because it reveals the membership bits to neither party.} The RPMT of~\cite{CZZ+24} communicates fewer bytes than our ssPMT at all four set sizes. \magenta{However, our ssPMT is faster than this RPMT in every measured setting except $n=2^{16}$ at 10\,Mbps.}
+\magenta{An RPMT reveals the membership bits to the receiver, who thereby learns at least the intersection cardinality before the protocol terminates. This intermediate leakage was identified as \emph{during-execution leakage} (DEL) in \cite{JSZG24}, and an ssPMT has no DEL because it reveals the membership bits to neither party.} The RPMT of~\cite{CZZ+24} communicates fewer bytes than our ssPMT at all four set sizes. \magenta{However, our ssPMT is faster than this RPMT in every measured setting except $n=2^{16}$ and $n=2^{18}$ at 10\,Mbps.}
 
-Compared with the DEL-free permuted-batch ssPMT of~\cite{WCS+26}, our protocol is faster in all 16 comparisons. Across the four set sizes, \magenta{its LAN speedup ranges from $4.22\times$ to $5.32\times$, and the protocol of~\cite{WCS+26} sends $24.08 \times$ to $33.59 \times$ as many bytes. At $n=2^{20}$, our protocol sends $116.72$\,MB and takes $8.46$\,s on LAN.}
+Compared with the DEL-free permuted-batch ssPMT of~\cite{WCS+26}, our protocol is faster in all 16 comparisons. Across the four set sizes, \magenta{its LAN speedup ranges from $4.80\times$ to $5.58\times$, and the protocol of~\cite{WCS+26} sends $24.06 \times$ to $33.59 \times$ as many bytes. At $n=2^{20}$, our protocol sends $116.72$\,MB and takes $8.07$\,s on LAN.}
 
-\magenta{The ssPMTs of \cite{DZBC25,WCS+26,HWY+26} follow the framework of circuit-PSI, and \cite{WCS+26,HWY+26} do not report a comparison with it. We therefore also measure circuit-PSI as the OPPRF and equality-test stages of the Low variant of \cite{HWY+26}, which amount to this variant without its permutation. At $n=2^{20}$ on LAN, with the batch size of the triple generation set to $2^{18}$ as in our implementation, these two stages take $24.9$~s and send $101.5$~MB. Our ssPMT is therefore $2.9\times$ faster at $1.15\times$ the communication.}
+\magenta{The ssPMTs of \cite{DZBC25,WCS+26,HWY+26} follow the framework of circuit-PSI, and \cite{WCS+26,HWY+26} do not report a comparison with it. We therefore also measure circuit-PSI as the OPPRF and equality-test stages of the Low variant of \cite{HWY+26}, which amount to this variant without its permutation. At $n=2^{20}$ on LAN, with the batch size of the triple generation set to $2^{18}$ as in our implementation, these two stages take $24.0$~s and send $101.5$~MB. Our ssPMT is therefore $3.0\times$ faster at $1.15\times$ the communication.}
 
 
 
@@ -1503,7 +1421,7 @@ Considering this issue, we think the total execution cost without the offline--o
 
 Nonetheless, for a fair comparison, \Cref{tab:sspmt-breakdown-220} presents the performance in the offline--online separation view. 
 Concretely, our protocol can generate in the offline phase the correlations for $\mathcal{F}_{\mathsf{ss\mbox{-}peqt}}$, the noise-flooding ciphertexts, and the higher-level OT or P\&S correlations.
-At $n=2^{20}$, our ssPMT is faster than the online-optimized protocol of~\cite{WCS+26} in both phases across all four network settings, \magenta{with speedups of up to $2.19\times$ online, up to $483.10\times$ offline, and $5.32\times$ to $38.60\times$ overall.}
+At $n=2^{20}$, our ssPMT is faster than the online-optimized protocol of~\cite{WCS+26} in both phases across all four network settings, \magenta{with speedups of up to $1.74\times$ online, up to $473.51\times$ offline, and $5.58\times$ to $33.21\times$ overall.}
 
 % [merge] offline/online table from Overleaf (updated numbers, HWY+26 rows)
 \begin{table}[t]
@@ -1567,9 +1485,10 @@ At $n=2^{20}$, our ssPMT is faster than the online-optimized protocol of~\cite{W
     \midrule
 
     \multirow{3}{*}{\bf Ours}
-      & Offline &   4.85 & 4.49 & 4.74 &  4.94 &  6.42 \\
-      & Online  & 111.87 & 3.97 & 4.45 &  9.15 & 76.93 \\
-      & Total   & 116.72 & 8.46 & 9.19 & 14.09 & 83.35 \\
+      % before 2026-12-11: Offline 4.49 / 4.74 / 4.94 / 6.42, Online 3.97 / 4.45 / 9.15 / 76.93, Total 8.46 / 9.19 / 14.09 / 83.35
+      & Offline &   4.85 & 4.30 & 5.12 &  5.26 &  6.55 \\
+      & Online  & 111.87 & 3.77 & 5.85 & 11.24 & 90.33 \\
+      & Total   & 116.72 & 8.07 & 10.97 & 16.50 & 96.88 \\
 
     \bottomrule
   \end{tabular}%
@@ -1602,8 +1521,9 @@ At $n=2^{20}$, our ssPMT is faster than the online-optimized protocol of~\cite{W
 
         \midrule
 
+        % before 2026-12-11: Offline 4.49, Encode 1.18, Enc 0.16, HomDecode 2.56, Dec 0.05, ss-peqt 0.02, Total 8.46
         \multicolumn{2}{c|}{Offline}
-        & 4.49
+        & 4.30
         & 4.85 \\
 
         \midrule
@@ -1611,15 +1531,15 @@ At $n=2^{20}$, our ssPMT is faster than the online-optimized protocol of~\cite{W
         \multirow{5}{*}{Online}
 
           & $\mathsf{RSB\mbox{-}OKVS.Encode}$
-          & 1.18
+          & 1.11
           & -- \\
 
           & $\mathsf{RLWE.Enc}$
-          & 0.16
+          & 0.15
           & 37.79 \\
 
           & $\mathsf{RSB\mbox{-}OKVS.HomDecode}^{\dagger}$
-          & 2.56
+          & 2.43
           & 38.55 \\
 
           & $\mathsf{RLWE.Dec}$
@@ -1633,7 +1553,7 @@ At $n=2^{20}$, our ssPMT is faster than the online-optimized protocol of~\cite{W
         \midrule
 
         \multicolumn{2}{c|}{\textbf{Total}}
-        & 8.46
+        & 8.07
         & 116.72 \\
 
         \bottomrule
@@ -1659,11 +1579,28 @@ At $n=2^{20}$, our ssPMT is faster than the online-optimized protocol of~\cite{W
 % Uses the manuscript's packages and its BEST and SECOND definitions.
 
 % ======================== ssPMT / PSO base ========================
+% [2026-12-11] Fast, Low, circuit-PSI and Ours rows below: epsu-exp/run_pmt_b18_net.sh (netns + veth, per-direction htb + netem),
+% GMW triple batch 2^18, BlkAcc3x32, 1 thread; median of 3 runs (1 run at 2^22 and at 10 Mbps); HWY+26 communication converted MiB -> MB (x1.048576).
+% Fast at 2^22 was not run in this measurement: its row keeps the earlier values. CZZ+24 and WCS+26 rows are unchanged.
+% Rows before this update:
+%   2^16: & \cite{HWY+26} Fast & 24.05 & \SECOND{1.52} & \SECOND{3.40} & \SECOND{4.66} & 21.32 \\
+%   2^16: & \cite{HWY+26} Low & \BEST{6.92} & 1.91 & 4.30 & 4.67 & \SECOND{8.51} \\
+%   2^16: & \textbf{Ours (HE-rot)} & \SECOND{10.23} & \BEST{0.67} & \BEST{1.24} & \BEST{1.78} & \BEST{8.00} \\
+%   2^18: & \cite{HWY+26} Fast & 95.31 & 8.40 & 11.14 & 16.27 & 83.11 \\
+%   2^18: & \cite{HWY+26} Low & \BEST{26.32} & \SECOND{5.65} & \SECOND{8.54} & \SECOND{10.31} & \SECOND{25.59} \\
+%   2^18: & \textbf{Ours (HE-rot)} & \SECOND{31.60} & \BEST{2.15} & \BEST{2.73} & \BEST{4.24} & \BEST{23.07} \\
+%   2^20: & \cite{HWY+26} Fast & 380.86 & 33.17 & 45.36 & 62.37 & 330.67 \\
+%   2^20: & \cite{HWY+26} Low & \BEST{105.83} & \SECOND{21.85} & \SECOND{27.06} & \SECOND{35.15} & \SECOND{101.54} \\
+%   2^20: & \textbf{Ours (HE-rot)} & \SECOND{116.72} & \BEST{8.46} & \BEST{9.19} & \BEST{14.09} & \BEST{83.35} \\
+%   2^22: & \cite{HWY+26} Fast & 1526.44 & 149.25 & 187.06 & 254.85 & 1333.52 \\
+%   2^22: & \cite{HWY+26} Low & \BEST{431.52} & \SECOND{95.04} & \SECOND{109.15} & \SECOND{135.77} & \SECOND{441.69} \\
+%   2^22: & \textbf{Ours (HE-rot)} & \SECOND{500.59} & \BEST{37.71} & \BEST{39.66} & \BEST{62.07} & \BEST{362.99} \\
 
 \begin{table}[t]
   \centering
   \caption{PSO-base comparison. The Fast and Low variants of
-    \cite{HWY+26} use ssPMT and psPMT, respectively. The DEL-leaky
+    \cite{HWY+26} use ssPMT and psPMT, respectively. \magenta{The circuit-PSI
+    row ($\star$) reports the OPPRF and equality-test stages of the Low variant.} The DEL-leaky
     RPMT baseline ($\ddagger$) is excluded from the ranking.}
   \label{tab:sspmt-comparison}
   \footnotesize
@@ -1678,37 +1615,41 @@ At $n=2^{20}$, our ssPMT is faster than the online-optimized protocol of~\cite{W
     \cline{4-7}
     & & & 10Gbps & 1Gbps & 100Mbps & 10Mbps \\
     \midrule
-    \multirow{5}{*}{$2^{16}$}
+    \multirow{6}{*}{$2^{16}$}
       & \cite{CZZ+24}$^{\ddagger}$ & 4.67 & 2.45 & 3.31 & 3.46 & 6.37 \\
     \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
       & \cite{WCS+26} & 246.35 & 2.83 & 13.66 & 30.08 & 206.93 \\
-      & \cite{HWY+26} Fast & 24.05 & \SECOND{1.52} & \SECOND{3.40} & \SECOND{4.66} & 21.32 \\
-      & \cite{HWY+26} Low & \BEST{6.92} & 1.91 & 4.30 & 4.67 & \SECOND{8.51} \\
-      & \textbf{Ours (HE-rot)} & \SECOND{10.23} & \BEST{0.67} & \BEST{1.24} & \BEST{1.78} & \BEST{8.00} \\
+      & \cite{HWY+26} Fast & 24.05 & 1.38 & 3.40 & 4.13 & 18.69 \\
+      & \cite{HWY+26} Low & \SECOND{7.04} & 0.92 & 3.06 & 3.34 & \SECOND{7.45} \\
+      & Circuit-PSI$^{\star}$ & \BEST{6.59} & \SECOND{0.64} & \SECOND{2.55} & \SECOND{2.76} & \BEST{6.69} \\
+      & \textbf{Ours (HE-rot)} & 10.24 & \BEST{0.59} & \BEST{2.21} & \BEST{2.62} & 9.36 \\
     \midrule
-    \multirow{5}{*}{$2^{18}$}
+    \multirow{6}{*}{$2^{18}$}
       & \cite{CZZ+24}$^{\ddagger}$ & 18.66 & 9.80 & 11.12 & 11.95 & 23.99 \\
     \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
       & \cite{WCS+26} & 981.18 & 11.18 & 40.64 & 108.67 & 807.13 \\
-      & \cite{HWY+26} Fast & 95.31 & 8.40 & 11.14 & 16.27 & 83.11 \\
-      & \cite{HWY+26} Low & \BEST{26.32} & \SECOND{5.65} & \SECOND{8.54} & \SECOND{10.31} & \SECOND{25.59} \\
-      & \textbf{Ours (HE-rot)} & \SECOND{31.60} & \BEST{2.15} & \BEST{2.73} & \BEST{4.24} & \BEST{23.07} \\
+      & \cite{HWY+26} Fast & 95.31 & 7.80 & 12.02 & 15.18 & 71.25 \\
+      & \cite{HWY+26} Low & \SECOND{26.98} & 6.87 & 10.79 & 11.66 & \SECOND{26.87} \\
+      & Circuit-PSI$^{\star}$ & \BEST{25.28} & \SECOND{5.79} & \SECOND{9.24} & \SECOND{10.15} & \BEST{24.86} \\
+      & \textbf{Ours (HE-rot)} & 31.60 & \BEST{2.01} & \BEST{4.22} & \BEST{5.76} & 27.08 \\
     \midrule
-    \multirow{5}{*}{$2^{20}$}
+    \multirow{6}{*}{$2^{20}$}
       & \cite{CZZ+24}$^{\ddagger}$ & 74.66 & 39.20 & 42.14 & 46.59 & 99.18 \\
     \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
       & \cite{WCS+26} & 3920.46 & 45.02 & 150.65 & 400.80 & 3217.59 \\
-      & \cite{HWY+26} Fast & 380.86 & 33.17 & 45.36 & 62.37 & 330.67 \\
-      & \cite{HWY+26} Low & \BEST{105.83} & \SECOND{21.85} & \SECOND{27.06} & \SECOND{35.15} & \SECOND{101.54} \\
-      & \textbf{Ours (HE-rot)} & \SECOND{116.72} & \BEST{8.46} & \BEST{9.19} & \BEST{14.09} & \BEST{83.35} \\
+      & \cite{HWY+26} Fast & 380.86 & 31.83 & 39.83 & 52.90 & 289.00 \\
+      & \cite{HWY+26} Low & \SECOND{108.74} & 28.47 & 34.35 & 39.26 & 104.97 \\
+      & Circuit-PSI$^{\star}$ & \BEST{101.55} & \SECOND{23.98} & \SECOND{29.05} & \SECOND{33.79} & \SECOND{97.28} \\
+      & \textbf{Ours (HE-rot)} & 116.72 & \BEST{8.07} & \BEST{10.97} & \BEST{16.50} & \BEST{96.88} \\
     \midrule
-    \multirow{5}{*}{$2^{22}$}
+    \multirow{6}{*}{$2^{22}$}
       & \cite{CZZ+24}$^{\ddagger}$ & 298.63 & 158.97 & 168.52 & 187.18 & 404.55 \\
     \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
       & \cite{WCS+26} & 15677.34 & 179.12 & 594.24 & 1577.23 & 13077.83 \\
       & \cite{HWY+26} Fast & 1526.44 & 149.25 & 187.06 & 254.85 & 1333.52 \\
-      & \cite{HWY+26} Low & \BEST{431.52} & \SECOND{95.04} & \SECOND{109.15} & \SECOND{135.77} & \SECOND{441.69} \\
-      & \textbf{Ours (HE-rot)} & \SECOND{500.59} & \BEST{37.71} & \BEST{39.66} & \BEST{62.07} & \BEST{362.99} \\
+      & \cite{HWY+26} Low & \SECOND{443.79} & 117.89 & 130.73 & 151.12 & 425.72 \\
+      & Circuit-PSI$^{\star}$ & \BEST{412.40} & \SECOND{98.78} & \SECOND{109.63} & \SECOND{128.56} & \BEST{382.37} \\
+      & \textbf{Ours (HE-rot)} & 500.59 & \BEST{35.25} & \BEST{43.41} & \BEST{65.13} & \SECOND{396.62} \\
     \bottomrule
   \end{tabular}%
   }
@@ -1976,7 +1917,7 @@ The overall protocol was designed without AI assistance, whereas the optimality 
 \section{\texorpdfstring{\magenta{ssPMT Variants in the Literature}}{ssPMT Variants in the Literature}}\label{app:decomposition}
 \magenta{The concept of an ssPMT is stated differently across the literature. Functionalities under the name ssPMT differ in whether the hashing and the permutation are inside the primitive, and constructions that run the same steps appear under different names, such as circuit-PSI, batch ssPMT, and pbssPMT. Moreover, the works that introduce these primitives relate them to circuit-PSI only through citations of components or applications. More precisely, \cite{DZBC25} attributes the batch OPPRF and the equality test of its batch ssPMT to \cite{PSTY19,CGS22}, \cite{GNBT25} cites circuit-PSI protocols as applications of the ssPMT, and \cite{WCS+26} describes circuit-PSI as an alternative approach. None of these works includes circuit-PSI among its experimental baselines. Consequently, the correspondence between these primitives is difficult to read from their definitions. \Cref{tab:decomposition} therefore decomposes each test, including the membership tests inside recent PSU protocols, into four steps, namely hashing, derivation of the strings to compare, equality test, and permutation. Each row follows the protocol figures of the cited work.}
 
-\magenta{The first group of the table outputs the shares at positions that one party knows. Its first three rows run the steps of the first stage of circuit-PSI, and the positions are the cuckoo bins. Among them, the batch ssPMT of \cite{DZBC25,GNBT25} takes the bins as its input, so that the hashing precedes the primitive, and \cite{DZBC25} notes that the order of the resulting shares depends on the cuckoo hash positions. Our relaxed ssPMT differs from these rows in two steps. It derives the strings by homomorphic OKVS decoding, and the sequencing of \Cref{subsec:sequencing} takes the place of the hashing inside this decoding, so that the placement cannot be given as an input as in the batch ssPMT. The second group outputs the shares in the input order. The mq-ssPMT of \cite{LG23} and the ssPMT-fast of \cite{HWY+26} run one test for every element without hashing, whereas the ssPMT-low of \cite{HWY+26} hashes the sets and then obliviously applies the inverse of the placement map. The third group applies a secret permutation, as the pbssPMT of \cite{WCS+26} does on the bit shares after the test. With respect to the two approaches of \Cref{sec:introduction}, the mq-ssPMT of \cite{LG23}, the ssPMT-fast of \cite{HWY+26}, and our relaxed ssPMT decode an OKVS for each element, and all the other rows use the cuckoo and simple hashing of the circuit-PSI framework.}
+\magenta{The first group of the table outputs the shares at positions that one party knows. Its first three rows run the steps of circuit-PSI, and the positions are the cuckoo bins. Among them, the batch ssPMT of \cite{DZBC25,GNBT25} takes the bins as its input, so that the hashing precedes the primitive, and \cite{DZBC25} notes that the order of the resulting shares depends on the cuckoo hash positions. Our relaxed ssPMT differs from these rows in two steps. It derives the strings by homomorphic OKVS decoding, and the sequencing of \Cref{subsec:sequencing} takes the place of the hashing inside this decoding, so that the placement cannot be given as an input as in the batch ssPMT. The second group outputs the shares in the input order. The mq-ssPMT of \cite{LG23} and the ssPMT-fast of \cite{HWY+26} run one test for every element without hashing, whereas the ssPMT-low of \cite{HWY+26} hashes the sets and then obliviously applies the inverse of the placement map. The third group applies a secret permutation, as the pbssPMT of \cite{WCS+26} does on the bit shares after the test. With respect to the two approaches of \Cref{sec:introduction}, the mq-ssPMT of \cite{LG23}, the ssPMT-fast of \cite{HWY+26}, and our relaxed ssPMT decode an OKVS for each element, and all the other rows use the cuckoo and simple hashing of the circuit-PSI framework.}
 
 \begin{table*}[t]
 \centering
@@ -2061,7 +2002,8 @@ Ours & relaxed ssPMT & sequencing, inside the decoding & homomorphic OKVS decodi
 \end{figure}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\section{\texorpdfstring{\magenta{Private Set Operations from the Relaxed ssPMT}}{Private Set Operations from the Relaxed ssPMT}}\label{sec:pso-ops}
+% \section{\texorpdfstring{\magenta{Private Set Operations from the Relaxed ssPMT}}{Private Set Operations from the Relaxed ssPMT}}\label{sec:pso-ops}
+\section{\texorpdfstring{\magenta{PSOs from the Relaxed ssPMT}}{PSOs from the Relaxed ssPMT}}\label{sec:pso-ops}
 %%%%% high-level overview figure, from Overleaf (moved here from the Technical Overview)
 \begin{figure}[t]
 \centering
@@ -2287,185 +2229,206 @@ $\varepsilon$ & Fit line & $w$ for $\lambda = 40$ \\
 % 
 % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-\section{Full Statement and Proof of \Cref{lemma:Lprime}}
-\label{app:Lprime}
-\providecommand{\Bin}{\mathrm{Bin}}
-
-We state the full lemma with explicit inputs and a computable public
-output budget.
-
-\begin{lemma}[Layer budget, full]\label{lem:Lprime-full}
-Let $n_y\ge1$ be the query count, $N\ge2$ the even slot count,
-$m$ the encoding length with $N\mid m$, $1\le w\le m$ the band
-width, $\zeta\ge1$ an integer span limit, and $\lambda_{\rm seq}>0$
-the overflow parameter. Set $H=N/2$, $b=m/H$, and $S=m-w+1$.
-For fixed distinct queries, suppose the original starts
-$a_1,\ldots,a_{n_y}$ are independent and uniform on
-$\{0,\ldots,S-1\}$. Define
-\[
- k_{\max}=\min\{n_y,\lceil b/\zeta\rceil\},\qquad
- G_k=b-(k-1)(\zeta-1),
-\]
-and $q_k=\min\{G_k/S,1\}$ for $1\le k\le k_{\max}$.
-Here $k$ counts separated block intervals, whose extended total length
-is $G_k$, as justified below. For integer $\ell\ge0$, put
-\[
-\begin{aligned}
- U(\ell)&=\sum_{k=1}^{k_{\max}}\binom{G_k-1}{k-1}H^k
- \\[-2pt]&\hspace{1.4em}\cdot
- \Pr[\Bin(n_y,q_k)\ge2\ell+2-k].
-\end{aligned}
-\]
-The public budget $L'(n_y,N,m,w,\zeta,\lambda_{\rm seq})$ is
-\[
-\begin{aligned}
- L'=\min\{\ell\in\mathbb Z:\;&\lceil n_y/N\rceil\le\ell\le n_y,\\
- &U(\ell)\le2^{-\lambda_{\rm seq}}\}.
-\end{aligned}
-\]
-The alternating-lane integrated sequencer described below produces
-$L$ matrices of size $N\times m$ satisfying
-$\Pr[L>L']\le2^{-\lambda_{\rm seq}}$.
-The budget is computable from binomial tails by integer binary search.
-On success, padding yields $L'$ return ciphertexts and $NL'$ equality-test
-positions. For $n_y=0$, set $L'=0$.
-Furthermore, if $m=\Theta(n_y)$, $S=\Theta(m)$,
-$\zeta\ge\min\{\lambda_{\rm seq},b\}$, and
-$\lambda_{\rm seq}\ge\log_2(Hb^2)$, then
-$L'=O(n_y/N+\lambda_{\rm seq})$.
-\end{lemma}
-
-Write each original start as $a_i=\tau_i b+\beta_i$, where
-$0\le\tau_i<H$ and $0\le\beta_i<b$; $H$-spacing sends it to
-$\beta_iH+\tau_i$. Thus $\tau_i$ is its within-row slot and
-$\beta_i$ its starting block. Relabel queries in nondecreasing block
-order. The sequencer alternates lanes $\eta_i\in\{0,1\}$ at each
-$\tau_i$, and inserts the query into the first layer whose slot
-$c_i=(\tau_i,\eta_i)$ is free and whose starting blocks, across both
-lanes, satisfy $\max\beta-\min\beta\le\zeta-1$.
-
-For an integer interval $J\subseteq\{0,\ldots,b-1\}$ of starting blocks,
-define
-\[
- Q_\tau(J)=|\{i:\tau_i=\tau,\ \beta_i\in J\}|,\quad
- M(J)=\max_{0\le\tau<H}Q_\tau(J).
-\]
-Call ordered nonempty intervals $J_1,\ldots,J_k$ \emph{admissible} if
-$\min J_{j+1}-\max J_j\ge\zeta$, and set
-\[
- D(b)=\max_{\{J_j\}\ {\rm admissible}}
-             \sum_{j=1}^k\left\lceil M(J_j)/2\right\rceil,
-\]
-allowing the empty family with value zero.
-
-\begin{proposition}\label{prop:det-Lprime}\label{prop:opt-Lprime}
-The integrated sequencer uses $L=D(b)$ layers, the minimum among
-assignments preserving $\tau_i$ and the shared span limit.
-\end{proposition}
-
-\begin{proof}
-Let $h_i$ be the layer index of query $i$, with layers numbered from one
-and an empty maximum taken as zero. Layers whose smallest block is at
-most $\beta_i-\zeta$ are expired and form a prefix.
-All layers through an earlier use of a slot remain blocked for that slot,
-by occupancy or expiry. Induction on the processing order therefore gives
-\[
- h_i=1+\max_{\substack{j<i:\\
-          c_j=c_i\ {\rm or}\ \beta_j\le\beta_i-\zeta}}h_j.
-\]
-Starting with $h_i=L$, repeatedly choose a maximizing $j$; the layer
-index drops by one at each step, giving a chain of $L$ queries.
-Reverse the chain and split at label changes; the recurrence then requires
-a block gap of at least $\zeta$. The block intervals of these runs are
-therefore admissible. At any fixed $\tau$, queries in an interval form
-a consecutive subsequence of its block-sorted list; alternation puts
-at most $\lceil Q_\tau(J)/2\rceil$ in either lane.
-Each run thus has at most $\lceil M(J)/2\rceil$ queries, proving
-$L\le D(b)$. Conversely, an interval needs at least
-$\lceil M(J)/2\rceil$ layers since each layer holds at most two queries
-of one $\tau$. Distinct admissible intervals cannot share a layer,
-so every valid assignment uses at least $D(b)$ layers.
-\end{proof}
-
-\begin{proof}[Proof of \Cref{lem:Lprime-full}]
-If $L>\ell$, the proposition gives an admissible family with positive
-counts and $\sum_j\lceil M(J_j)/2\rceil\ge\ell+1$.
-Extend the first interval to block zero, the last to block $b-1$, and
-each nonlast interval's right endpoint to $\min J_{j+1}-\zeta$.
-Counts cannot decrease. The expanded intervals leave
-exactly $\zeta-1$ unselected blocks per gap and have total length $G_k$.
-Each composition of $G_k$ into $k$ positive lengths determines one such
-family, giving $\binom{G_k-1}{k-1}$ families. Positivity gives
-$k\le\lceil b/\zeta\rceil$, and positive counts give $k\le n_y$.
-
-Fix one family and one choice $(\tau_1,\ldots,\tau_k)$ of within-row
-slots, and put $X_j=Q_{\tau_j}(J_j)$. Their selected block-slot cells are
-disjoint and correspond to at most $G_k$ original starts. Hence
-$X=\sum_jX_j$ is binomial with $n_y$ trials and success probability at
-most $q_k$. For a witnessing choice of slots,
-$\sum_j\lceil X_j/2\rceil\ge\ell+1$; since
-$2\lceil X_j/2\rceil\le X_j+1$, this implies $X\ge2\ell+2-k$.
-A union bound over the $H^k$ slot choices, interval families, and $k$
-gives $\Pr[L>\ell]\le U(\ell)$. No independence between interval counts
-is required. Finally, $U$ is nonincreasing and $U(n_y)=0$, so the stated
-budget exists and has the claimed overflow probability.
-
-For the last claim, $n_yq_k=O(b)$ and
-$k_{\max}\log_2(Hb)=O(b+\lambda_{\rm seq})$ under the stated
-assumptions. The bound
-$\Pr[\Bin(n_y,q)\ge r]\le e^{n_yq}2^{-r}$ and
-$\binom{G_k-1}{k-1}H^k\le(Hb)^k$ therefore give
-$U(\ell)\le2^{-2\ell+O(b+\lambda_{\rm seq})}$.
-Taking $\ell$ a sufficiently large constant multiple of
-$b+\lambda_{\rm seq}$, or $n_y$ if smaller, proves the claim since
-$b=\Theta(n_y/N)$.
-\end{proof}
-
-For example, $n_y=2^{20}$, $N=8192$, $m=1{,}785{,}856$,
-$w=44$, $\zeta=62$, and $\lambda_{\rm seq}=40$ give $L'=198$.
-
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\section{Two-Tier Sequencing and Its Layer Budget}
+% \section{Full Statement and Proof of \Cref{lemma:Lprime}}
+% \label{app:Lprime}
+% \providecommand{\Bin}{\mathrm{Bin}}
+%
+% We state the full lemma with explicit inputs and a computable public
+% output budget.
+%
+% \begin{lemma}[Layer budget, full]\label{lem:Lprime-full}
+% Let $n_y\ge1$ be the query count, $N\ge2$ the even slot count,
+% $m$ the encoding length with $N\mid m$, $1\le w\le m$ the band
+% width, $\zeta\ge1$ an integer \magenta{window size}, and $\lambda_{\rm seq}>0$
+% the overflow parameter. Set $H=N/2$, $b=m/H$, and $S=m-w+1$.
+% For fixed distinct queries, suppose the original starts
+% $a_1,\ldots,a_{n_y}$ are independent and uniform on
+% $\{0,\ldots,S-1\}$. Define
+% \[
+%  k_{\max}=\min\{n_y,\lceil b/\zeta\rceil\},\qquad
+%  G_k=b-(k-1)(\zeta-1),
+% \]
+% and $q_k=\min\{G_k/S,1\}$ for $1\le k\le k_{\max}$.
+% Here $k$ counts separated block intervals, whose extended total length
+% is $G_k$, as justified below. For integer $\ell\ge0$, put
+% \[
+% \begin{aligned}
+%  U(\ell)&=\sum_{k=1}^{k_{\max}}\binom{G_k-1}{k-1}H^k
+%  \\[-2pt]&\hspace{1.4em}\cdot
+%  \Pr[\Bin(n_y,q_k)\ge2\ell+2-k].
+% \end{aligned}
+% \]
+% The public budget $L'(n_y,N,m,w,\zeta,\lambda_{\rm seq})$ is
+% \[
+% \begin{aligned}
+%  L'=\min\{\ell\in\mathbb Z:\;&\lceil n_y/N\rceil\le\ell\le n_y,\\
+%  &U(\ell)\le2^{-\lambda_{\rm seq}}\}.
+% \end{aligned}
+% \]
+% The alternating-lane integrated sequencer described below produces
+% $L$ matrices of size $N\times m$ satisfying
+% $\Pr[L>L']\le2^{-\lambda_{\rm seq}}$.
+% The budget is computable from binomial tails by integer binary search.
+% On success, padding yields $L'$ return ciphertexts and $NL'$ equality-test
+% positions. For $n_y=0$, set $L'=0$.
+% Furthermore, if $m=\Theta(n_y)$, $S=\Theta(m)$,
+% $\zeta\ge\min\{\lambda_{\rm seq},b\}$, and
+% $\lambda_{\rm seq}\ge\log_2(Hb^2)$, then
+% $L'=O(n_y/N+\lambda_{\rm seq})$.
+% \end{lemma}
+%
+% Write each original start as $a_i=\tau_i b+\beta_i$, where
+% $0\le\tau_i<H$ and $0\le\beta_i<b$; $H$-spacing sends it to
+% $\beta_iH+\tau_i$. Thus $\tau_i$ is its within-row slot and
+% $\beta_i$ its starting block. Relabel queries in nondecreasing block
+% order. The sequencer alternates lanes $\eta_i\in\{0,1\}$ at each
+% $\tau_i$, and inserts the query into the first layer whose slot
+% $c_i=(\tau_i,\eta_i)$ is free and whose starting blocks, across both
+% lanes, satisfy $\max\beta-\min\beta\le\zeta-1$.
+%
+% For an integer interval $J\subseteq\{0,\ldots,b-1\}$ of starting blocks,
+% define
+% \[
+%  Q_\tau(J)=|\{i:\tau_i=\tau,\ \beta_i\in J\}|,\quad
+%  M(J)=\max_{0\le\tau<H}Q_\tau(J).
+% \]
+% Call ordered nonempty intervals $J_1,\ldots,J_k$ \emph{admissible} if
+% $\min J_{j+1}-\max J_j\ge\zeta$, and set
+% \[
+%  D(b)=\max_{\{J_j\}\ {\rm admissible}}
+%              \sum_{j=1}^k\left\lceil M(J_j)/2\right\rceil,
+% \]
+% allowing the empty family with value zero.
+%
+% \begin{proposition}\label{prop:det-Lprime}\label{prop:opt-Lprime}
+% The integrated sequencer uses $L=D(b)$ layers, the minimum among
+% assignments preserving $\tau_i$ and the shared \magenta{window size}.
+% \end{proposition}
+%
+% \begin{proof}
+% Let $h_i$ be the layer index of query $i$, with layers numbered from one
+% and an empty maximum taken as zero. Layers whose smallest block is at
+% most $\beta_i-\zeta$ are expired and form a prefix.
+% All layers through an earlier use of a slot remain blocked for that slot,
+% by occupancy or expiry. Induction on the processing order therefore gives
+% \[
+%  h_i=1+\max_{\substack{j<i:\\
+%           c_j=c_i\ {\rm or}\ \beta_j\le\beta_i-\zeta}}h_j.
+% \]
+% Starting with $h_i=L$, repeatedly choose a maximizing $j$; the layer
+% index drops by one at each step, giving a chain of $L$ queries.
+% Reverse the chain and split at label changes; the recurrence then requires
+% a block gap of at least $\zeta$. The block intervals of these runs are
+% therefore admissible. At any fixed $\tau$, queries in an interval form
+% a consecutive subsequence of its block-sorted list; alternation puts
+% at most $\lceil Q_\tau(J)/2\rceil$ in either lane.
+% Each run thus has at most $\lceil M(J)/2\rceil$ queries, proving
+% $L\le D(b)$. Conversely, an interval needs at least
+% $\lceil M(J)/2\rceil$ layers since each layer holds at most two queries
+% of one $\tau$. Distinct admissible intervals cannot share a layer,
+% so every valid assignment uses at least $D(b)$ layers.
+% \end{proof}
+%
+% \begin{proof}[Proof of \Cref{lem:Lprime-full}]
+% If $L>\ell$, the proposition gives an admissible family with positive
+% counts and $\sum_j\lceil M(J_j)/2\rceil\ge\ell+1$.
+% Extend the first interval to block zero, the last to block $b-1$, and
+% each nonlast interval's right endpoint to $\min J_{j+1}-\zeta$.
+% Counts cannot decrease. The expanded intervals leave
+% exactly $\zeta-1$ unselected blocks per gap and have total length $G_k$.
+% Each composition of $G_k$ into $k$ positive lengths determines one such
+% family, giving $\binom{G_k-1}{k-1}$ families. Positivity gives
+% $k\le\lceil b/\zeta\rceil$, and positive counts give $k\le n_y$.
+%
+% Fix one family and one choice $(\tau_1,\ldots,\tau_k)$ of within-row
+% slots, and put $X_j=Q_{\tau_j}(J_j)$. Their selected block-slot cells are
+% disjoint and correspond to at most $G_k$ original starts. Hence
+% $X=\sum_jX_j$ is binomial with $n_y$ trials and success probability at
+% most $q_k$. For a witnessing choice of slots,
+% $\sum_j\lceil X_j/2\rceil\ge\ell+1$; since
+% $2\lceil X_j/2\rceil\le X_j+1$, this implies $X\ge2\ell+2-k$.
+% A union bound over the $H^k$ slot choices, interval families, and $k$
+% gives $\Pr[L>\ell]\le U(\ell)$. No independence between interval counts
+% is required. Finally, $U$ is nonincreasing and $U(n_y)=0$, so the stated
+% budget exists and has the claimed overflow probability.
+%
+% For the last claim, $n_yq_k=O(b)$ and
+% $k_{\max}\log_2(Hb)=O(b+\lambda_{\rm seq})$ under the stated
+% assumptions. The bound
+% $\Pr[\Bin(n_y,q)\ge r]\le e^{n_yq}2^{-r}$ and
+% $\binom{G_k-1}{k-1}H^k\le(Hb)^k$ therefore give
+% $U(\ell)\le2^{-2\ell+O(b+\lambda_{\rm seq})}$.
+% Taking $\ell$ a sufficiently large constant multiple of
+% $b+\lambda_{\rm seq}$, or $n_y$ if smaller, proves the claim since
+% $b=\Theta(n_y/N)$.
+% \end{proof}
+%
+% For example, $n_y=2^{20}$, $N=8192$, $m=1{,}785{,}856$,
+% $w=44$, $\zeta=62$, and $\lambda_{\rm seq}=40$ give $L'=198$.
+%
+% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% \section{Two-Tier Sequencing and Its \texorpdfstring{\magenta{Ciphertext}}{Ciphertext} Budget}
+\section{Two-Tier Sequencing}
 \label{app:twotier}
 \providecommand{\Poi}{\mathrm{Poi}}
 
-This section describes the sequencer with overflow layers and proves
-its layer budget. We use the notation of \Cref{app:Lprime}: $H=N/2$,
-$b=m/H$, $S=m-w+1$, and each original start is
-$a_i=\tau_ib+\beta_i$ with within-row slot $0\le\tau_i<H$ and starting
-block $0\le\beta_i<b$. We call $\tau_i$ the slot of query $i$. Slot
+\magenta{This section gives the complete procedure of the two-tier sequencing of \Cref{subsec:sequencing} and bounds its abort probability. Recall that $H=N/2$ and $b=m/H$, and let $S=m-w+1$ denote the number of possible band starts. Each original start is $a_i=\tau_ib+g_i$ with within-block slot $0\le\tau_i<H$ and starting block $0\le g_i<b$.} We call $\tau_i$ the slot of query $i$. Slot
 indices are taken modulo $H$.
 
 \paragrap{Public schedule}
 Let $z=\min\{\zeta,b\}$. The parties fix three public integers: the
-number $L_{\rm m}\ge1$ of main layers, the number $L_{\rm o}\ge1$ of
-overflow layers, and a shift bound $0\le D\le H-1$. The sender returns
-$L'=L_{\rm m}+L_{\rm o}$ ciphertexts. Main layer
-$j\in\{0,\ldots,L_{\rm m}-1\}$ is assigned the block window
+number $T_{\rm win}\ge1$ of \magenta{windowed ciphertexts}, the number $T_{\rm ov}\ge1$ of
+overflow \magenta{ciphertexts}, and a shift bound $0\le D\le H-1$. The sender returns
+$\magenta{T}=T_{\rm win}+T_{\rm ov}$ ciphertexts. \magenta{Windowed ciphertext}
+$j\in\{0,\ldots,T_{\rm win}-1\}$ is assigned the block window
 \[
  W_j=\{s_j,\ldots,s_j+z-1\}\cap\{0,\ldots,b-1\},\qquad
- s_j=\left\lfloor\frac{j(b+z-1)}{L_{\rm m}}\right\rfloor-(z-1).
+ s_j=\left\lfloor\frac{j(b+z-1)}{T_{\rm win}}\right\rfloor-(z-1).
 \]
-The windows depend only on $(b,\zeta,L_{\rm m})$. Each layer has two
-lanes per slot, as in \Cref{app:Lprime}.
+The windows depend only on $(b,\zeta,T_{\rm win})$. \magenta{A windowed ciphertext holds two windowed layers and an overflow ciphertext holds two overflow layers, so every ciphertext has two rows at every slot. \Cref{alg:sequencing} gives the procedure.}
 
-\paragrap{Main tier}
-The sender processes the queries in nondecreasing block order. It
-places query $i$ in the main layer of smallest index $j$ such that
-$\beta_i\in W_j$ and layer $j$ has a free lane at slot $\tau_i$. All
-queries of layer $j$ start in $W_j$, so the layer satisfies the span
-limit $\zeta$. If no such layer exists, query $i$ is an
-\emph{overflow query}. Let $O_\tau$ denote the number of overflow
-queries of slot $\tau$.
+\begin{algorithm}[t]
+\color{magenta}
+\caption{RSB-OKVS.Sequencing}\label{alg:sequencing}
+\begin{algorithmic}[1]
+\Input RSB matrix $\widehat M$ with starting columns $(c_i)$, window size $\zeta$, and
+       public parameters $T_{\rm win}$, $T_{\rm ov}$, and $D$
+\Output Matrices $\{\widetilde M_\mu\}_{\mu\in[T]}$ with
+        $T=T_{\rm win}+T_{\rm ov}$, where
+        $\widetilde M_\mu\in\F^{N\times m}$ stacks the two layers of
+        ciphertext $\mu$, and placement map $\phi$, where
+        $\phi(i)=\mu N+u$ if row $i$ is placed at row $u$ of
+        $\widetilde M_\mu$
+\State $\widetilde M_\mu\gets\mathbf{0}_{N\times m}$ for every
+       $\mu\in[T]$, and $O\gets\emptyset$
+\State $g_i\gets\lfloor c_i/H\rfloor$ and $\tau_i\gets c_i\bmod H$ for every $i\in[n]$
+\For{$i\in[n]$ in increasing order of $(g_i,i)$}
+  \State Find the smallest $j\in[T_{\rm win}]$ such that $g_i\in W_j$
+         and row $\tau_i$ or row $H+\tau_i$ of $\widetilde M_j$ is free
+  \If{such a $j$ exists}
+    \State Set the free row of $\widetilde M_j$ to $\widehat M[i]$,
+           taking row $\tau_i$ if both are free
+  \Else
+    \State $O\gets O\cup\{i\}$ \InlineComment{Overflow query}
+  \EndIf
+\EndFor
+\State Assign every $i\in O$ to a free row of some
+       $\widetilde M_\mu$ with $T_{\rm win}\le\mu<T$, at slot
+       $(\tau_i-d)\bmod H$ for some $0\le d\le D$
+\State \Return $\{\widetilde M_\mu\}_{\mu\in[T]}$ and $\phi$
+\end{algorithmic}
+\end{algorithm}
+
+\paragrap{\magenta{Windowed tier}}
+\magenta{All queries of windowed ciphertext $j$ start in $W_j$, so its two layers involve at most $w+\zeta-1$ input blocks. A query that \Cref{alg:sequencing} places in no windowed ciphertext is an \emph{overflow query}. Let $O_\tau$ denote the number of overflow queries of slot $\tau$.}
 
 \paragrap{Overflow tier}
-An overflow layer has no block window. The $L_{\rm o}$ overflow layers
-together provide $C=2L_{\rm o}$ positions at every slot. The sender
+\magenta{The $T_{\rm ov}$ overflow ciphertexts together provide $C=2T_{\rm ov}$ rows at every slot.} The sender
 may place an overflow query of slot $\tau'$ at slot $\tau'-d$ for a
 shift $0\le d\le D$. Homomorphic decoding evaluates a query at its own
 slot, and $d$ column rotations $\rho$ by one slot move the
 result to slot $\tau'-d$. The sender groups the products of an
-overflow layer by their total rotation amount and folds the groups with
+overflow \magenta{ciphertext} by their total rotation amount and folds the groups with
 column rotations by one slot. The evaluation keys of the protocol are
 therefore unchanged.
 
@@ -2478,11 +2441,12 @@ $\tau_0,\tau_0-1,\ldots,\tau_0-(H-1)$ with an initially empty
 first-in-first-out queue. At each visited slot $\tau$ the sender
 appends the overflow queries of slot $\tau$ to the queue and then
 removes up to $C$ queries from the head of the queue. It places the
-removed queries at slot $\tau$ of the overflow layers. The sender
+removed queries at slot $\tau$ of the overflow \magenta{ciphertexts}. The sender
 aborts if no index $t_0$ exists or if a removed query has shift larger
 than $D$.
 
-\begin{lemma}[Two-tier layer budget]\label{lem:twotier}
+% \begin{lemma}[Two-tier \magenta{ciphertext} budget]\label{lem:twotier}
+\begin{lemma}[\magenta{Number of ciphertexts}]\label{lem:twotier}
 Let $n_y\ge1$ fixed distinct queries have independent starts that are
 uniform on $\{0,\ldots,S-1\}$, and set $\rho=n_y/S$. For
 $0\le\beta<b$ let $A_\beta=|\{j:\beta\in W_j\}|$ and
@@ -2498,21 +2462,21 @@ $\beta=0,\ldots,b-1$ in this order,
 \end{equation}
 Let $\widehat O$ be the final value of $o$ and
 $M(\theta)=\mathbb E[e^{\theta\widehat O}]$. For integers $k\ge1$ and
-$T\ge0$ put
-$P_k(T)=\min\{1,\inf_{\theta>0}M(\theta)^ke^{-\theta(T+1)}\}$. Then the
-two-tier sequencer aborts with probability at most
+$\magenta{x}\ge0$ put
+$P_k(\magenta{x})=\min\{1,\inf_{\theta>0}M(\theta)^ke^{-\theta(\magenta{x}+1)}\}$. Then
+\magenta{the sender} aborts with probability at most
 \[
  U_2=2\Bigl[\,H\sum_{k=1}^{H-D}P_k\bigl(C(k+D)\bigr)
           +P_H(CH)\Bigr].
 \]
 The quantity $U_2$ depends only on
-$(n_y,N,m,w,\zeta,L_{\rm m},L_{\rm o},D)$.
+$(n_y,N,m,w,\zeta,T_{\rm win},T_{\rm ov},D)$.
 \end{lemma}
 
 The distribution of $\widehat O$ is computed exactly by propagating the
 joint distribution of $(u,o)$ through \eqref{eq:twotier-rec}. The state
 $u$ never exceeds $2\max_\beta A_\beta$. Any $\theta>0$ gives a valid
-value of $P_k(T)$, so the infimum may be replaced by a minimum over a
+value of $P_k(\magenta{x})$, so the infimum may be replaced by a minimum over a
 finite grid. The proof consists of three steps.
 
 \begin{lemma}[Slot overflow]\label{lem:twotier-col}
@@ -2524,16 +2488,16 @@ $\tau'\ne\tau$.
 \end{lemma}
 
 \begin{proof}
-The placement rule for a query of slot $\tau$ inspects only the lanes
+The placement rule for a query of slot $\tau$ inspects only the \magenta{rows}
 of slot $\tau$. Hence $O_\tau$ depends only on the queries of slot
 $\tau$. Fix $\tau$. The window starts $s_j$ are nondecreasing in $j$,
 so the windows containing the current block have consecutive indices.
-Since the rule selects the smallest feasible index, the occupied lanes
+Since the rule selects the smallest feasible index, the occupied \magenta{rows}
 of slot $\tau$ in these windows fill a prefix in index order. Let $u$
-be the number of these occupied lanes. When the current block advances
+be the number of these occupied \magenta{rows}. When the current block advances
 to $\beta$, the $c_\beta$ windows of smallest index close, and they
-contain $\min\{u,2c_\beta\}$ of the occupied lanes. The remaining
-$A_\beta$ windows offer $2A_\beta-u$ free lanes to the
+contain $\min\{u,2c_\beta\}$ of the occupied \magenta{rows}. The remaining
+$A_\beta$ windows offer $2A_\beta-u$ free \magenta{rows} to the
 $Q_\tau(\{\beta\})$ queries of block $\beta$, and the excess queries
 overflow. This is recursion \eqref{eq:twotier-rec}.
 
@@ -2615,8 +2579,8 @@ copies of $\widehat O$.
 
 For $k$ independent copies with sum $\Sigma_k$ and every $\theta>0$,
 Markov's inequality gives
-$\Pr[\Sigma_k\ge T+1]\le M(\theta)^ke^{-\theta(T+1)}$, so
-$\Pr[\Sigma_k>T]\le P_k(T)$. For each $1\le k\le H-D$ there are $H$
+$\Pr[\Sigma_k\ge \magenta{x}+1]\le M(\theta)^ke^{-\theta(\magenta{x}+1)}$, so
+$\Pr[\Sigma_k>\magenta{x}]\le P_k(\magenta{x})$. For each $1\le k\le H-D$ there are $H$
 choices of $\tau$ in \eqref{eq:twotier-arc}. A union bound over these
 events and the event $\sum_\tau O_\tau>CH$ gives probability at most
 $U_2/2$.
@@ -2631,6 +2595,35 @@ only occupy $k+D$ slots. The bound of \Cref{lem:twotier} does not
 require this fact.
 \end{remark}
 
+% \begin{corollary}[\magenta{Explicit budget}]\label{cor:twotier-explicit}
+\begin{corollary}[\magenta{Explicit number of ciphertexts}]\label{cor:twotier-explicit}
+\magenta{In the setting of \Cref{lem:twotier}, let $\mu=n_yb/S$ and $\Lambda=(\lambda_{\rm seq}+\log_2H)\ln 2$. If $2T_{\rm ov}\ge\mu+\sqrt{2\mu\Lambda}+\tfrac{2}{3}\Lambda$, then the sender aborts with probability at most $2^{-\lambda_{\rm seq}}$ for every $T_{\rm win}$, $\zeta$, and $D$. Consequently, for $m=\Theta(n_y)$, $S=\Theta(m)$, and $T_{\rm win}=O(n_y/N)$, there are parameters with $T=O(n_y/N+\lambda_{\rm seq}+\log N)$.}
+\end{corollary}
+
+\begin{proof}
+\magenta{Let $X_\tau$ denote the number of queries of slot $\tau$. Each slot
+contains at most $b$ of the $S$ possible starts, so $X_\tau$ is a sum of
+$n_y$ independent Bernoulli variables with
+$\mathbb E[X_\tau]\le\mu=n_yb/S$. Put
+$t=\sqrt{2\mu\Lambda}+\tfrac{2}{3}\Lambda$, so that
+$t^2\ge2\Lambda(\mu+t/3)$. Bernstein's inequality gives
+\[
+ \Pr[X_\tau>\mu+t]\le\exp\Bigl(-\frac{t^2}{2(\mu+t/3)}\Bigr)
+ \le e^{-\Lambda}=2^{-\lambda_{\rm seq}}/H .
+\]
+By a union bound over the $H$ slots, $X_\tau\le\mu+t\le2T_{\rm ov}=C$
+holds for every $\tau$ except with probability at most
+$2^{-\lambda_{\rm seq}}$. In this case $O_\tau\le X_\tau\le C$ for every
+$\tau$, because the overflow queries of slot $\tau$ are among the queries
+of slot $\tau$. Hence $B_t=0$ for every $t$, an index $t_0$ exists, and at
+each visited slot the sender removes all queries that it has just
+appended. Every overflow query therefore has shift $0$, and the sender
+does not abort. The argument uses no property of the windowed tier, so it
+holds for every $T_{\rm win}$, $\zeta$, and $D$.}
+\end{proof}
+
+\magenta{The parameters in \Cref{subsec:RSB parameter choice} are chosen with the bound $U_2$ of \Cref{lem:twotier}, which gives a smaller $T$ than \Cref{cor:twotier-explicit}.}
+
 \paragrap{Numerical evaluation}
 The implementation evaluates the distribution of $(u,o)$ on a finite
 table. It truncates each $X_\beta$ and the overflow count, and it
@@ -2644,13 +2637,14 @@ use $\varepsilon=0.5$.
 
 \begin{table}[h]
 \centering
-\caption{Two-tier budgets for $N=2^{13}$. The last column is the
+% \caption{Two-tier budgets for $N=2^{13}$.
+\caption{Two-tier \magenta{parameters} for $N=2^{13}$. The last column is the
 bound $U_2$ of \Cref{lem:twotier}.}
 \label{tab:twotier}
 \small
 \begin{tabular}{c|ccc|cccc|c}
 \toprule
-$n_y$ & $m$ & $w$ & $\zeta$ & $L_{\rm m}$ & $L_{\rm o}$ & $D$ & $L'$ & $\log_2U_2$\\
+$n_y$ & $m$ & $w$ & $\zeta$ & $T_{\rm win}$ & $T_{\rm ov}$ & $D$ & $\magenta{T}$ & $\log_2U_2$\\
 \midrule
 $2^{16}$ & $98{,}304$ & $55$ & $12$ & $11$ & $1$ & $32$ & $12$ & $-40.1$\\
 $2^{18}$ & $393{,}216$ & $57$ & $22$ & $38$ & $2$ & $32$ & $40$ & $-47.4$\\
@@ -2660,21 +2654,22 @@ $2^{22}$ & $7{,}135{,}232$ & $46$ & $51$ & $568$ & $2$ & $64$ & $570$ & $-42.5$\
 \end{tabular}
 \end{table}
 
-\paragrap{Noise of the overflow layers}
-A main layer sums at most $w+\zeta$ plaintext--ciphertext products. An
-overflow layer covers all $b$ blocks for every rotation amount. The
+\paragrap{Noise of the overflow \magenta{ciphertexts}}
+A \magenta{windowed ciphertext} sums at most $w+\zeta$ plaintext--ciphertext products. An
+overflow \magenta{ciphertext} covers all $b$ blocks for every rotation amount. The
 rotation amount of a product is the shift of its query plus the number
-of times its band has wrapped to the next slot, so an overflow layer sums at
+of times its band has wrapped to the next slot, so an overflow \magenta{ciphertext} sums at
 most $b\,(D+1+\lceil(w-1)/b\rceil)$ products. The bound of
-\Cref{app:noise} applies to an overflow layer with $w+\zeta$ replaced by
+\Cref{app:noise} applies to an overflow \magenta{ciphertext} with $w+\zeta$ replaced by
 this count. The sender therefore floods the overflow outputs with a
-larger width than the main outputs. The column rotations add key-switching
+larger width than the \magenta{windowed} outputs. The column rotations add key-switching
 noise before modulus switching. In our measurements this noise had no
 observable effect on the returned ciphertexts, including runs with more
 than one hundred consecutive rotations.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\section{Noise Analysis for the Return Ciphertexts}
+% \section{Noise Analysis for the Return Ciphertexts}
+\section{Noise Analysis}
 \label{app:noise}
 
 We account for the noise of the output-wrap decoder and the return
@@ -2855,23 +2850,57 @@ smudging loss. The deployed parameters satisfy the sufficient decryption-correct
 Circuit privacy of the complete return procedure is assumed in \Cref{thm:semi-honest-sspmt}.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%5
-\section{Formal Proof of Theorem~\ref{thm:semi-honest-sspmt}}\label{app:security}
+% \section{Formal Proof of Theorem~\ref{thm:semi-honest-sspmt}}\label{app:security}
+\section{Proof of Theorem~\ref{thm:semi-honest-sspmt}}\label{app:security}
+\begin{theorem}[\magenta{Full statement of \Cref{thm:semi-honest-sspmt}}]\label{thm:sspmt-full}
+{\color{magenta}
+Consider the protocol of \Cref{fig:our-sspmt-protocol} in the
+$\mathcal F_{\mathsf{ss\mbox{-}peqt}}$-hybrid model, with $\mathsf H_1$ and
+$\mathsf H_2$ modeled as random oracles and with inputs that are fixed before
+the public row-map randomness is sampled. Assume that the RLWE encryption is
+IND-CPA secure for multiple messages in the presence of the evaluation keys,
+with advantage at most $\varepsilon_{\rm HE}$, and that the return procedure
+of the sender is circuit private with simulation loss at most
+$\varepsilon_{\rm CP}$. Let $\delta_{\rm enc}$, $\delta_{\rm lay}$, and
+$\delta_{\rm dec}$ bound the probabilities that the OKVS encoding fails, that
+the sequencing fails to place all queries in the $T$ ciphertexts, and that a
+return ciphertext decrypts incorrectly, respectively. Then, for every static
+semi-honest adversary that corrupts one party, there is a simulator such that
+the adversary's view together with the honest party's output in the real
+execution is distinguishable from the ideal execution with \Cref{fig:F-sspmt}
+with advantage at most
+\[
+ \varepsilon_{\rm HE}+\varepsilon_{\rm CP}+\delta_{\rm corr},
+ \qquad
+ \delta_{\rm corr}=\delta_{\rm enc}+\delta_{\rm lay}+\delta_{\rm dec}+n_y/p.
+\]
+Replacing $\mathcal F_{\mathsf{ss\mbox{-}peqt}}$ by a protocol that securely
+realizes it adds the simulation loss $\varepsilon_{\rm EQ}$ of this protocol.}
+\end{theorem}
+
+\magenta{By
+\Cref{lem:h-spacing-rank}, $\delta_{\rm enc}$ equals the encoding failure
+probability of the RB-OKVS with the same parameters, and the band widths of
+\Cref{sec:OKVS experiment} are chosen so that it is at most $2^{-\lambda}$.
+\Cref{lem:twotier} gives $\delta_{\rm lay}\le2^{-\lambda_{\rm seq}}$, and the
+conditions of \Cref{app:noise} give $\delta_{\rm dec}=0$.}
+
 We work in the $\mathcal F_{\mathsf{ss\mbox{-}peqt}}$-hybrid model
 and consider either party statically corrupted and semi-honest.
 The inputs are fixed before the fresh public row-map randomness is
 sampled. Band starts and full-field coefficient vectors are independent
 random-oracle outputs. We use the protocol's nonzero indicator
 $\mathsf{IS}\in\mathbb Z_p^\times$ and the uniformly random XOR shares
-of \Cref{fig:F-sspmt}. Write $\ell_b=NL'$, and let
+of \Cref{fig:F-sspmt}. Write $\ell_b=N\magenta{T}$, and let
 $\mathbf b\in\{0,1\}^{\ell_b}$ be the ideal membership vector under
 the placement map $\phi$: $b_{\phi(j)}=\mathbf{1}(y_j\in X)$, with zero
 in every other position. The public ordering rule agrees with sequencing
-whenever $L\le L'$; its choice on overflow does not affect the argument
+whenever \magenta{the sequencing succeeds}; its choice on \magenta{failure} does not affect the argument
 below, which charges that event to the failure probability.
 
 \paragrap{Correctness and exceptional events}
 Let $\delta_{\rm enc}$ bound encoding failure, let
-$\delta_{\rm lay}=2^{-\lambda_{\rm seq}}$ bound sequencing overflow
+$\delta_{\rm lay}=2^{-\lambda_{\rm seq}}$ bound sequencing \magenta{failure}
 as in \Cref{lemma:Lprime}, and let $\delta_{\rm dec}$ bound the
 probability of any incorrect return decryption. On successful encoding
 and sequencing, the algebraic correctness of homomorphic decoding gives
@@ -2884,7 +2913,7 @@ The intended returned plaintext is
 \]
 When decryption is correct, the equality test on
 $(r_k,d_k-\mathsf{IS})$ accepts exactly when $a_k=\mathsf{IS}$.
-This holds for every member, while unused and padded positions are
+This holds for every member, while unused positions are
 nonmatches because $\mathsf{IS}\ne0$.
 
 For a nonmember $y$, fix the indicator, the encoding, the row-map values
@@ -2924,7 +2953,7 @@ It generates the receiver's public key and both evaluation keys
 honestly, samples a random vector in $\mathbb Z_p^m$, and encrypts its
 packed blocks in the same seeded symmetric format as the protocol.
 It runs the sender's prescribed local computations with its random
-tape, using the above continuation on overflow, and supplies $\vec b_Y$
+tape, using the above continuation on \magenta{failure}, and supplies $\vec b_Y$
 as the equality-test output.
 
 By multi-message IND-CPA security in the presence of the evaluation
@@ -2959,12 +2988,12 @@ equality-test output.
 
 For every fixed receiver state and unmasked vector $\mathbf a$, the
 independent masks make $\mathbf a+\mathbf r$ jointly uniform.
-This includes occupied, unused, and padded positions and concerns the
+This includes occupied \magenta{and unused} positions and concerns the
 intended plaintexts before decryption. The simulator therefore samples
 their distribution exactly. Circuit privacy replaces the complete
 return message at cost $\varepsilon_{\rm CP}$; local decryption and
 formation of the equality-test inputs preserve indistinguishability.
-There are exactly $L'$ return ciphertexts, and $\phi$ is not disclosed
+There are exactly $\magenta{T}$ return ciphertexts, and $\phi$ is not disclosed
 to the receiver. The output coupling again supplies the correct joint
 distribution of the two parties' shares.
 
@@ -3040,11 +3069,75 @@ ciphertexts.
 
 
 % [merge] Examples appendix from Overleaf (figures moved out of Section 4)
-\section{Examples}
-\kwag{아래 그림 살릴지 말지 결정}
+% \section{Toy Examples of Sequencing and Homomorphic Decoding}\label{sec:example}
+% \section{Toy Examples}\label{sec:example}
+\section{\texorpdfstring{\magenta{Details of Homomorphic Decoding}}{Details of Homomorphic Decoding}}\label{sec:example}\label{app:homdecode-example}
+% \subsection{Sequencing with $N=4$}
+% We first illustrate the sequencing procedure in \Cref{sec:rsb} with $n=8$, $m=20$, $w=3$, and $\zeta=2$.
+% 
+% According to \Cref{eq:H_perm_mat}, random band (RB) matrix \Cref{fig:RBa} is converted to random spaced band (RSB) matrix \Cref{fig:PermutedRSB}. 
+% For example, the second row starting point $i=9$ in RB matrix corresponds to $(i_s,i_b)=(2,4)$; thus $\pi_N(9)=(4-1)\cdot 4+2=14$ in RSB matrix.
+% 
+% %%%%%%%%%%%%%%%%%%Figure%%%%%%%%%%%%%%%%%%%%%%%%%
+% 
+% \begin{figure}[htbp]
+%     \centering
+%     %%%%%
+%     \begin{subfigure}[b]{0.23\textwidth}
+%         \centering
+%         \paperfigure[width=\textwidth]{images/1.png}
+%         \caption{Random band matrix}\label{fig:RBa}
+%     \end{subfigure}
+%     \hfill
+%     %%%%
+%     \begin{subfigure}[b]{0.23\textwidth}
+%         \centering
+%         \paperfigure[width=\textwidth]{images/2.png}
+%         \caption{Random spaced band matrix}\label{fig:PermutedRSB}
+%     \end{subfigure}
+%     \caption{Structural comparison between a RB matrix and RSB matrix under the column permutation $\pi_N$.}
+%     \label{fig:PermutatedRSBMatrix}
+%     \Description{Two matrices illustrate the transformation from contiguous random bands to random spaced bands under a column permutation. In the toy example, the second row starts at column 9 before the permutation and at column 14 afterward.}
+% \end{figure}
+% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% 
+% Second, the compact sequencing with clustered rows proceeds as illustrated in \Cref{fig:Sequencing}.
+% The first row (starting position $a_1=1$, block index $\beta_1=1$) is placed in the first $N\times m$ layer matrix $\mat{\bar{M}}_1$, but when processing the second row ($a_2=14$, $\beta_2=4$), the block span exceeds the limit ($|\beta_2-\beta_1|\ge\zeta$), so we create a new layer $\mat{\bar{M}}_2$.
+% Subsequently, the third row ($a_3=1$, $\beta_3=1$) is also allocated to a newly created third layer $\mat{\bar{M}}_3$. 
+% This is because it collides with the first row in $\mat{\bar{M}}_1$, and cannot be placed in $\mat{\bar{M}}_2$ due to the \magenta{window size} ($|\beta_3-\beta_2| \ge \zeta$).
+% 
+% %%%%%%%%%%% our sequencing Fig %%%%%%%%%%%%%%%%%%%%%
+% \begin{figure}[htbp]
+%     \centering
+%     \begin{subfigure}[c]{0.48\textwidth}
+%      \vspace{0pt}
+%         \centering
+%         \paperfigure[width=\textwidth]{images/ourseq1.JPG}
+%         \vspace{5pt}
+%         % \caption{The second row starts a new layer, as it fits in no existing layer.}
+%     \end{subfigure}\hfill
+%     \begin{subfigure}[c]{0.48\textwidth}
+%      \vspace{0pt}
+%         \centering
+%         \paperfigure[width=0.61\textwidth]{images/ourseq2.JPG}
+%         \paperfigure[width=0.37\textwidth]{images/ourseq3.JPG}
+%         \vspace{5pt}
+%     \end{subfigure}\hfill
+%     \caption{Our compact sequencing process.}
+%     \label{fig:Sequencing}
+%     \Description{Illustration of greedy compact sequencing. A first row is assigned to the first layer. A second row requires a new layer because of the block-\magenta{window size}. A third row requires another layer because of a collision in the first layer and the \magenta{window size} in the second layer.}
+% \end{figure}
 
+% \subsection{Sequencing and homomorphic decoding with $N=8$}\label{app:homdecode-example}
+\magenta{We describe the packing and the evaluation of \Cref{alg:homdecode} along an example.}
+Set $n=8$, $m=16$, $H=N/2=4$, $w=3$, and $\zeta=2$. Each query
+$y_i$ starts at column $a_i=i$ and has band coefficients $(2,3,5)$.
+The figures denote layer $\widetilde M_\mu$ of \Cref{alg:sequencing}
+by $M^{(\mu)}$. In \Cref{fig:matrix-layout}, query $y_3$ occupies
+slot~$0$ of the lower half of $M^{(1)}$.
+We follow the three coefficients of this query through \Cref{alg:homdecode}
+to the same slot in the output ciphertext (\Cref{fig:matrix-he}).
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%Fig%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \begin{figure*}[t]
 \centering
 \begin{tikzpicture}[x=1cm,y=1cm,>=stealth,
@@ -3230,8 +3323,63 @@ The outline tracks $y_3$; $M^{(1)}$ is evaluated in ~\Cref{fig:matrix-he}.}
 \label{fig:matrix-layout}
 \end{figure*}
 
+\paragrap{Packing the encoding}
+Take $z_i=i+1$ as the encoding entry at original column $i$.
+Spacing groups these entries into $b=m/H$ blocks of $H$ slots,
+giving $\mathbf p=P_0\Vert\cdots\Vert P_{b-1}$. The receiver packs
+each even-numbered block in the upper BGV row and the following odd-numbered
+block in the lower row, giving $B=m/N$ input ciphertexts
+\[
+ C_t=\mathsf{RLWE.Enc}(P_{2t}\Vert P_{2t+1}),
+ \qquad 0\le t<B.
+\]
+Here $C_0$ holds $P_0\Vert P_1$ and $C_1$ holds $P_2\Vert P_3$.
+The row for $y_3$ in $M^{(1)}$ reads $P_3[0]$, $P_0[1]$, and $P_1[1]$,
+so all three products must reach slot~$0$ in the lower output row.
 
-% %%%%%%%%%%%%%%%%%%%%%%Fig%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%5
+\paragrap{Packing the sequenced matrices}
+For each layer $M^{(\mu)}$, write the sequenced matrix in $H\times H$ blocks as
+\[
+ M^{(\mu)}=
+ \begin{pmatrix}
+ M_{0,0}&M_{0,1}&\cdots&M_{0,b-1}\\
+ M_{1,0}&M_{1,1}&\cdots&M_{1,b-1}
+ \end{pmatrix}.
+\]
+
+\begin{itemize}
+    \item \textbf{Row swap.}
+    In block column $g$, both $M_{0,g}$ and $M_{1,g}$ multiply $P_g$.
+    Their products contribute to the upper and lower output rows,
+    respectively. A product requires a row swap whenever $P_g$ lies in the
+    other ciphertext row (\Cref{fig:rsb-block-packing}).
+    \item \textbf{Column rotation.}
+    Let $u$ be a row index within a block, with $0\le u<H$. An entry
+    at cyclic offset $r$ to the right of the main diagonal reads input slot
+    $v=(u+r)\bmod H$. The sender places the coefficient in slot $v$ of
+    the mask row corresponding to $P_g$, so that it multiplies $P_g[v]$. A cyclic
+    left rotation by $r$ slots then brings the product to slot $u$.
+    Unused mask entries are zero.
+\end{itemize}
+
+For each input ciphertext $C_t$ and offset $r$, the sender forms two
+plaintext masks $E_{t,r,c}$. The mask with $c=0$ collects coefficients
+whose products stay in the same BGV row, and the mask with $c=1$
+collects those whose products require a row swap. Each mask row draws
+its offset-$r$ coefficients from the block indicated in \eqref{eq:outputwrap-masks}.
+\begin{equation}
+\begin{array}{c|cc}
+ \text{Mask} & \text{Upper row }(P_{2t}) & \text{Lower row }(P_{2t+1})\\ \hline
+ E_{t,r,0} & M_{0,2t} & M_{1,2t+1}\\
+ E_{t,r,1} & M_{1,2t} & M_{0,2t+1}
+\end{array}
+\label{eq:outputwrap-masks}
+\end{equation}
+
+In this example, sequencing keeps each band start at its original
+within-block slot. Since $w=3\le b=4$, each band wraps at most once,
+so only offsets $r=0$ and $r=1$ occur.
+
 \begin{figure*}[t]
 \centering
 \begin{tikzpicture}[x=1cm,y=1cm,>=stealth,
@@ -3563,19 +3711,67 @@ multiplications. Two row swaps $\sigma$ align cross-row sums, and one left colum
 \label{fig:matrix-he}
 \end{figure*}
 
-% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\paragrap{Multiplying and accumulating}
+For each offset $r$ and mask type $c$, the sender skips zero masks
+and uses $\mathsf{CtxtAdd}$ to form the ciphertext
+\begin{equation}
+ A_{r,c}=\sum_t \mathsf{PlainMult}(C_t,E_{t,r,c}).
+ \label{eq:outputwrap-accumulators}
+\end{equation}
+For the main diagonal ($r=0$), each product already occupies the
+correct slot within its row. The products in $A_{0,1}$ still need
+to exchange rows. Let $\sigma$ denote the BGV row swap, which
+exchanges the upper and lower rows at every slot position. The
+main-diagonal contribution is then $A_{0,0}+\sigma(A_{0,1})$.
 
-% %-------------------------------------------------------------------------------
-% \section*{Acknowledgments}
-% %-------------------------------------------------------------------------------
+\paragrap{Optimized homomorphic operations for the shifted diagonal}
+For $r=1$, products lie one slot to the right of their intended
+outputs. The sender aligns their rows by forming $A_{1,0}+\sigma(A_{1,1})$
+and applies a single column rotation $\rho$ to shift this sum one
+slot to the left in both BGV rows. For a layer with offsets $0$ and $1$,
+adding the main-diagonal sum gives
+\begin{equation}
+ C_\mu^*=A_{0,0}+\sigma(A_{0,1})
+         +\rho\!\left(A_{1,0}+\sigma(A_{1,1})\right).
+ \label{eq:outputwrap-four}
+\end{equation}
+For $y_3$, the term $2P_3[0]=8$ is already in slot~$0$ of the
+lower row. Both remaining terms use inputs from slot~$1$ of $C_0$.
+The product $3P_0[1]=15$ comes from the upper row and enters
+$A_{1,1}$, so $\sigma$ moves it to the lower row. The product
+$5P_1[1]=30$ is already in the lower row and enters $A_{1,0}$.
+One left rotation brings their sum, $45$, to slot~$0$. Adding $8$
+gives the decoded value $53$ in the outlined slot of \Cref{fig:matrix-he}.
+Across the whole layer, the figure uses four plaintext--ciphertext
+multiplications, two row swaps, and one column rotation.
 
-% The USENIX latex style is old and very tired, which is why
-% there's no \textbackslash{}acks command for you to use when
-% acknowledging. Sorry.
+Wider bands and the displaced overflow queries of \Cref{subsec:sequencing}
+can introduce additional offsets. For each occupied offset $r$,
+the sender aligns the rows and rotates the sum $r$ slots to the left,
+giving
+\begin{equation}
+ C_\mu^*=\sum_r \rho^r\!\left(A_{r,0}+\sigma(A_{r,1})\right).
+ \label{eq:outputwrap-general}
+\end{equation}
+Each coefficient thus multiplies its designated input and contributes
+to the output row and slot assigned to its query, so $C_\mu^*$ encrypts
+$M^{(\mu)}\mathbf p$. Empty sums require no rotation. The sender can
+implement every $\rho^r$ using the one-slot rotation key, so the keys
+for $\rho$ and $\sigma$ suffice for every layer. All rotations follow
+$\mathsf{PlainMult}$, so the decoding masks do not amplify their
+key-switching errors.
+\magenta{HELiKs~\cite{BK23} orders the multiplications and the rotations in the same way for these two reasons.}
 
-% \textbf{Do not include any acknowledgements in your submission which may deanonymize you (e.g., because of specific affiliations or grants you acknowledge)}
+% \paragrap{Optimization with full-field random bands}
+% In the construction, we sample band
+% coefficients uniformly from the BGV plaintext field $\mathbb Z_p$.
+% RB-OKVS uses binary coefficients to enable XOR-based encoding over
+% characteristic-two fields~\cite{BPSY23}. For fixed $n$, expansion ratio
+% $\varepsilon$, and target full-rank probability $1-2^{-\lambda}$, our
+% experimental estimates give smaller widths $w$ for full-field bands
+% (\Cref{sec:OKVS experiment}). A smaller width reduces the number of
+% terms per query. The encoding length $m$ and the public layer budget
+% $L'$ determine the input and output ciphertext counts, respectively
+% (\Cref{subsec:RSB parameter choice}).
 
-%-------------------------------------------------------------------------------
-
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \end{document}
