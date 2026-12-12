@@ -371,37 +371,31 @@ We implement our ssPMT and the resulting PSO protocols, and evaluate them for se
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%% sec2 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Technical Overview}
 \label{sec:overview}
-This section provides a technical overview of our secret-shared private membership test (ssPMT) construction. It requires a basic understanding of random-band OKVS~\cite{BPSY23} and RLWE-batched PKE, whose brief review is given in \Cref{sec:prelim}.
+This section provides a technical overview of our secret-shared private membership test (ssPMT) construction.
+% At a high level, our protocol starts from the encrypted membership test of Zhang et al.~\cite{ZCL+23} and replaces its ElGamal PKE with an RLWE-based PKE. We mainly address below several technical obstacles 그 과정에서 발생하는 and our solutions.
+At a high level, our protocol starts from the encrypted membership test of Zhang et al.~\cite{ZCL+23} and replaces its ElGamal PKE with an RLWE-based PKE. \magenta{Below, we mainly describe} several technical obstacles \magenta{that arise in this replacement} and our solutions \magenta{to them}.
 
-% We begin with the encrypted membership test of Zhang et al.~\cite{ZCL+23} and explain how to instantiate its ssPMT adaptation with packed RLWE encryption. We then identify the alignment problem in batched OKVS
-% decoding and derive a matrix layout that needs few homomorphic rotations.
-% Finally, we explain why the number of returned ciphertexts must be padded.
+\begin{remark}
+This section assumes a basic understanding of OKVS~\cite{GPR+21}, especially \magenta{the random-band construction}~\cite{BPSY23}, and the batching (or SIMD) property of RLWE-PKE. 
+Both are reviewed in \Cref{sec:prelim}.
+\end{remark}
 
-
-\paragrap{Starting point: encrypted PMT~\cite{ZCL+23}}
-Zhang et al.~\cite{ZCL+23} (ZCLZL) proposed a private set union protocol, whose technical core tests membership in an encrypted state using OKVS and ElGamal PKE. %\footnote{\cite{ZCL+23} also proposed SKE based instantiation, but we only focus on PKE version because SKE version has poor performance, due to expensive preprocessing to generate Beaver Triple.}
-The main idea is simple: the receiver $\receiver$ creates $n_x = |X|$ different ciphertexts $c_i$ of some indicator string ${\sf IS}$, and OKVS-encodes them by using each $x_i$ as a key and the corresponding ciphertext $c_i$ as its value. The sender $\sender$ then receives the OKVS-encoding, and decodes it at each $y_j \in Y$ to obtain $c_j^*$. Then, when $y_j \in X$, $c_j^*$ is a ciphertext of ${\sf IS}$; otherwise, it is a ciphertext that contains another value than ${\sf IS}$. 
-The original construction of \cite{ZCL+23} returns $c_j^*$ to the receiver,\footnote{Strictly speaking, $c_j^*$ must
-first be re-randomized. The same requirement arises in our construction and is discussed in the main body.} who decrypts it and directly learns the membership vector $\vec b$, thereby realizing the so-called Reverse-PMT \magenta{(RPMT)} functionality. 
-\magenta{However,} the same basic idea can be adapted to ssPMT with a minor modification by exploiting the additive homomorphic property of ElGamal PKE.
-Specifically, the sender homomorphically masks each $c_j^*$ with a uniform value $r_j$ before returning it. 
-Let $d_j$ denote the receiver's decryption result. Then, $ d_j-r_j=\mathsf{IS} \quad\text{if }y_j\in X,$ whereas $d_j-r_j\neq\mathsf{IS} \quad\text{if }y_j\notin X.$
-The parties then use a generic two-party computation to evaluate $\mathbf{1}(r_j=d_j-\mathsf{IS})$ in secret-shared form, as formalized by $\mathcal{F}_{\mathsf{ss\mbox{-}peqt}}$~\cite{TBZ+25} (formally defined in \Cref{sec:Funtionality}), and thereby obtain the ssPMT output. We summarize this adaptation in \Cref{fig:zcl_pke_framework} and use it as the starting point of our construction.
-
-
+% \paragrap{A review of \cite{ZCL+23}, as a starting point}
+\paragrap{\magenta{Starting point: ElGamal-based PMT}~\cite{ZCL+23}}
+Zhang et al.~\cite{ZCL+23} proposed a private set union protocol, whose technical core tests membership in an encrypted state using OKVS and ElGamal PKE. %\footnote{\cite{ZCL+23} also proposed SKE based instantiation, but we only focus on PKE version because SKE version has poor performance, due to expensive preprocessing to generate Beaver Triple.}
+\magenta{The receiver $\receiver$ encrypts an indicator string ${\sf IS}$ into $n_x=|X|$ ciphertexts $c_i$ and OKVS-encodes the pairs $(x_i,c_i)$, and the sender $\sender$ decodes the encoding at each $y_j\in Y$ to obtain $c_j^*$. If $y_j\in X$, then $c_j^*$ is a ciphertext of ${\sf IS}$; otherwise, it encrypts another value. In~\cite{ZCL+23}, the sender returns $c_j^*$ to the receiver,\footnote{Strictly speaking, $c_j^*$ must first be re-randomized. The same requirement arises in our construction and is discussed in the main body.} who decrypts it and learns the membership bit, which realizes the Reverse-PMT (RPMT) functionality. However, the same idea gives an ssPMT with a minor modification. The sender homomorphically masks each $c_j^*$ with a uniform value $r_j$ before returning it, and the parties run the secret-shared equality test $\mathcal{F}_{\mathsf{ss\mbox{-}peqt}}$~\cite{TBZ+25} on $r_j$ and $d_j-\mathsf{IS}$, where $d_j$ denotes the receiver's decryption result. We summarize this adaptation in \Cref{fig:zcl_pke_framework} and use it as the starting point of our construction.}
 
 \begin{figure}[htbp]
 \centering
 \fbox{%
 \begin{minipage}{0.95\linewidth}
 \textbf{Input :} The receiver $\receiver$ with $X$, and the sender $\sender$ with $Y=\{y_j\}_{j\in[n_y]}$
-% \textbf{Output :} $\receiver$ obtains $\vec b = \{b_i = \vec 1(y_i \in X)\}_{i \in [n_y]}$
 \begin{enumerate}
-\item $\mathcal{R}$ samples a random indicator ${\sf IS}$, and  encrypts it $n_x$ times to have ciphertexts $\{c_i\}_{i\in[n_x]}$. 
-\item $\mathcal{R}$ computes the OKVS encoding $\vec p$ of the key-value table $\{(x_i, c_i)\}_{i\in[n_x]}$, and send $\vec p$ to $\mathcal{S}$.
-\item $\mathcal{S}$ decodes the OKVS encoding $\vec p$ for each $y_j$ to have a ciphertext $c_j^*$, re-randomizes $c_j^*$ by adding an encryption of zero.
-\item $\mathcal{S}$ masks each $c_j^*$ with a random masking $r_j$, and send back it to $\mathcal{R}$, who decrypts it to have $d_j$.
-\item Two parties engage (secret-shared) private equality test on input $r_j$ and $d_j - \mathsf{IS}$, to have $b_{\sender, j}$ and $b_{\receiver, j}$ s.t. $b_{\sender, j} \oplus b_{\receiver, j} = \mathbf{1}(r_j = d_j - \mathsf{IS})$.
+\item $\mathcal{R}$ samples a random indicator ${\sf IS}$, and  encrypts it $n_x$ times to \magenta{obtain} ciphertexts $\{c_i\}_{i\in[n_x]}$. 
+\item $\mathcal{R}$ computes the OKVS encoding $\vec p$ of the key-value table $\{(x_i, c_i)\}_{i\in[n_x]}$, and \magenta{sends} $\vec p$ to $\mathcal{S}$.
+\item $\mathcal{S}$ decodes the OKVS encoding $\vec p$ for each $y_j$ to \magenta{obtain} a ciphertext $c_j^*$, \magenta{and} re-randomizes $c_j^*$ by adding an encryption of zero.
+\item $\mathcal{S}$ masks each $c_j^*$ with a random \magenta{mask} $r_j$, and \magenta{sends it back} to $\mathcal{R}$, who decrypts it to \magenta{obtain} $d_j$.
+\item \magenta{The two parties engage in a} (secret-shared) private equality test on input $r_j$ and $d_j - \mathsf{IS}$, to \magenta{obtain} $b_{\sender, j}$ and $b_{\receiver, j}$ s.t. $b_{\sender, j} \oplus b_{\receiver, j} = \mathbf{1}(r_j = d_j - \mathsf{IS})$.
 \end{enumerate}
 \end{minipage}
 }
@@ -409,82 +403,80 @@ The parties then use a generic two-party computation to evaluate $\mathbf{1}(r_j
 \label{fig:zcl_pke_framework}
 \end{figure}
 
-\subsection{RLWE-PKE instantiation of \Cref{fig:zcl_pke_framework}}\label{subsec:overview-rlwe}
-Our goal is to replace the ElGamal PKE in the ssPMT variant of \cite{ZCL+23} (\Cref{fig:zcl_pke_framework}) by the RLWE-based PKE. As a starting obstacle, note that the original construction implicitly assumes that one message corresponds to one ciphertext, which makes it possible to set the key-value table as $\{(x_i, c_i)\}$. However, RLWE-PKE instantiation immediately confronts a difficulty; it cannot associate one ciphertext to each key $x_i$, because one RLWE ciphertext contains multiple messages.
+\subsection{\magenta{OKVS Decoding as a Matrix--Vector Product}}\label{subsec:overview-rlwe}
 
 \paragrap{Switching OKVS encoding and encryption}
-We resolve this issue by switching the order of OKVS encoding and encryption. Namely, we first OKVS-encode the key-value table $\{(x_i, \mathsf{IS})\}$, where all $x_i$ are assigned the same value ${\sf IS}$, to obtain $\vec{p}$, and then encrypt the vector $\vec p$. The ZCLZL construction is still valid despite this switching, since RLWE-PKE is well known to have an additive homomorphic property. More precisely, one can homomorphically perform OKVS decoding on $y$, equivalently, the inner-product computation $\langle \mathsf{row}(y), \vec{p} \rangle$ between some \emph{sparse vector} $\mathsf{row}(y)$ and $\vec{p}$. Here, $\mathsf{row}(y)\in\mathbb{F}^{m}$ denotes the sparse OKVS decoding row associated with $y$, satisfying $\mathsf{Decode}(y,\vec{p})=\langle\mathsf{row}(y),\vec{p}\rangle$. Therefore, one obtains the OKVS decoding result in the encrypted state.
+% The first obstacle is that \Cref{fig:zcl_pke_framework} implicitly assumes \magenta{that} one message corresponds to one ciphertext, which makes it possible to set the key-value table as $\{(x_i, c_i)\}$. RLWE-PKE cannot associate one ciphertext to each key $x_i$, because one RLWE ciphertext contains multiple messages.
+The first obstacle is that \Cref{fig:zcl_pke_framework} implicitly assumes \magenta{that} one message corresponds to one ciphertext, which makes it possible to set the key-value table as $\{(x_i, c_i)\}$. \magenta{With RLWE-PKE, however, one ciphertext holds $N$ messages, and assigning a whole ciphertext to each key $x_i$ would use only one of them.}
 
-In fact, this idea of switching the order of encoding and encryption had already been considered in \cite{ZCL+24}, but with ElGamal PKE. In that case, the homomorphic evaluation of $\langle \mathsf{row}(y), \vec{p} \rangle$ is very trivial. More specifically, writing $\mathsf{row}(y) = (r_i)$, we have
-\begin{equation}\label{eq:decodeinnerprod}
-\langle \mathsf{row}(y), \vec{p} \rangle = \sum_{r_i \neq 0} r_i \cdot p_i,
-\end{equation}
-and the sender can simply take the corresponding ElGamal ciphertext of each $p_i$ and multiply it by the coefficient $r_i$.
+This issue can be easily resolved by switching the order of OKVS encoding and encryption. 
+Namely, the receiver first OKVS-encodes the key-value table $\{(x_i, \mathsf{IS})\}$ into a vector $\vec p$ where all $x_i$ are assigned the same value ${\sf IS}$, and then \magenta{encrypts} the vector $\vec p$. Then the sender can homomorphically \magenta{decode} the OKVS for each $y\in Y$ by computing $\langle \mathsf{row}(y), \vec{p} \rangle$
+given the encrypted $\vec p$, where $\mathsf{row}(y)\in\mathbb{F}^{m}$ denotes the sparse OKVS decoding row associated with $y$.
 
-However, when encryption is performed with RLWE-PKE, $\vec{p}$ is encrypted in a batched sense. More precisely, writing $\vec{p} = (\vec{p}_1 \,\|\, \cdots \,\|\, \vec{p}_B)$ for $B = \lceil m / N \rceil$, each length-$N$ vector $\vec{p}_i$ is encrypted into a single ciphertext $c_i$. This is incompatible with the entry-wise computation used in ElGamal PKE.
+% In fact, the idea of switching the order of encoding and encryption had already been considered in \cite{ZCL+24}, but with ElGamal PKE. In that case, the homomorphic evaluation of $\langle \mathsf{row}(y), \vec{p} \rangle$ is very trivial: The sender can simply take the corresponding ElGamal ciphertext of each $p_i$ and multiply it by the coefficient $r_i$.
 
-
-\paragrap{OKVS decoding as a matrix--vector product}
-Therefore, the main technical problem is to compute the encrypted inner product~\eqref{eq:decodeinnerprod} where $\vec{p}$ is encrypted in a batched manner. For this, note that the sender after all needs to decode the OKVS \emph{for all} $y \in Y$. In this view, OKVS decoding actually corresponds to a matrix--vector product $\mat{M} \cdot \vec{p}$, where the row of $\mat{M}$ corresponding to $y$ is $\mathsf{row}(y)$ and $\vec{p}$ is the OKVS encoding vector. At this point, we focus on the random-band (RB) OKVS construction of~\cite{BPSY23},
-in which each query row is supported on $w$ consecutive columns starting at a random position. This structure allows efficient encoding by banded elimination, and decoding each query requires reading only the corresponding $w$ entries of the encoding vector.
-
-Considering that RLWE batching and slot-wise operations are particularly well suited for diagonal matrix--vector product~\cite{HS18,JVC18}, it is natural to realign the rows of $\mat{M}$ so that, with respect to their band starting positions, the matrix becomes (almost) diagonal; we can then formulate homomorphic OKVS decoding to a matrix--vector product where the matrix consists of consecutive diagonals.
-\magenta{The sender can realign the rows freely, because it generates them from its own set $Y$ and a realignment only changes the order of the results.}
-
-\subsection{Homomorphic RB Matrix-Vector Product}\label{subsec:overview-matvec}
-The diagonalized random band is more homomorphic-friendly, but two problems remain.
-\begin{itemize}
-    \item[(1)] Each row consists of a contiguous random band of length $w$. A naive matrix--vector product would therefore still be expensive, as it would require $w$ rotated copies of the encoding vector $\vec{p}$.
-    \item[(2)] In fact, a fully diagonalized matrix is rarely achievable, since the starting position of each random band is determined randomly from the underlying items in $Y$, which causes collisions between the starting positions with overwhelming probability. 
-\end{itemize}
-
-\paragrap{Random spaced bands}
-\magenta{We space} consecutive band entries by $N$, the number of slots in one ciphertext.
-We achieve this by permuting the columns of the RB matrix and the encoding vector $\vec p$, preserving the matrix--vector product.
-\magenta{We call the resulting matrix a \emph{random spaced band} (RSB) matrix.}
-\magenta{Since a column permutation is invertible, it also preserves the rank of the matrix. Consequently, the encoding failure probability and the parameters of the RB-OKVS~\cite{BPSY23} carry over to the permuted matrix without any new analysis, as shown in \Cref{lem:h-spacing-rank}.}
-
-In \Cref{fig:wRSB matrix2}(b), consider the main diagonal of an $N\times N$ block. 
-Its columns correspond to $N$ entries of $\vec p$, packed in order into one ciphertext, and its rows correspond to $N$ entries of the result. The diagonal coefficient in row $i$ lies in column $i$, so it multiplies the $i$th entry of this ciphertext block and contributes to the $i$th output. We therefore pack the diagonal coefficients in order into a plaintext. Slotwise multiplication places each product directly in its intended output slot. Adding these ciphertexts across the blocks in the same block row then sums their main-diagonal contributions without any rotation.
-
-\magenta{For simplicity, the description above treats the $N$ slots of a ciphertext as a single row. In the BGV scheme that we use, the slots are arranged as two rows of $N/2$ slots. The actual construction therefore spaces the bands by $N/2$, and its decoding uses a small number of rotations for each output ciphertext. More details can be found in \Cref{sec:rsb}.}
+\paragrap{\magenta{Decoding with batched ciphertexts}}
+\magenta{The second obstacle is that RLWE-PKE encrypts $\vec p$ in a batched manner, that is, one ciphertext holds $N$ entries of $\vec p$, so the inner product for each $y$ is no longer a simple entry-wise computation. Fortunately, the sender decodes the OKVS \emph{for all} $y \in Y$, so the decoding can be viewed as one matrix--vector product $\mat{M} \cdot \vec{p}$, where the row of $\mat{M}$ corresponding to $y$ is $\mathsf{row}(y)$.}
+Therefore, \magenta{the problem becomes the homomorphic multiplication of a plaintext matrix $\mat{M}$, derived from the underlying OKVS, and an RLWE-encrypted vector $\vec p$.}
 
 %%%%%%%%%%%%%%%%%%Figure%%%%%%%%%%%%%%%%%%%%%%%%%
-\begin{figure}[h]
+\begin{figure}[b]  % was [htbp]; [b] keeps this figure on the page of its first reference, so that the next figure* is not deferred
     \centering
     % 왼쪽 그림
     \begin{subfigure}[h]{0.23\textwidth}
         \centering
         \paperfigure[width=\textwidth]{images/RBmatrix3.jpg}
-        \caption{(Diagonalized) Random bands}
+        \caption{(Diagonalized) RB}
     \end{subfigure}
     \hfill
     % 오른쪽 그림
     \begin{subfigure}[h]{0.23\textwidth}
         \centering
         \paperfigure[width=\textwidth]{images/RSBmatrix3.jpg}
-        \caption{(Diagonalized) Random spaced bands}
+        \caption{(Diagonalized) RSB}
     \end{subfigure}
-    \caption{\magenta{A diagonalized RB matrix before and after its bands are spaced by $N$.}}
+    \caption{\magenta{An RB matrix vs.\ an RSB matrix.}}
     \label{fig:wRSB matrix2}
 \end{figure}
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{images/seq_overview.pdf}
+  \caption{\magenta{Rows with colliding starting positions, arranged (a) naively and (b) by their starting positions modulo $N$. Every band entry lies on the main diagonal of an $N\times N$ block. Each shaded block requires one multiplication, and $N$ consecutive rows that contain a shaded block give one output ciphertext.}}
+  \Description{On the left, a matrix with sixteen band rows and twenty-four columns in six blocks of four, and the list of the sixteen starting positions. In the first panel, twenty-four bins hold the starting positions as balls, one bin holds three and two bins hold two, and three square matrices hold the rows as diagonal bands. The four-by-four blocks that contain an entry are shaded, thirty in total in ten groups of four rows. In the second panel, four bins hold the balls in five levels, and each level is drawn as a matrix with four rows, with twenty-one shaded blocks in total. Every entry lies on the main diagonal of its block.}
+  \label{fig:seq-overview}
+\end{figure*}
+
+\subsection{Homomorphic RB Matrix--Vector Product}\label{subsec:overview-matvec}
+\paragrap{\magenta{Random-band OKVS instantiation}}
+Although matrix--vector multiplication is a well-known problem in HE~\cite{HS14,JVC18,BK23}, we can do much better by exploiting \magenta{two properties of our setting.}
+First, our matrix $\mat{M}$ is highly structured, since \magenta{each of its rows comes from the OKVS}. \magenta{More importantly,} \magenta{the sender, who performs the multiplication, can choose the order of the rows of $\mat{M}$ freely}, since \magenta{it} generates the rows from its own set $Y$ and a different order only changes the order of the results.
+Combining these two observations with the random-band (RB) OKVS~\cite{BPSY23}\magenta{,} in which each row consists of a short band of random entries at a random starting position, we obtain a structure very well suited for RLWE batching~\cite{HS14,JVC18}. More precisely, \magenta{when the sender sorts the} rows by their starting positions, $\mat{M}$ becomes (almost) diagonal, as in \Cref{fig:wRSB matrix2}(a).
+
+\magenta{For the diagonalized matrix of \Cref{fig:wRSB matrix2}(a), two issues of a different nature remain.}
+\begin{itemize}
+    \item[(1)] \magenta{The first concerns efficiency. Each row consists of a contiguous band of length $w$, so the diagonal method~\cite{HS14,JVC18} requires $w-1$ rotations of the encoding vector $\vec{p}$.}
+    \item[(2)] \magenta{The second concerns feasibility. Such a complete diagonal shape is rare, since the starting position of each row is determined randomly from the items in $Y$, and many rows share the same starting position with overwhelming probability.}
+\end{itemize}
+
+\paragrap{Random spaced bands}
+To address the first issue, \magenta{we remove these rotations by spacing the band entries} by $N$, the number of slots in one ciphertext,
+\magenta{and call the resulting matrix} a \emph{random spaced band} (RSB) matrix.
+One can see that this spacing \magenta{places} every band entry \magenta{on} the main diagonal of an $N\times N$ block, as in \Cref{fig:wRSB matrix2}(b), \magenta{so that} one slot-wise multiplication for each block and additions compute the product without any rotation.
+
+Furthermore, such $N$-spacing can be represented by multiplying \magenta{the RB matrix by a} column permutation matrix. This automatically ensures \magenta{that} RSB matrices preserve the properties of RB \magenta{matrices}; specifically, the encoding/decoding efficiency, the parameter choice methodology, and failure probability analysis of the RB-OKVS~\cite{BPSY23} carry over to RSB matrices.
+
+\begin{remark}
+\magenta{The description above assumes $N$-spacing for simplicity, but the BGV slots that we use are arranged as two rows of $H:=N/2$ slots, so the actual construction spaces the bands by $H$, and its decoding uses a small number of rotations for each output ciphertext. More details can be found in \Cref{sec:rsb}.}
+\end{remark}
+
 \paragrap{Matrix sequencing to handle collisions}
-It remains to address the second issue, namely collisions between band starting positions. The most naive fix would be to build multiple $m \times m$ diagonalized matrices and distribute colliding rows across them. However, it can be easily argued that the number of $m \times m$ matrices obtained in this way is $O(\log n)$~\cite{RS98}, which results in up to $O(\log n)$ multiplications of RSB matrix and OKVS encoding vector.\footnote{For $m = O(n)$, the maximum number of rows that share the same starting position is $O(\log n)$ with high probability by \cite{RS98}.}
+% It remains to address the second issue, namely collisions between band starting positions. The most naive fix would be to build multiple $m \times m$ diagonalized matrices and distribute colliding rows across them\magenta{, as in \Cref{fig:seq-overview}(a)}. However, it can be easily argued that the number of $m \times m$ matrices obtained in this way is $O(\log n)$~\cite{RS98}, which results in up to $O(\log n)$ multiplications of RSB matrix and OKVS encoding vector; for $m = O(n)$, the maximum number of rows that share the same starting position is $O(\log n)$ with high probability by \cite{RS98}.
+It remains to address the second issue, namely collisions between band starting positions. The most naive fix would be to build multiple $m \times m$ diagonalized matrices and distribute colliding rows across them\magenta{, as in \Cref{fig:seq-overview}(a)}. However, \magenta{the number of such matrices is the maximum number of rows that share a starting position, which is $O(\log n)$ with high probability for $n$ rows and $m=O(n)$~\cite{RS98}.}
 
-We actually propose a more efficient method by utilizing the RSB matrix structure. Observe that if two rows have the same starting position {\em modulo \magenta{$N$}}, then their bands lie on the same diagonal within an \magenta{$N \times N$ block} after diagonalization. Motivated by this observation, we design a procedure that packs the rows according to their {\em modulo \magenta{$N$}} starting positions to construct multiple $N \times m$ matrices in a diagonal-block shape.
-We achieve only a constant-factor computational overhead compared to the ideally diagonalizable case that involves only one $m\times m$ matrix--vector product.
-
-
-% \subsection{\texorpdfstring{\magenta{Fixing the Number of Layers}}{Fixing the Number of Layers}}
-% The random-spaced-band transformation and matrix sequencing described above enable an efficient homomorphic evaluation of $\mat M\vec p$. In other words, they provide an RLWE-based realization of the encrypted OKVS decoding step 3 in \Cref{fig:zcl_pke_framework}. However, sequencing introduces a new security issue absent from the entry-wise ElGamal instantiation, which must be resolved to complete the ssPMT construction.
-\paragrap{\magenta{Hiding the number of matrices}}
-The query matrix $\mat M$, whose rows are generated from the sender's input $Y$, is partitioned by \magenta{sequencing into $N\times m$ matrices}.
-Homomorphic decoding consequently produces one RLWE ciphertext for each \magenta{matrix}.
-Since the collision pattern of the query-row starting positions depends on $Y$, \magenta{the number of matrices that the queries require also depends} on the sender's input. Therefore, returning exactly \magenta{this number of} ciphertexts would reveal a function of $Y$ through the response length. 
-
-\magenta{We therefore fix the number of matrices by public parameters.}\footnote{This follows the same high-level rationale as cuckoo-hashing-based protocols that choose a fixed public capacity so that the hashing overflow probability is below $2^{-40}$.}
-\magenta{The sender always returns one ciphertext for each matrix, and it fails to place all queries only with probability at most $2^{-40}$. More details can be found in \Cref{subsec:sequencing}.}
+% We propose a more novel method by utilizing the RSB matrix structure. Observe that if two rows have the same starting position {\em modulo \magenta{$N$}}, then their bands lie on the same diagonal within an \magenta{$N \times N$ block} after diagonalization. Motivated by this observation, we design a procedure that packs the rows according to their {\em modulo \magenta{$N$}} starting positions to construct multiple $N \times m$ matrices in a diagonal-block shape\magenta{, as in \Cref{fig:seq-overview}(b)}.
+We propose a \magenta{different method that uses} the RSB matrix structure. \magenta{Observe that a row with starting position $c$ can be placed at row $c \bmod N$ of an $N \times m$ matrix, and its band still lies on the main diagonals of the $N \times N$ blocks. We therefore pack the rows into $N \times m$ matrices according to their starting positions {\em modulo $N$}, so that only the rows with the same starting position modulo $N$ go to different matrices, as in \Cref{fig:seq-overview}(b).}
+\magenta{However, each such matrix may contain rows that start in every block. \Cref{subsec:sequencing} therefore refines the arrangement so that each matrix involves only a few blocks, and the resulting procedure has} only a constant-factor computational overhead compared to the ideally diagonalizable case that involves only one $m\times m$ matrix--vector product.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Preliminaries}\label{sec:prelim}
@@ -599,7 +591,7 @@ For an input size $n$ and expansion ratio $\varepsilon$ of $m\approx(1+\varepsil
 The details of the $(\varepsilon,w)$ parameter-selection methodology of~\cite{BPSY23} can be found in \Cref{sec:OKVS experiment}.
 
 \begin{remark}
-    Since our protocol never uses the obliviousness, what we actually need is a plain key-value store (KVS). However, dropping the obliviousness offers little efficiency gain in RB-OKVS constructions.
+    Since our protocol never uses the obliviousness, what we actually need is a plain key-value store (KVS). However, dropping the obliviousness offers little efficiency gain in RB-OKVS constructions~\cite{RS21,BPSY23}, so we do not bother distinguish them.
 \end{remark}
 
 
@@ -611,7 +603,7 @@ The details of the $(\varepsilon,w)$ parameter-selection methodology of~\cite{BP
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%Sec PSO%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{\texorpdfstring{\magenta{Clarifying the ssPMT Functionality}}{Clarifying the ssPMT Functionality}}\label{sec:pso}\label{subsec:pso}\label{sec:framework}
-\magenta{Recall that in an ssPMT, the sender holds a set $Y=\{y_1,\dots,y_{n_y}\}$, the receiver holds a set $X$, and for each $y_j$ the two parties obtain XOR shares of the membership bit $b_j=\mathbf{1}(y_j\in X)$. The PSO literature contains three related notions of ssPMT, which differ in the order of these shares, as \Cref{fig:output-order} compares.
+\magenta{A high-level notion of ssPMT is as follows: the sender holds a set $Y=\{y_1,\dots,y_{n_y}\}$, the receiver holds a set $X$, and for each $y_j$ the two parties obtain XOR shares of the membership bit $b_j=\mathbf{1}(y_j\in X)$. However, the PSO literature presents three following definitions, which differ in the order of these shares, as \Cref{fig:output-order} shows:
 \begin{itemize}
 \item The ssPMT of \cite{LG23,HWY+26} outputs the shares in the order of the sender's input (\Cref{fig:output-order}(a)).
 \item The permuted-batch ssPMT (pbssPMT) of \cite{WCS+26} outputs them under a secret permutation chosen by the sender (\Cref{fig:output-order}(b)). %Here ``batch'' refers to the batch ssPMT of \cite{DZBC25}, which tests one element against one set in each bin.
@@ -714,22 +706,21 @@ Throughout this section, we assume that the OKVS encoding length $m$ is a multip
 
 \subsection{Random Spaced Band}\label{subsec:spacing}
 All prior OKVS-related matrix proposals~\cite{PRTY20,GPR+21,RR22,BPSY23} come with a delicate analysis of encoding/decoding efficiency and failure probability, which is usually the hardest part of proposing a new OKVS construction. 
-% RB OKVS는 효율적인 인코딩 및 full rank 분석 등이 잘 되어 있으나 각 key 값에 따라 랜덤하게 시작점이 결정되는 continous한 RB 행렬 특성상 배칭에 친화적이지 않으며, 배칭 친화적인 RLWE 슬롯을 고려한 대각 OKVS 행렬 꼴이어야한다.
-% 즉, \cite{BPSY23}과 같이 full rank, Decode correctness를 만족함과 동시에 동형연산에 최적화된 대각행렬꼴을 만족하는 \emph{random spaced band} (RSB) matrix by permuting the columns of an RB matrix에 대한 설명은 as follows.
+Our new variant \emph{random spaced band} (RSB) matrix is therefore defined as a fixed column permutation of an RB matrix~\cite{BPSY23},
+where the permutation facilitates diagonal packing for RLWE-based homomorphic evaluation while preserving the rank, decoding correctness, and encoding efficiency of the underlying RB-OKVS.
 
-Among these, RB-OKVS~\cite{BPSY23} admit efficient encoding and have well-understood full-rank probabilities. However, their contiguous bands with key-dependent starting positions can require many rotations for \magenta{SIMD-aware} homomorphic decoding.
-We therefore introduce the \emph{random spaced band} (RSB) matrix as a fixed column-wise permutation of a random-band matrix, where the permutation.
-The permutation facilitates diagonal packing for RLWE-based homomorphic evaluation while preserving the rank, decoding correctness, and encoding efficiency of the underlying RB-OKVS.
+% Among these, RB-OKVS~\cite{BPSY23} admit efficient encoding and have well-understood full-rank probabilities. However, their contiguous bands with requires many rotations to homomorphically decode.
+% We therefore introduce the \emph{random spaced band} (RSB) matrix as a fixed column-wise permutation of a random-band matrix, where the permutation facilitates diagonal packing for RLWE-based homomorphic evaluation while preserving the rank, decoding correctness, and encoding efficiency of the underlying RB-OKVS.
 
 \paragrap{Definition of RSB matrix family}
-For a given spacing size $H$, $H$-spacing idea distributes consecutive band entries
+For a given spacing size $H$ \magenta{and $b := m/H$}, $H$-spacing idea distributes consecutive band entries
 across blocks of $H$ columns, starting with the following column remapping:
 {\color{blue}
 \begin{equation}\label{eq:spacing_idea}
 0\mapsto 0,\quad 1\mapsto H,\quad 2\mapsto 2H,\quad\ldots,\quad b-1\mapsto (b-1)H.
 \end{equation}}
 
-To extend the idea in \Cref{eq:spacing_idea} to a column-wise bijection, we consider each column index $i \in [m]$ in its unique representation $i = (i_s - 1)\cdot b + i_b$ where $i_s \in [H],~ i_b \in [b]$ and $b := m/H$, and define a column-index permutation
+To extend the idea in \Cref{eq:spacing_idea} to a column-wise bijection, we consider each column index $i \in [m]$ in its unique representation $i = \magenta{i_s}\cdot b + i_b$ where $i_s \in [H]$ \magenta{and} $i_b \in [b]$, and define a column-index permutation
 $\pi_H : [m] \rightarrow [m]$ by 
 $$ 
 \pi_H(i_s b+i_b)
@@ -739,7 +730,7 @@ Here, $i_b$ determines the destination block of $H$ columns, and $i_s$ determine
 Each pair $(i_s,i_b)$ maps to a distinct column, so $\pi_H$ is a permutation.
 
 We define the RSB matrix family as the image of the RB matrix family under this fixed column permutation.
-Given an RB matrix $\mat A \in \F^{n\times m}$, its RSB matrix is $\mat B := \mat A\cdot\mat C_H$, where
+Given an RB matrix $\magenta{\mat M} \in \F^{n\times m}$, its RSB matrix is $\magenta{\widehat{\mat M} := \mat M}\cdot\mat C_H$, where
 $\mat C_H \in \{0,1\}^{m\times m}$ is defined by
 \begin{equation}\label{eq:H_perm_mat}
   \mat C_H[i][j] =
@@ -748,11 +739,11 @@ $\mat C_H \in \{0,1\}^{m\times m}$ is defined by
     0 & \text{otherwise.}
   \end{cases}
 \end{equation}
-Thus, column $i$ of $\mat A$ becomes column $\pi_H(i)$ of
-$\mat B$.
+Thus, column $i$ of $\magenta{\mat M}$ becomes column $\pi_H(i)$ of
+$\magenta{\widehat{\mat M}}$.
 RSB matrix generation and OKVS encoding can reuse the existing methods for RB matrices~\cite{BPSY23} together with this fixed permutation, as in \Cref{alg:genmat}.
 
-\begin{algorithm}[t]
+\begin{algorithm}[htbp]
 \caption{RSB-OKVS.GenMat}\label{alg:genmat}
 {\color{magenta}
 \begin{algorithmic}[1]
@@ -783,13 +774,6 @@ RSB matrix generation and OKVS encoding can reuse the existing methods for RB ma
 % \end{algorithm}
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-\paragrap{\magenta{Wrap-around of a spaced band}}
-% \magenta{The column permutation $\pi_H$ maps consecutive band entries to consecutive blocks at the same position within the block. After diagonalization, these entries therefore lie on the main diagonals of their $H\times H$ blocks.} % 이 문장은 앞에서 당연하게 받아들이고 올텐데 설명이 없어도 될거같아.
-\magenta{A minor complication arises when the band wraps from the last block of $H$ columns to the first. The entries after the wrap then lie one position to the right of the main diagonals of their $H\times H$ blocks.}
-\magenta{Each of these shifted entries needs the encoding value one slot to the right of its output position, so slotwise multiplication with the given ciphertexts does not place its product in the intended output slot.} 
-\magenta{The sender can then align these products by one homomorphic rotation.}
-\magenta{Note that this explains why the spacing is $H = N/2$ rather than $N$: With $N$-spacing $N$, the required shift acts across all $N$ slots and moves the first entry of each row to the last slot of the other row. However, the BGV scheme supports only rotations within each row of $N/2$ slots, so this shift is cumbersome. With the spacing $H$, the shift stays within each row, and one column rotation performs it.}
-
 %%%%%%%%%%%%%%%%%%%%%Fig%%%%%%%%%%%%%%%%%%%%%
 
 
@@ -797,10 +781,10 @@ RSB matrix generation and OKVS encoding can reuse the existing methods for RB ma
 
 
 %%%%%%%%%%%%%%%%%%%Algorithm%%%%%%%%%%%%%%%%%%%%
-\paragrap{OKVS Encoding}
+\paragrap{RSB-OKVS Encoding}
 Using \Cref{eq:H_perm_mat}, we present the RSB-OKVS encoding algorithm in \Cref{alg:encode}.
 %%%%%%%%%%%%%%%Encode%%%%%%%%%%%%%%%%%
-\begin{algorithm}[t]
+\begin{algorithm}[htbp]
 \caption{RSB-OKVS.Encode}\label{alg:encode}
 {\color{blue}\hypersetup{citecolor=blue}
 \begin{algorithmic}[1]
@@ -821,6 +805,23 @@ Using \Cref{eq:H_perm_mat}, we present the RSB-OKVS encoding algorithm in \Cref{
 Since $\mat C_H$ is invertible, $\mat M$ and $\mat M\mat C_H$ have the same rank and hence the same probability of full row rank. For every RB query row $\vec r$, the spaced row and encoding give $(\vec r\mat C_H)(\mat C_H^{-1}\vec p)=\vec r\vec p$, so decoding returns the same value. Finally, the fixed public coordinate permutation $\vec p\mapsto\mat C_H^{-1}\vec p$ preserves indistinguishability and maps a uniform encoding to a uniform encoding. Thus RSB-OKVS inherits the obliviousness guarantee of the underlying RB-OKVS.
 \end{remark}
 
+\paragrap{\magenta{Wrap-around of a spaced band}}
+% \magenta{Applying $C_H$ introduces a minor complication when the band wraps from the last block of $H$ columns to the first. The entries after the wrap then lie one position to the right within their blocks.}
+\magenta{Applying $\mat C_H$ introduces a minor complication when a spaced band wraps from the last block of $H$ columns to the first. The entries after the wrap then lie one position to the right within their blocks.}
+% \magenta{이로 인해 the sender가 이후 RSB matrix와 encrypted KVS encoding을 곱할 때 조금의 rotation은 필요해지게 된다: start 위치로 diagonalize 한다해도 뒤따라오는 band elements들이 밀리게 되기 때문, as illustrated in \Cref{fig:rsb_h_shift}.}
+% \magenta{Consequently, the sender needs a small number of homomorphic rotations when it later multiplies the RSB matrix by the encrypted encoding. Even if the rows are diagonalized by their starting entries, the band entries after the wrap are shifted, as illustrated in \Cref{fig:rsb_h_shift}.}
+\magenta{Consequently, these entries leave the main diagonals of their blocks even if the rows are diagonalized by their starting entries, as illustrated in \Cref{fig:rsb_h_shift}. The sender therefore needs a small number of homomorphic rotations when it later multiplies the RSB matrix by the encrypted encoding.}
+% \magenta{Note that this explains why the spacing is $H = N/2$ rather than $N$: With $N$-spacing $N$, the required shift acts across all $N$ slots and moves the first entry of each row to the last slot of the other row. However, the BGV scheme supports only rotations within each row of $N/2$ slots, so this shift is cumbersome. With the spacing $H$, the shift stays within each row, and one column rotation performs it.}
+\magenta{Note that this explains why the spacing is $H = N/2$ rather than $N$. The BGV scheme supports rotations only within each row of $N/2$ slots, so one column rotation performs this shift with spacing $H$ but not with spacing $N$.}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\linewidth]{images/rsb_wrap.pdf}
+  \caption{\magenta{Spaced bands without and with a wrap.}}
+  \Description{Two rows of sixteen cells in four blocks. In the first row, the three entries of the band lie at the same position of blocks 0, 1, and 2. In the second row, the band starts in block 2 and its last entry wraps to block 0, one position to the right of the position of the starting entry. Below, a matrix with four rows has its four starting entries on the main diagonal of block 2 and the next entries on the main diagonal of block 3. The entries after the wrap lie one position to the right of the main diagonal of block 0.}
+  \label{fig:rsb_h_shift}
+\end{figure}
+
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Sequencing}\label{subsec:sequencing}
@@ -829,15 +830,29 @@ Since $\mat C_H$ is invertible, $\mat M$ and $\mat M\mat C_H$ have the same rank
 However, distinct keys may have the same starting position
 under $\mathsf{H}_1$, and the column permutation $\pi_H$
 preserves such collisions.
-\magenta{Recall from \Cref{subsec:overview-matvec} that the naive solution, which scatters the colliding rows over several $m\times m$ matrices, requires $O(\log n)$ matrix--vector products~\cite{RS98} and leaves most rows empty.
-Since the starting positions are independent and uniformly random, this is a balls-into-bins problem: the $n$ rows are balls thrown into $m$ bins, one for each starting column, and the number of matrices is the maximum load of a bin, as illustrated in \Cref{fig:seq-bins}(a).}
+\magenta{Recall from \Cref{subsec:overview-matvec} that the naive solution, which scatters the colliding rows over several $m\times m$ matrices, requires $O(\log n)$ matrices~\cite{RS98}.
+Since the starting positions are independent and uniformly random, this is a balls-into-bins problem: the $n$ rows are balls thrown into $m$ bins, one for each starting column, and the number of matrices is the maximum load of a bin, as illustrated in \Cref{fig:seq-overview}(a).
+Although the later matrices are sparse, a block of $N$ consecutive rows requires one output ciphertext as soon as one of its rows is occupied.}
 Thus, we devise another assignment of the rows, which we call \emph{sequencing}. 
 
+% ---- previous figure of Section 5.2 (seq_bins_wide.pdf), commented out on 2026-12-11 ----
+% \begin{figure*}[t]
+%   \centering
+%   \includegraphics[width=\textwidth]{images/seq_bins_wide.pdf}
+%   \caption{\magenta{Sequencing as a balls-into-bins problem: rows are balls, and a layer takes at most one ball from each bin. The number in a ball is its starting block.}}
+%   \Description{Four panels for twelve rows. In the first, twenty-four bins in six blocks hold the rows, and one bin holds three. In the second, four bins hold the same rows in five layers whose rows start in up to five blocks. In the third, six layers each hold rows of two neighbouring blocks. In the fourth, three such layers hold nine rows, and one additional layer holds the other three, one of which has moved to the neighbouring bin.}
+%   \label{fig:seq-bins}
+% \end{figure*}
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=\textwidth]{images/seq_bins_wide.pdf}
-  \caption{\magenta{Sequencing as a balls-into-bins problem: rows are balls, and a layer takes at most one ball from each bin. The number in a ball is its starting block.}}
-  \Description{Four panels for twelve rows. In the first, twenty-four bins in six blocks hold the rows, and one bin holds three. In the second, four bins hold the same rows in five layers whose rows start in up to five blocks. In the third, six layers each hold rows of two neighbouring blocks. In the fourth, three such layers hold nine rows, and one additional layer holds the other three, one of which has moved to the neighbouring bin.}
+  % \includegraphics[width=\textwidth]{images/seq_matrices.pdf}
+  % \includegraphics[width=0.8\textwidth]{images/seq_tiers.pdf}
+  \includegraphics[width=\textwidth]{images/seq_ideas.pdf}
+  % \caption{\magenta{Sequencing as a balls-into-bins problem, together with the matrices that each assignment produces. Rows are balls, and the number in a ball is its starting block.}}
+  % \caption{\magenta{Windowing and two-tier sequencing for the rows of \Cref{fig:seq-overview}. Rows are balls, and the number in a ball is its starting block.}}
+  \caption{\magenta{The three ideas of the sequencing. The number in a ball is the starting position of the row.}}
+  % \Description{Twelve band rows of a matrix with twenty-four columns in six blocks. In the first panel, twenty-four bins hold the rows, one bin holds three, and three square matrices hold the rows on diagonals, two of them almost empty. In the second panel, four bins hold the rows in five layers, each drawn as a matrix with four rows. In the third panel, six layers each hold rows that start in a window of two blocks. In the fourth panel, three windowed layers hold nine rows, and one overflow layer holds the other three, one of which has moved to the neighbouring bin and lies one position off the diagonals. The starting entry of each band is red and the other entries are blue.}
+  \Description{Twelve band rows of a matrix with twenty-four columns in six blocks, and the list of their starting positions. In the first panel, four bins hold the rows in five layers, each drawn as a matrix with four rows. In the second panel, six layers each hold rows that start in a window of two blocks. In the third panel, three windowed layers hold eight rows, and one overflow layer holds the other four, one of which has moved to the neighbouring bin and lies one position off the diagonals. The starting entry of each band is a filled circle and the other entries are open circles.}
   \label{fig:seq-bins}
 \end{figure*}
 
@@ -846,14 +861,14 @@ Thus, we devise another assignment of the rows, which we call \emph{sequencing}.
 More precisely, recall that $c_i$ is the starting column of row $i$ of $\widehat{\mat M}$. We call $g_i=\lfloor c_i/H\rfloor$ its \emph{starting block} and $\tau_i=c_i\bmod H$ its \emph{within-block slot}.} 
 The key observation is \magenta{that placing row $i$ at row $\tau_i$ of an $H\times m$ matrix puts its band start on the main diagonal of an $H\times H$ block.
 Thanks to the $H$-spacing, this makes the whole band lie on the main diagonals of the $H\times H$ blocks, so that the product is computed by SIMD multiplications. At the same time, the $H\times m$ matrices arranged in this way hold the rows far more compactly than the $m\times m$ matrices.
-In terms of balls and bins, the $n$ balls are now thrown into only $H$ bins, one for each within-block slot, and a layer takes at most one ball from each bin. The number of layers is therefore the maximum load of a bin, as illustrated in \Cref{fig:seq-bins}(b).}
+In terms of balls and bins, the $n$ balls are now thrown into only $H$ bins, one for each within-block slot, and a layer takes at most one ball from each bin. The number of layers is therefore the maximum load of a bin, as illustrated in \Cref{fig:seq-bins}(a).}
 
 \paragrap{Idea 2: \magenta{Windowing}}
 \magenta{The modulo $H$ row arrangement above gives more compact matrices, but each $H\times m$ matrix--vector product can still be expensive, because the number of plaintext--ciphertext multiplications for each layer is proportional to the number of nonzero $H\times H$ (diagonal) blocks. 
 More precisely, a row whose band starts in block $g$ involves the $w$ consecutive blocks from $g$ on, so a layer whose rows start in arbitrary blocks may involve all $b=m/H$ blocks.
 We therefore restrict a layer to a window of at most $\zeta$ consecutive blocks, so that the layer accepts only the queries whose starting block lies in its window.
 Such a layer} involves at most $w+\zeta-1$ input blocks.
-\magenta{In terms of balls and bins, a layer now accepts only the balls whose starting blocks lie in its window. Some positions of a layer therefore stay empty, and more layers are needed, as illustrated in \Cref{fig:seq-bins}(c).}
+\magenta{In terms of balls and bins, a layer now accepts only the balls whose starting blocks lie in its window. Some positions of a layer therefore stay empty, and more layers are needed, as illustrated in \Cref{fig:seq-bins}(b).}
 % \magenta{A larger $\zeta$ lets more queries fit in a layer} but may increase the number of input ciphertexts involved in each layer. 
 
 \paragrap{\magenta{Idea 3: Two-tier sequencing}}
@@ -863,112 +878,70 @@ Recall that, regardless of windowing, the number of layers is at least the maxim
 \magenta{We therefore fix in advance the number of layers to which the windowing applies, at a value slightly larger than $n/H$, and then place the balls that do not fit into them in a few additional layers.}  
 \magenta{We call the former \emph{windowed layers} and the latter \emph{overflow layers}.\footnote{This is similar to the stash of cuckoo hashing, which stores the items that the hashing procedure fails to place~\cite{PSTY19}.}}
 \magenta{The windowed layers hold almost all balls at the low cost of the windowing. The overflow layers only hold the few remaining balls, which are unevenly distributed over the bins and scattered over all blocks.
-An overflow layer therefore has no window, and a ball may move to a bin up to a fixed number $D$ of bins away, so that the excess of a heavily loaded bin is spread over its neighbouring bins, as illustrated in \Cref{fig:seq-bins}(d).
-A ball moved by $d$ bins costs $d$ homomorphic rotations.} 
+An overflow layer therefore has no window, and a ball may move to a bin up to a fixed number $D$ of bins away, so that the excess of a heavily loaded bin is spread over its neighbouring bins, as illustrated in \Cref{fig:seq-bins}(c).
+A ball moved by $d$ bins costs $d$ homomorphic rotations.}
 
-% \paragrap{\magenta{Two layers per ciphertext}}
-% \magenta{The description above treats each layer separately. However, a ciphertext has $N=2H$ slots, so the sender evaluates two layers in one ciphertext.
-% The sequencing therefore handles the layers in pairs. More precisely, the two layers of a ciphertext share one window, because the multiplications are counted per ciphertext.}
-% \magenta{\Cref{app:twotier} gives the complete procedure, 다른 details들을 포함하여}
-\paragrap{\magenta{Remaining details}}
-\magenta{The description above treats each layer separately. However, a ciphertext has $N=2H$ slots, so the sender evaluates two layers in one ciphertext, and the two layers share one window.
-\Cref{app:twotier} gives the complete procedure, including the windows, the bound on the shifts, and the number of ciphertexts.}
-% We denote by $T_{\rm win}$ and $T_{\rm ov}$ the numbers of ciphertexts that hold windowed layers and overflow layers.
+\paragrap{\magenta{Effect of each idea}}
+\magenta{\Cref{tab:ideas} compares the arrangements for $n=2^{20}$. Idea 1 reduces the number of ciphertexts but not the number of multiplications. Idea 2 reduces the multiplications and requires more ciphertexts, and Idea 3 reduces the ciphertexts again while it increases the multiplications only moderately.
+\Cref{app:twotier} gives the complete procedure, including the windows and the bound on the shifts.}
+
+% Numbers of tab:ideas: docs/ideas_table/bound.py (ciphertexts for failure probability 2^-40) and docs/ideas_table/sim.py (multiplications on random instances, 3 seeds: naive 62.5k-63.7k, Idea 1 67.1k-68.7k, Ideas 1-2 at T=244 15.3k-15.4k, Ideas 1-3 17.7k-18.6k). Simulation, not yet checked against the C++ implementation.
+\begin{table}[t]
+\centering
+\color{magenta}
+\captionsetup{font+={color=magenta}}
+\caption{Effect of each idea for $n=2^{20}$ and $N=2^{13}$. The number of ciphertexts is the public value for which the arrangement fails with probability at most $2^{-40}$. The plaintext--ciphertext multiplications are counted on a random instance.}
+\label{tab:ideas}
+\small
+\begin{tabular}{l|rr}
+\toprule
+Arrangement & Ciphertexts & Multiplications\\
+\midrule
+Naive & $3264$ & $\approx 63{,}000$\\
+Idea 1 & $199$ & $\approx 68{,}000$\\
+Ideas 1 and 2 & $244$ & $\approx 15{,}000$\\
+Ideas 1, 2, and 3 & $147$ & $\approx 18{,}000$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% \paragrap{\magenta{Remaining details}}
+% \magenta{The description above treats each layer separately. However, a ciphertext has $N=2H$ slots, so the sender evaluates two layers in one ciphertext, and the two layers share one window.
+% \Cref{app:twotier} gives the complete procedure, including the windows, the bound on the shifts, and the number of ciphertexts.}
+% \paragrap{\magenta{Two layers in one ciphertext}}
+% \magenta{The description above treats each layer separately. However, the slots of a BGV ciphertext form two rows of $H$ slots, and a layer fills one row with its $H$ results, so each output ciphertext of the homomorphic decoding in \Cref{subsec:decode} holds two layers.
+% These two layers share one window, because the multiplications for an output ciphertext involve every input block that either of its layers involves.
+% We denote the number of output ciphertexts by $T$, which is fixed in advance by the public parameters of the sequencing.
+% \Cref{app:twotier} gives the complete procedure, including the windows, the bound on the shifts, and the choice of $T$.}
 
 % \magenta{The sender returns $T=T_{\rm win}+T_{\rm ov}$ ciphertexts, and $T$ does not depend on the queries. It aborts if the rows do not fit into these layers. \Cref{app:twotier} gives the complete procedure and shows that $T=O(n/N+\lambda_{\rm seq}+\log N)$ ciphertexts suffice for an abort probability of at most $2^{-\lambda_{\rm seq}}$. For example, for $n=2^{20}$, $N=2^{13}$, and an abort probability of $2^{-40}$, $T=147$ ciphertexts suffice, which is close to $n/N=128$. Without overflow layers, the maximum bin load alone would require about $198$ ciphertexts.}
 
 \begingroup
 \color{blue}
 \hypersetup{linkcolor=blue}
-\subsection{\texorpdfstring{\magenta{SIMD-aware}}{SIMD-aware} Homomorphic Decoding}\label{subsec:decode} \kwag{검토 및 수정 예정}
+\subsection{\texorpdfstring{\magenta{SIMD-aware}}{SIMD-aware} Homomorphic Decoding}\label{subsec:decode}
+% Sequencing이 끝나고 나온 layer matrix의 개수를 L이라 하자.
+% \magenta{Thanks to sequencing, the homomorphic RSB-OKVS decoding reduces to multiply each $H\times m$ sized layer matrix, by the encrypted OKVS encoding $\mathbf p$. 
+% A ciphertext holds two layers, so for $\mu\in[T]$ we let $\widetilde M_\mu\in\F^{N\times m}$ denote the matrix that stacks the two layers of output ciphertext $\mu$, where $T$ is the number of output ciphertexts. The receiver encrypts $\mathbf p$ into $B=m/N$ ciphertexts $C_0,\ldots,C_{B-1}$, each of which holds $N$ consecutive entries of $\mathbf p$, and the sender computes each product $\widetilde M_\mu\mathbf p$ in a single output ciphertext $C_\mu^*$.}
+% 나는 
+% \magenta{Thanks to sequencing, the homomorphic RSB-OKVS decoding reduces to multiplying each $H\times m$ layer matrix by the encrypted OKVS encoding $\mathbf p$. Recall that each of the $T$ output ciphertexts holds two layers. For $\mu\in[T]$, we let $\widetilde M_\mu\in\F^{N\times m}$ denote the matrix that stacks the two layers of ciphertext $\mu$. The receiver encrypts $\mathbf p$ into $B=m/N$ ciphertexts $C_0,\ldots,C_{B-1}$, each of which holds $N$ consecutive entries of $\mathbf p$, and the sender computes each product $\widetilde M_\mu\mathbf p$ in a single output ciphertext $C_\mu^*$.}
+% \magenta{This is a matrix--vector product with a plaintext matrix over ciphertexts whose slots form two rows of $N/2$ slots and rotate only within each row. For this problem, the diagonal method~\cite{HS14} and its adaptations to the two-row slot array~\cite{JVC18,BK23} have a cost proportional to the number of nonzero diagonals. Let $R$ be the smallest integer such that the nonzero entries of $\widetilde M_\mu$ lie on the main diagonals of its $H\times H$ blocks and on their first $R$ upper diagonals. The sender computes}%
+\magenta{Thanks to the RSB structure and the sequencing, the homomorphic decoding reduces to multiplying $H\times m$ layer matrices by the encrypted OKVS encoding $\mathbf p$. Furthermore, a windowed layer has at most $w+\zeta-1$ nonzero $H\times H$ blocks, each of which is (almost) diagonal. Consequently, the matrix--vector product requires essentially one slot-wise multiplication for each nonzero block.}
 
-We now describe how to perform \magenta{SIMD-aware} OKVS decoding
-on an encrypted encoding vector using the sequenced matrices.
-First, we partition the spaced encoding $\mathbf p$ obtained from
-\Cref{alg:encode} into $b=m/H$ consecutive blocks
-$P_0,\ldots,P_{b-1}\in\mathbb F_p^H$.
-Since each RLWE ciphertext accommodates two rows of
-$H=N/2$ slots, we encrypt $\mathbf p$ into $B=m/N$
-ciphertexts
-\[
-    C_t=\mathsf{RLWE.Enc}(P_{2t}\Vert P_{2t+1}),
-    \qquad 0\le t<B.
-\]
-{\sloppy
-Given these ciphertexts $\mathcal C=(C_t)_{t\in[B]}$
-and query keys $K$, $\mathsf{HomDecode}$ generates the
-corresponding RSB matrix and sequences its rows into
-\magenta{layers. Let $T$ denote the number of ciphertexts that the sender returns, which is fixed by the public parameters of the sequencing. For $\mu\in[T]$, let $\widetilde M_\mu\in\F^{N\times m}$ denote the matrix that stacks the two layers of ciphertext $\mu$.}
-Our goal is to homomorphically compute each matrix--vector
-product $\widetilde M_\mu\mathbf p$ in a single output
-ciphertext $C_\mu^*$.\par} 
+\magenta{One subtle detail due to the BGV slot layout remains. A BGV ciphertext has $N=2H$ slots arranged as two rows of $H$ slots, and its native slot operations are the rotation $\rho$ within each row and the swap $\sigma$ of the two rows. The sender should therefore multiply two layer matrices at a time and align the slots with $\rho$ and $\sigma$. Fortunately, general matrix--vector products face the same layout, and the diagonal method~\cite{HS14} with its two-row variants~\cite{JVC18,BK23} applies to our matrices directly. We describe it below in our notation.}
 
-\begingroup\color{black}
-% \paragrap{The rule of spacing and packing for BGV}
-% We construct the spacing of the RB matrix and pack its diagonals to match the two rotations supported by BGV encryption.
-% 
-% \begin{enumerate}
-%     \item We permute the columns of the RB matrix using $H=N/2$ as the spacing to obtain the RSB matrix. We reorder $\vec{p}$ to match and pack each group of $N$ entries into one ciphertext, with the first $H$ entries in the top row and the next $H$ in the bottom row. As shown in \Cref{fig:rsb-block-packing}, each
-%     $N\times N$ part of the matrix consists of four $H\times H$ blocks, with entries on the main or shifted diagonals.
-% 
-%     \item For the main diagonals, we pack the diagonal of $B_{00}$ in the top row of a plaintext and that of $B_{11}$ in the bottom row. Slotwise multiplication with the ciphertext places both sets of products in their intended rows. For the other two blocks, we pack the diagonals in the order $B_{10}\Vert B_{01}$:    $B_{10}$ multiplies values in the top row but contributes to the bottom row, and $B_{01}$ does the reverse. One row swap after multiplication puts both sets of products in place.
-%     For the shifted diagonals, we use the same block pairs and place each coefficient in the slot of the encoding value it multiplies. After aligning the rows, one left column rotation of the shifted-diagonal sum moves the products one slot to the left in both rows. We then add this sum to the main-diagonal contribution.
-% \end{enumerate}
+\magenta{Let $L$ denote the number of layers output by the sequencing, and let $T:=L/2$ denote the number of output ciphertexts. For $\mu\in[T]$, we let $\widetilde M_\mu\in\F^{N\times m}$ denote the matrix that stacks the two layers of output ciphertext $\mu$. The receiver encrypts $\mathbf p$ into $B=m/N$ ciphertexts $C_0,\ldots,C_{B-1}$, each of which holds $N$ consecutive entries of $\mathbf p$, and the sender computes each product $\widetilde M_\mu\mathbf p$ in a single output ciphertext $C_\mu^*$. The cost of the diagonal method is proportional to the number of nonzero diagonals. Let $R$ be the smallest integer such that the nonzero entries of $\widetilde M_\mu$ lie on the main diagonals of its $H\times H$ blocks and on their first $R$ upper diagonals. The sender computes}%
+{\color{magenta}%
+\begin{equation}\label{eq:homdecode}
+\begin{aligned}
+ C_\mu^*&=\sum_{r=0}^{R}\rho^r\bigl(A_{r,0}+\sigma(A_{r,1})\bigr),\\
+ A_{r,c}&=\sum_{t\in[B]}\mathsf{PlainMult}(C_t,E_{t,r,c}),
+\end{aligned}
+\end{equation}}%
+\magenta{where the plaintext $E_{t,r,c}$ encodes the entries on the $r$-th diagonals that multiply the slots of $C_t$, with $c=1$ if the product requires the row swap $\sigma$. \Cref{alg:homdecode} gives the whole procedure, and \Cref{app:homdecode-example} gives the plaintexts and an example. Assuming correct homomorphic evaluation, $C_\mu^*$ decrypts to $\widetilde M_\mu\mathbf p$, so the slot $\phi(i)$ holds $\mathsf{Decode}(k_i,\mathbf p)$.}
 
 
-%%%%%%%%%%%%%%%%%%%fig%%%%%%%%%%%%%%%%%%
-\begin{figure}[h]
-    \centering
-    \paperfigure[width=0.4\textwidth]{images/rsb_block_packing.png}
-    \caption{Structure and packing of an $N\times N$ block after $H$-spacing. In a BGV ciphertext, the top row holds the first $H$ packed entries of the encoding vector and the bottom row holds the next $H$. Products from the blue blocks are already in the correct rows. For the orange blocks, one row swap after multiplication moves the $B_{10}$ products to the bottom row and the $B_{01}$ products to the top row.}
-    \label{fig:rsb-block-packing}
-\end{figure}
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-
-% 따라서 우리가 제안하는 BGV 암호문의 rotation에 friendly한 행렬구조와 OKVS 행렬의 패킹을 통해 최소한의 column, row rotation을 기반으로 homomorphic decoding을 달성하는 방법은 아래와 같다.
-% 1) RB 행렬에 H=N/2 spacing을 제공하는 permutation을 통해 RSB 행렬을 생성한다. 그럼 그림과 같아. 한 $N 
-% \times N$ 행렬 내에 $H \times H$ 블록 4개가 존재하며 각 블록 내에는 주대각선이나 shift된 대각선이 존재함. 
-% 2) RSB 행렬과 암호문의 동형연산을 위해 행렬 packing 구조를 BGV 패킹 구조와 연결해서 생각해보면, 1번째 블록과 4번째 블록은 각각 암호문의 0 layer slot과 1 layer slot에 해당하며, 2번째 블록과 3번째 블록은 각각 암호문의 1 layer slot과 0 layer slot에 해당함. 따라서 각 블록의 주대각선의 경우 1||4번째 블록을 packing하여 암호문과 동형연산을 진행하면 되고, 3||2 블록을 packing하여 암호문과 동형연산 후 row rotation을 수행하면 됨. shift된 대각선의 경우 colume rotation을 적용하면 현재 행렬 구조가 BGV의 column rotation 연산 수행시 0,1 layer가 쌍으로 rotation되는 구조와 잘 맞으므로 문제없음.
-\endgroup
-
-\paragrap{Homomorphic evaluation}
-Recall that each sequenced layer consists of
-$H\times H$ blocks with a diagonal structure.
-Using plaintext--ciphertext multiplications, we can
-compute the products of the matrix coefficients and
-their corresponding encoding entries in parallel.
-However, these products may occupy different slots
-and must be aligned before they can be summed to obtain
-the desired inner products.
-
-{\color{black}
-As shown in \Cref{fig:rsb-block-packing}, each $N\times N$ part of the matrix consists of four $H\times H$ blocks, with entries on the main or shifted diagonals.
-For the main diagonals, we pack the diagonal of $B_{00}$ in the top row of a plaintext and that of $B_{11}$ in the bottom row. Slotwise multiplication with the ciphertext places both sets of products in their intended rows. For the other two blocks, we pack the diagonals in the order $B_{10}\Vert B_{01}$: $B_{10}$ multiplies values in the top row but contributes to the bottom row, and $B_{01}$ does the reverse. One row swap after multiplication puts both sets of products in place.
-
-\magenta{Recall that the entries of a band shift one position to the right at each wrap, and that an overflow layer may place a row up to $D$ slots away from its within-block slot. Consequently, the entries of a row lie on the $r$-th upper diagonal of their blocks for some $r\ge0$, where $r=0$ denotes the main diagonal. We call $r$ the diagonal offset.}
-For the shifted diagonals, we use the same block pairs and place each coefficient in the slot of the encoding value it multiplies. After aligning the rows, \magenta{a left column rotation by $r$ slots} of the \magenta{offset-$r$} sum moves the products \magenta{$r$ slots} to the left in both rows. We then add \magenta{the rotated sums} to the main-diagonal contribution.
-}
-
-% Within each block, products on the main diagonal are
-% already at the desired column positions, whereas products
-% on the $r$-th upper diagonal require a left column rotation
-% by $r$ positions.
-% A row swap is also required when the input and output
-% slots belong to different ciphertext rows.
-
-The key observation is that products corresponding to
-the same diagonal offset across different blocks require
-the same column rotation.
-By the linearity of rotations, we can sum these products
-across input ciphertexts before applying the rotation.
-Similarly, products requiring a row swap can be summed
-before applying the swap.
-
-\Cref{alg:homdecode} describes the resulting algorithm.
-A detailed example of matrix packing and homomorphic
-evaluation is provided in \Cref{app:homdecode-example}.
-
-\begin{algorithm}[H]
+\begin{algorithm}[htbp]
 \color{blue}
 \captionsetup{font+={color=blue}}
 \caption{RSB-OKVS.HomDecode$(K,N,\zeta,\mathcal C)$}
@@ -985,65 +958,281 @@ evaluation is provided in \Cref{app:homdecode-example}.
        \mathsf{Sequencing}(\widehat M,\magenta{(c_i)},\zeta)$
        (\Cref{alg:sequencing})
 \For{$\mu\in[\magenta{T}]$}
-    \For{each occupied diagonal offset $r$ in the blocks
-         of $\widetilde M_\mu$}
-        \State Compute the plaintext--ciphertext products
-               corresponding to offset $r$.
-        \State Sum the products requiring no row swap
-               into $A_{r,0}$.
-        \State Sum the products requiring a row swap
-               into $A_{r,1}$.
-        \State $A_r\gets A_{r,0}+\sigma(A_{r,1})$
-    \EndFor
-    \State $C_\mu^*\gets\displaystyle\sum_r\rho^r(A_r)$
+    \State \magenta{Compute $C_\mu^*$ by \eqref{eq:homdecode}}
 \EndFor
 \State \Return $\bigl((C_\mu^*)_{\mu\in[\magenta{T}]},\phi\bigr)$
 \end{algorithmic}
 \end{algorithm}
 
-\paragrap{Correctness}
-The column rotations and row swaps align all products
-corresponding to each query row at its assigned output
-slot. Summing these products therefore yields the same
-inner product as ordinary OKVS decoding.
-Assuming correct homomorphic evaluation, we have
-\[
-    \mathsf{RLWE.Dec}(C_\mu^*)
-    =\widetilde M_\mu\mathbf p,
-    \qquad 0\le\mu<\magenta{T}.
-\]
-Since sequencing preserves each query row, the value
-at slot $\phi(i)$ is exactly
-$\mathsf{Decode}(k_i,\mathbf p)$.
-Unassigned slots contain zero.
+\magenta{Spacing and sequencing give $R=1$.\footnote{An overflow ciphertext has up to $D$ additional diagonals and may involve all $B$ input ciphertexts, and for $n=2^{16}$ a windowed ciphertext has $R=3$ because $w>b$. In both cases, the sender rotates the accumulated sum by one slot at a time as in~\cite{BK23}, so one rotation key suffices.} An output ciphertext therefore requires one column rotation and two row swaps, and the sender needs only two evaluation keys, one for $\rho$ and the other for $\sigma$. Regarding the multiplications, a windowed ciphertext involves only the input ciphertexts that cover the $w+\zeta-1$ blocks of its bands. In contrast, a dense matrix has $R=H-1$, and the techniques of~\cite{HS18} reduce the number of rotations only in that case. The methods based on coefficient encoding~\cite{HYT+24} have a cost that depends on the dimensions of the matrix and not on the number of its nonzero diagonals, so they do not benefit from this structure.}
 
-\paragrap{Efficiency}
-Spacing and sequencing restrict the number of diagonal
-offsets and hence the number of rotations.
-In particular, when $w\leq b$, each band wraps from the last block
-to the first at most once. Thus, all nonzero entries \magenta{of a windowed layer}
-lie on either the main diagonal or the first upper
-diagonal of each block.
+% ---- previous text of Section 5.3 (second version), commented out on 2026-12-12 ----
 
-Consequently, evaluating \magenta{a windowed ciphertext} requires at most
-two row swaps, one for each diagonal offset, and a
-single one-slot left column rotation, regardless of
-the number of input ciphertexts involved.
-\magenta{In an overflow ciphertext, the shifts increase the diagonal offsets by up to $D$. Its evaluation therefore requires at most $D$ additional row swaps and $D$ additional one-slot column rotations, because the sender evaluates $\sum_r\rho^r(A_r)$ by Horner's rule. When $w>b$, a band can wrap $\lceil(w-1)/b\rceil$ times, and each additional wrap adds one row swap and one column rotation to every ciphertext.}
-The entire computation requires only one level of
-plaintext--ciphertext multiplication and two evaluation
-keys, one for the column rotation $\rho$ and the other
-for the row swap $\sigma$.
+% We now describe how to perform \magenta{SIMD-aware} OKVS decoding
+% on an encrypted encoding vector using the sequenced matrices.
+% First, we partition the spaced encoding $\mathbf p$ obtained from
+% \Cref{alg:encode} into $b=m/H$ consecutive blocks
+% $P_0,\ldots,P_{b-1}\in\mathbb F_p^H$.
+% Since each RLWE ciphertext accommodates two rows of
+% $H=N/2$ slots, we encrypt $\mathbf p$ into $B=m/N$
+% ciphertexts
+% \[
+%     C_t=\mathsf{RLWE.Enc}(P_{2t}\Vert P_{2t+1}),
+%     \qquad 0\le t<B.
+% \]
+% {\sloppy
+% Given these ciphertexts $\mathcal C=(C_t)_{t\in[B]}$
+% and query keys $K$, $\mathsf{HomDecode}$ generates the
+% corresponding RSB matrix and sequences its rows into
+% \magenta{layers. Let $T$ denote the number of ciphertexts that the sender returns, which is fixed by the public parameters of the sequencing. For $\mu\in[T]$, let $\widetilde M_\mu\in\F^{N\times m}$ denote the matrix that stacks the two layers of ciphertext $\mu$.}
+% Our goal is to homomorphically compute each matrix--vector
+% product $\widetilde M_\mu\mathbf p$ in a single output
+% ciphertext $C_\mu^*$.\par} 
+
+% ---- previous text of Section 5.3, commented out on 2026-12-11 (new draft follows) ---- (the figure fig:rsb-block-packing is moved to the appendix on homomorphic decoding)
+% \begingroup\color{black}
+% % \paragrap{The rule of spacing and packing for BGV}
+% % We construct the spacing of the RB matrix and pack its diagonals to match the two rotations supported by BGV encryption.
+% % 
+% % \begin{enumerate}
+% %     \item We permute the columns of the RB matrix using $H=N/2$ as the spacing to obtain the RSB matrix. We reorder $\vec{p}$ to match and pack each group of $N$ entries into one ciphertext, with the first $H$ entries in the top row and the next $H$ in the bottom row. As shown in \Cref{fig:rsb-block-packing}, each
+% %     $N\times N$ part of the matrix consists of four $H\times H$ blocks, with entries on the main or shifted diagonals.
+% % 
+% %     \item For the main diagonals, we pack the diagonal of $B_{00}$ in the top row of a plaintext and that of $B_{11}$ in the bottom row. Slotwise multiplication with the ciphertext places both sets of products in their intended rows. For the other two blocks, we pack the diagonals in the order $B_{10}\Vert B_{01}$:    $B_{10}$ multiplies values in the top row but contributes to the bottom row, and $B_{01}$ does the reverse. One row swap after multiplication puts both sets of products in place.
+% %     For the shifted diagonals, we use the same block pairs and place each coefficient in the slot of the encoding value it multiplies. After aligning the rows, one left column rotation of the shifted-diagonal sum moves the products one slot to the left in both rows. We then add this sum to the main-diagonal contribution.
+% % \end{enumerate}
+%
+%
+% %%%%%%%%%%%%%%%%%%%fig%%%%%%%%%%%%%%%%%%
+% \begin{figure}[h]
+%     \centering
+%     \paperfigure[width=0.4\textwidth]{images/rsb_block_packing.png}
+%     \caption{Structure and packing of an $N\times N$ block after $H$-spacing. In a BGV ciphertext, the top row holds the first $H$ packed entries of the encoding vector and the bottom row holds the next $H$. Products from the blue blocks are already in the correct rows. For the orange blocks, one row swap after multiplication moves the $B_{10}$ products to the bottom row and the $B_{01}$ products to the top row.}
+%     \label{fig:rsb-block-packing}
+% \end{figure}
+% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%
+% % 따라서 우리가 제안하는 BGV 암호문의 rotation에 friendly한 행렬구조와 OKVS 행렬의 패킹을 통해 최소한의 column, row rotation을 기반으로 homomorphic decoding을 달성하는 방법은 아래와 같다.
+% % 1) RB 행렬에 H=N/2 spacing을 제공하는 permutation을 통해 RSB 행렬을 생성한다. 그럼 그림과 같아. 한 $N 
+% % \times N$ 행렬 내에 $H \times H$ 블록 4개가 존재하며 각 블록 내에는 주대각선이나 shift된 대각선이 존재함. 
+% % 2) RSB 행렬과 암호문의 동형연산을 위해 행렬 packing 구조를 BGV 패킹 구조와 연결해서 생각해보면, 1번째 블록과 4번째 블록은 각각 암호문의 0 layer slot과 1 layer slot에 해당하며, 2번째 블록과 3번째 블록은 각각 암호문의 1 layer slot과 0 layer slot에 해당함. 따라서 각 블록의 주대각선의 경우 1||4번째 블록을 packing하여 암호문과 동형연산을 진행하면 되고, 3||2 블록을 packing하여 암호문과 동형연산 후 row rotation을 수행하면 됨. shift된 대각선의 경우 colume rotation을 적용하면 현재 행렬 구조가 BGV의 column rotation 연산 수행시 0,1 layer가 쌍으로 rotation되는 구조와 잘 맞으므로 문제없음.
+% \endgroup
+%
+% \paragrap{Homomorphic evaluation}
+% \magenta{For each $\mu$, the sender computes one homomorphic matrix--vector product $\widetilde M_\mu\mathbf p$, in which the matrix $\widetilde M_\mu\in\F^{N\times m}$ is in plaintext and the vector $\mathbf p$ is encrypted.
+% Recall that the nonzero entries of $\widetilde M_\mu$ lie on the main diagonals of its $H\times H$ blocks, except for the entries after a wrap and the entries of a row that an overflow layer moves, which lie on the $r$-th upper diagonal for a small $r$. We call $r$ the diagonal offset.
+% For a matrix of this form, we apply the diagonal method~\cite{HS14}, which \cite{JVC18,BK23} use for the linear layers of secure inference.
+% More precisely, for each diagonal offset $r$, the sender multiplies the input ciphertexts by plaintexts that encode the entries of offset $r$ and sums the products. It then applies the row swap $\sigma$ to the products whose input and output slots lie in different rows, and the column rotation $\rho^r$ to the sum, as described in \Cref{alg:homdecode}.
+% \Cref{app:homdecode-example} gives the plaintexts and an example.}
+% ---- previous text of Section 5.3, commented out on 2026-12-11 (new draft follows) ----
+% Recall that each sequenced layer consists of
+% $H\times H$ blocks with a diagonal structure.
+% Using plaintext--ciphertext multiplications, we can
+% compute the products of the matrix coefficients and
+% their corresponding encoding entries in parallel.
+% However, these products may occupy different slots
+% and must be aligned before they can be summed to obtain
+% the desired inner products.
+%
+% {\color{black}
+% As shown in \Cref{fig:rsb-block-packing}, each $N\times N$ part of the matrix consists of four $H\times H$ blocks, with entries on the main or shifted diagonals.
+% For the main diagonals, we pack the diagonal of $B_{00}$ in the top row of a plaintext and that of $B_{11}$ in the bottom row. Slotwise multiplication with the ciphertext places both sets of products in their intended rows. For the other two blocks, we pack the diagonals in the order $B_{10}\Vert B_{01}$: $B_{10}$ multiplies values in the top row but contributes to the bottom row, and $B_{01}$ does the reverse. One row swap after multiplication puts both sets of products in place.
+%
+% \magenta{Recall that the entries of a band shift one position to the right at each wrap, and that an overflow layer may place a row up to $D$ slots away from its within-block slot. Consequently, the entries of a row lie on the $r$-th upper diagonal of their blocks for some $r\ge0$, where $r=0$ denotes the main diagonal. We call $r$ the diagonal offset.}
+% For the shifted diagonals, we use the same block pairs and place each coefficient in the slot of the encoding value it multiplies. After aligning the rows, \magenta{a left column rotation by $r$ slots} of the \magenta{offset-$r$} sum moves the products \magenta{$r$ slots} to the left in both rows. We then add \magenta{the rotated sums} to the main-diagonal contribution.
+% }
+%
+% % Within each block, products on the main diagonal are
+% % already at the desired column positions, whereas products
+% % on the $r$-th upper diagonal require a left column rotation
+% % by $r$ positions.
+% % A row swap is also required when the input and output
+% % slots belong to different ciphertext rows.
+%
+% The key observation is that products corresponding to
+% the same diagonal offset across different blocks require
+% the same column rotation.
+% By the linearity of rotations, we can sum these products
+% across input ciphertexts before applying the rotation.
+% Similarly, products requiring a row swap can be summed
+% before applying the swap.
+%
+% \Cref{alg:homdecode} describes the resulting algorithm.
+% A detailed example of matrix packing and homomorphic
+% evaluation is provided in \Cref{app:homdecode-example}.
+
+% \begin{algorithm}[htbp]
+% \color{blue}
+% \captionsetup{font+={color=blue}}
+% \caption{RSB-OKVS.HomDecode$(K,N,\zeta,\mathcal C)$}
+% \label{alg:homdecode}
+% \begin{algorithmic}[1]
+% \Input Query keys $K=(k_i)$, slot count $N$, \magenta{window size}
+%        $\zeta$, and ciphertexts $\mathcal C=(C_t)_{t\in[B]}$
+% \Output Ciphertexts $(C_\mu^*)_{\mu\in[\magenta{T}]}$ and placement
+%         map $\phi$
+% \State $(\widehat M,\magenta{(c_i)})\gets
+%        \mathsf{GenMat}(K,N/2)$
+%        (\Cref{alg:genmat})
+% \State $((\widetilde M_\mu)_{\mu\in[\magenta{T}]},\phi)\gets
+%        \mathsf{Sequencing}(\widehat M,\magenta{(c_i)},\zeta)$
+%        (\Cref{alg:sequencing})
+% \For{$\mu\in[\magenta{T}]$}
+%     \For{each occupied diagonal offset $r$ in the blocks
+%          of $\widetilde M_\mu$}
+%         \State Compute the plaintext--ciphertext products
+%                corresponding to offset $r$.
+%         \State Sum the products requiring no row swap
+%                into $A_{r,0}$.
+%         \State Sum the products requiring a row swap
+%                into $A_{r,1}$.
+%         \State $A_r\gets A_{r,0}+\sigma(A_{r,1})$
+%     \EndFor
+%     \State $C_\mu^*\gets\displaystyle\sum_r\rho^r(A_r)$
+% \EndFor
+% \State \Return $\bigl((C_\mu^*)_{\mu\in[\magenta{T}]},\phi\bigr)$
+% \end{algorithmic}
+% \end{algorithm}
+
+% \paragrap{Correctness}
+% \magenta{The row swaps and the column rotations move every product to the output slot of its row.
+% Assuming correct homomorphic evaluation, we therefore have
+% \[
+%     \mathsf{RLWE.Dec}(C_\mu^*)
+%     =\widetilde M_\mu\mathbf p,
+%     \qquad 0\le\mu<T.
+% \]
+% Consequently, the slot $\phi(i)$ holds $\mathsf{Decode}(k_i,\mathbf p)$, and the slots to which no row is assigned hold zero.}
+% ---- previous text of Section 5.3, commented out on 2026-12-11 (new draft follows) ----
+% The column rotations and row swaps align all products
+% corresponding to each query row at its assigned output
+% slot. Summing these products therefore yields the same
+% inner product as ordinary OKVS decoding.
+% Assuming correct homomorphic evaluation, we have
+% \[
+%     \mathsf{RLWE.Dec}(C_\mu^*)
+%     =\widetilde M_\mu\mathbf p,
+%     \qquad 0\le\mu<\magenta{T}.
+% \]
+% Since sequencing preserves each query row, the value
+% at slot $\phi(i)$ is exactly
+% $\mathsf{Decode}(k_i,\mathbf p)$.
+% Unassigned slots contain zero.
+
+% \paragrap{Efficiency}
+% \magenta{The cost of the diagonal method is proportional to the number of nonzero diagonals.
+% More precisely, an output ciphertext requires $R$ column rotations and $R+1$ row swaps, where $R$ is the largest diagonal offset, and each input ciphertext requires two plaintext--ciphertext multiplications for each offset.
+% A dense matrix has $R=H-1$.
+% In contrast, spacing and sequencing give $R=1$ in a windowed ciphertext for $n\ge2^{18}$.
+% Consequently, the techniques that reduce the number of rotations for dense matrices~\cite{HS18} have nothing to reduce here.
+% The methods based on coefficient encoding~\cite{HYT+24} have a cost that depends on the dimensions of the matrix and not on the number of its nonzero diagonals, so they do not benefit from this structure.}
+
+% \magenta{In an overflow ciphertext, the shifts increase $R$ by up to $D$.
+% For $n=2^{16}$, we have $w>b$, so a band wraps $\lceil(w-1)/b\rceil=3$ times and a windowed ciphertext has $R=3$.
+% The sender evaluates $\sum_r\rho^r(A_r)$ by Horner's rule, so that it applies only the one-slot rotation $\rho$.}
+%
+% ---- previous text of Section 5.3, commented out on 2026-12-11 (new draft follows) ----
+% Spacing and sequencing restrict the number of diagonal
+% offsets and hence the number of rotations.
+% In particular, when $w\leq b$, each band wraps from the last block
+% to the first at most once. Thus, all nonzero entries \magenta{of a windowed layer}
+% lie on either the main diagonal or the first upper
+% diagonal of each block.
+%
+% Consequently, evaluating \magenta{a windowed ciphertext} requires at most
+% two row swaps, one for each diagonal offset, and a
+% single one-slot left column rotation, regardless of
+% the number of input ciphertexts involved.
+% \magenta{In an overflow ciphertext, the shifts increase the diagonal offsets by up to $D$. Its evaluation therefore requires at most $D$ additional row swaps and $D$ additional one-slot column rotations, because the sender evaluates $\sum_r\rho^r(A_r)$ by Horner's rule. When $w>b$, a band can wrap $\lceil(w-1)/b\rceil$ times, and each additional wrap adds one row swap and one column rotation to every ciphertext.}
+% The entire computation requires only one level of
+% plaintext--ciphertext multiplication and two evaluation
+% keys, one for the column rotation $\rho$ and the other
+% for the row swap $\sigma$.
 % Redistributing overflow queries may introduce additional
 % diagonal offsets and hence require additional rotations.
-
-\magenta{Regarding the multiplications, a windowed ciphertext requires at most $w+\zeta$ plaintext--ciphertext multiplications thanks to its window. In contrast, an overflow ciphertext has no window and requires up to $b$ multiplications for each diagonal offset. However, only a few ciphertexts are overflow ciphertexts.}
+%
+% \magenta{Regarding the multiplications, a windowed ciphertext requires at most $w+\zeta$ plaintext--ciphertext multiplications thanks to its window. In contrast, an overflow ciphertext has no window and requires up to $b$ multiplications for each diagonal offset. However, only a few ciphertexts are overflow ciphertexts.}
+% \magenta{Regarding the multiplications, a windowed ciphertext involves only the input ciphertexts that cover the $w+\zeta-1$ blocks of its bands, whereas an overflow ciphertext has no window and may involve all $B$ input ciphertexts. However, only a few ciphertexts are overflow ciphertexts.}
 \par
 \endgroup
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%sec5%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Our Secret-Shared PMT Protocol}\label{sec:protocol}\label{sec:sspmt}
 In \Cref{sec:rsb}, we presented an RSB-OKVS construction that supports homomorphic decoding with few ciphertext rotations. Building on this construction, the parties can obtain secret-shared membership indicators by masking the encrypted decoding results before decryption and then applying a secret-shared equality test. This section addresses the remaining security issues and proves that the resulting protocol, shown in \Cref{fig:protocol-wrap}, is secure against semi-honest adversaries.
+
+% protocol figure moved up on 2026-12-12 so that it appears next to its first mention
+%%%%%%%%%%%%%%%%Fig:Full protocol%%%%%%%%%%%%%%%
+\begin{figure*}[t]
+\centering
+\fbox{%
+\begin{minipage}{0.95\textwidth}
+
+\textbf{Input.}
+The sender $\sender$ holds $Y=\{y_j\}_{j\in[n_y]}$, and the
+receiver $\receiver$ holds $X=\{x_i\}_{i\in[n_x]}$.
+The output length is $\ell_b=N\magenta{T}$.
+
+\textbf{Output.}
+$\sender$ obtains $\vec b_Y=(b_{Y,k})_{k\in[\ell_b]}$ together
+with a map $\phi:[n_y]\rightarrow[\ell_b]$, while $\receiver$
+obtains $\vec b_X=(b_{X,k})_{k\in[\ell_b]}$.
+
+\noindent
+\textbf{1) Setup.}
+\begin{itemize}
+    \item The parties agree on RLWE parameters $(N,q,q')$, plaintext modulus $\log p \ge \lceil \lambda + \log n_y \rceil$, \magenta{the sequencing parameters of \Cref{app:twotier}, including the window size $\zeta$ and the number $T$ of return ciphertexts}, and then RSB\mbox{-}OKVS parameters $w$, $m$ s.t. $b:= m/H \in \Z$ and $B:= m/N \in \Z$.
+
+    \item $\receiver$ generates an RLWE-PKE key pair
+    $(\mathsf{pk},\mathsf{sk})$ and sends $\mathsf{pk}$ and the
+    two evaluation keys for the column rotation $\rho$ and the row
+    swap $\sigma$ to $\sender$.
+\end{itemize}
+
+\noindent
+\textbf{2) RSB-OKVS encoding and encryption.}
+\begin{itemize}
+    \item $\receiver$ samples a nonzero indicator $\mathsf{IS}\xleftarrow{\$}\mathbb Z_p^\ast$ and computes $\vec p\leftarrow\mathsf{RSB\mbox{-}OKVS.Encode} \bigl(\{(x_i,\mathsf{IS})\}_{i\in[n_x]},H\bigr)$.
+
+    \item $\receiver$ partitions $\vec p=P_0\|\cdots\|P_{b-1}$, where $P_g\in\mathbb Z_p^H$, and encrypts each pair of consecutive blocks as $C_t\leftarrow\mathsf{RLWE.Enc}_{\mathsf{sk}}
+    (P_{2t}\|P_{2t+1})$ for $t\in[B]$.
+
+    \item $\receiver$ sends $\mathcal C=(C_t)_{t\in[B]}$ to $\sender$.
+\end{itemize}
+
+\noindent
+\textbf{3) Homomorphic RSB-OKVS decoding, masking, and decryption.}
+\begin{itemize}
+    \item Using the evaluation keys from setup, $\sender$ computes
+    $\bigl((C_\mu^*)_{\mu\in[\magenta{T}]},\phi\bigr)\leftarrow
+    \mathsf{RSB\mbox{-}OKVS.HomDecode}(Y,N,\zeta,\mathcal C)$ (\Cref{alg:homdecode}).
+%    If $L>L'$, $\sender$ aborts. Otherwise, for $L\leq\mu<L'$, it sets $C_\mu^*\leftarrow
+%    \mathsf{RLWE.Enc}_{\mathsf{pk}}(\vec 0)$.
+
+    \item For each $\mu\in[\magenta{T}]$, $\sender$ independently samples
+    $\vec r_\mu\xleftarrow{\$}\mathbb Z_p^N$ and computes $c_\mu\leftarrow
+    \mathsf{RLWE.PlainAdd}(C_\mu^*,\vec r_\mu)$.
+
+    \item $\sender$ rerandomizes the $\magenta{T}$ masked ciphertexts with noise flooding and sends them to $\receiver$. $\receiver$ decrypts them to obtain $\vec d_\mu=(d_{\mu,i})_{i\in[N]}$
+    for $\mu\in[\magenta{T}]$.
+\end{itemize}
+
+\noindent
+\textbf{4) Secret-shared equality testing.}
+\begin{itemize}
+    \item Two parties flatten $(\vec r_\mu)_{\mu\in[\magenta{T}]}$ and $(\vec d_\mu)_{\mu\in[\magenta{T}]}$ into $(r_k)_{k\in[\ell_b]}$ and $(d_k)_{k\in[\ell_b]}$.
+
+    \item For $k\in[\ell_b]$, the parties invoke $\mathcal F_{\mathsf{ss\mbox{-}peqt}}$ on input $r_k$ from $\sender$ and $d_k-\mathsf{IS}$ from $\receiver$, obtaining $b_{Y,k}$ and $b_{X,k}$, respectively.
+
+    \item $\sender$ outputs $(\vec b_Y,\phi)$, and $\receiver$
+    outputs $\vec b_X$.
+\end{itemize}
+
+\end{minipage}%
+}
+\caption{Our ssPMT protocol.}
+\label{fig:our-sspmt-protocol}
+\label{fig:protocol-wrap}
+\end{figure*}
 
 %%%%%%%%%%%%%%%%%%%%%%5.1%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % \subsection{Dummy Layer Padding}\label{sec:padding}\label{subsec:dummy-padding}
@@ -1164,78 +1353,6 @@ together with its output share. The receiver obtains its share in
 the same flattened order.
 
 
-%%%%%%%%%%%%%%%%Fig:Full protocol%%%%%%%%%%%%%%%
-\begin{figure*}[t]
-\centering
-\fbox{%
-\begin{minipage}{0.95\textwidth}
-
-\textbf{Input.}
-The sender $\sender$ holds $Y=\{y_j\}_{j\in[n_y]}$, and the
-receiver $\receiver$ holds $X=\{x_i\}_{i\in[n_x]}$.
-The output length is $\ell_b=N\magenta{T}$.
-
-\textbf{Output.}
-$\sender$ obtains $\vec b_Y=(b_{Y,k})_{k\in[\ell_b]}$ together
-with a map $\phi:[n_y]\rightarrow[\ell_b]$, while $\receiver$
-obtains $\vec b_X=(b_{X,k})_{k\in[\ell_b]}$.
-
-\noindent
-\textbf{1) Setup.}
-\begin{itemize}
-    \item The parties agree on RLWE parameters $(N,q,q')$, plaintext modulus $\log p \ge \lceil \lambda + \log n_y \rceil$, \magenta{the sequencing parameters of \Cref{app:twotier}, including the window size $\zeta$ and the number $T$ of return ciphertexts}, and then RSB\mbox{-}OKVS parameters $w$, $m$ s.t. $b:= m/H \in \Z$ and $B:= m/N \in \Z$.
-
-    \item $\receiver$ generates an RLWE-PKE key pair
-    $(\mathsf{pk},\mathsf{sk})$ and sends $\mathsf{pk}$ and the
-    two evaluation keys for the column rotation $\rho$ and the row
-    swap $\sigma$ to $\sender$.
-\end{itemize}
-
-\noindent
-\textbf{2) RSB-OKVS encoding and encryption.}
-\begin{itemize}
-    \item $\receiver$ samples a nonzero indicator $\mathsf{IS}\xleftarrow{\$}\mathbb Z_p^\ast$ and computes $\vec p\leftarrow\mathsf{RSB\mbox{-}OKVS.Encode} \bigl(\{(x_i,\mathsf{IS})\}_{i\in[n_x]},H\bigr)$.
-
-    \item $\receiver$ partitions $\vec p=P_0\|\cdots\|P_{b-1}$, where $P_g\in\mathbb Z_p^H$, and encrypts each pair of consecutive blocks as $C_t\leftarrow\mathsf{RLWE.Enc}_{\mathsf{sk}}
-    (P_{2t}\|P_{2t+1})$ for $t\in[B]$.
-
-    \item $\receiver$ sends $\mathcal C=(C_t)_{t\in[B]}$ to $\sender$.
-\end{itemize}
-
-\noindent
-\textbf{3) Homomorphic RSB-OKVS decoding, masking, and decryption.}
-\begin{itemize}
-    \item Using the evaluation keys from setup, $\sender$ computes
-    $\bigl((C_\mu^*)_{\mu\in[\magenta{T}]},\phi\bigr)\leftarrow
-    \mathsf{RSB\mbox{-}OKVS.HomDecode}(Y,N,\zeta,\mathcal C)$ (\Cref{alg:homdecode}).
-%    If $L>L'$, $\sender$ aborts. Otherwise, for $L\leq\mu<L'$, it sets $C_\mu^*\leftarrow
-%    \mathsf{RLWE.Enc}_{\mathsf{pk}}(\vec 0)$.
-
-    \item For each $\mu\in[\magenta{T}]$, $\sender$ independently samples
-    $\vec r_\mu\xleftarrow{\$}\mathbb Z_p^N$ and computes $c_\mu\leftarrow
-    \mathsf{RLWE.PlainAdd}(C_\mu^*,\vec r_\mu)$.
-
-    \item $\sender$ rerandomizes the $\magenta{T}$ masked ciphertexts with noise flooding and sends them to $\receiver$. $\receiver$ decrypts them to obtain $\vec d_\mu=(d_{\mu,i})_{i\in[N]}$
-    for $\mu\in[\magenta{T}]$.
-\end{itemize}
-
-\noindent
-\textbf{4) Secret-shared equality testing.}
-\begin{itemize}
-    \item Two parties flatten $(\vec r_\mu)_{\mu\in[\magenta{T}]}$ and $(\vec d_\mu)_{\mu\in[\magenta{T}]}$ into $(r_k)_{k\in[\ell_b]}$ and $(d_k)_{k\in[\ell_b]}$.
-
-    \item For $k\in[\ell_b]$, the parties invoke $\mathcal F_{\mathsf{ss\mbox{-}peqt}}$ on input $r_k$ from $\sender$ and $d_k-\mathsf{IS}$ from $\receiver$, obtaining $b_{Y,k}$ and $b_{X,k}$, respectively.
-
-    \item $\sender$ outputs $(\vec b_Y,\phi)$, and $\receiver$
-    outputs $\vec b_X$.
-\end{itemize}
-
-\end{minipage}%
-}
-\caption{Our ssPMT protocol.}
-\label{fig:our-sspmt-protocol}
-\label{fig:protocol-wrap}
-\end{figure*}
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%Thm%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%5
@@ -2005,7 +2122,7 @@ Ours & relaxed ssPMT & sequencing, inside the decoding & homomorphic OKVS decodi
 % \section{\texorpdfstring{\magenta{Private Set Operations from the Relaxed ssPMT}}{Private Set Operations from the Relaxed ssPMT}}\label{sec:pso-ops}
 \section{\texorpdfstring{\magenta{PSOs from the Relaxed ssPMT}}{PSOs from the Relaxed ssPMT}}\label{sec:pso-ops}
 %%%%% high-level overview figure, from Overleaf (moved here from the Technical Overview)
-\begin{figure}[t]
+\begin{figure}[htbp]
 \centering
 \begin{tikzpicture}[
   x=1cm,y=1cm,
@@ -2387,7 +2504,7 @@ $j\in\{0,\ldots,T_{\rm win}-1\}$ is assigned the block window
 \]
 The windows depend only on $(b,\zeta,T_{\rm win})$. \magenta{A windowed ciphertext holds two windowed layers and an overflow ciphertext holds two overflow layers, so every ciphertext has two rows at every slot. \Cref{alg:sequencing} gives the procedure.}
 
-\begin{algorithm}[t]
+\begin{algorithm}[htbp]
 \color{magenta}
 \caption{RSB-OKVS.Sequencing}\label{alg:sequencing}
 \begin{algorithmic}[1]
@@ -3346,6 +3463,14 @@ For each layer $M^{(\mu)}$, write the sequenced matrix in $H\times H$ blocks as
  M_{1,0}&M_{1,1}&\cdots&M_{1,b-1}
  \end{pmatrix}.
 \]
+
+% figure moved from Section 5.3 on 2026-12-11 ([h] changed to [H]: with [h] the float was never output here)
+\begin{figure}[H]
+    \centering
+    \paperfigure[width=0.4\textwidth]{images/rsb_block_packing.png}
+    \caption{Structure and packing of an $N\times N$ block after $H$-spacing. In a BGV ciphertext, the top row holds the first $H$ packed entries of the encoding vector and the bottom row holds the next $H$. Products from the blue blocks are already in the correct rows. For the orange blocks, one row swap after multiplication moves the $B_{10}$ products to the bottom row and the $B_{01}$ products to the top row.}
+    \label{fig:rsb-block-packing}
+\end{figure}
 
 \begin{itemize}
     \item \textbf{Row swap.}
