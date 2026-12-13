@@ -94,7 +94,7 @@ def text(x, y, s, **kw):
 
 
 # ------------------------------------------------------------------ the RSB matrix, its balls, the legend
-order = [6, 13, 0, 10, 4, 15, 7, 2, 11, 5, 14, 8, 1, 12, 9, 3]          # arbitrary order of the keys
+order = sorted(range(len(rows)), key=lambda k: rows[k][0] * H + rows[k][1])          # rows in increasing order of their starting positions
 assert sorted(order) == list(range(len(rows)))
 SI = 0.75                        # scale of the input matrix
 XI = X_IN + (M - M * SI) / 2

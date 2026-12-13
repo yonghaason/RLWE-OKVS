@@ -22,7 +22,7 @@ rows = [(1, 0), (1, 0), (4, 0), (2, 1), (5, 1), (0, 2), (3, 2), (3, 2), (3, 2), 
 assert all(t * B + g <= M - W for g, t in rows)
 
 START = '#e3262b'; BAND = '#3f7fc4'; WRAP = '#b5d0ee'; MOVED = '#e08a1e'; ACC = '#b5581a'; EDGE = '#5d6b7a'; TXT = '#333333'
-GRID = '#c5cdd5'; BALL = '#c9d3dc'; ST1 = '#e9edf1'; ST2 = '#f6f8fa'; WIN = '#e4e4e0'; OVF = '#f6dcc4'
+DIAG = '#d9b45a'; OCC = '#fbedc2'; GRID = '#c5cdd5'; BALL = '#c9d3dc'; ST1 = '#e9edf1'; ST2 = '#f6f8fa'; WIN = '#e4e4e0'; WINE = '#2f3b47'; OVF = '#f6dcc4'
 plt.rcParams.update({'font.family': 'DejaVu Sans', 'font.size': 6.5})
 
 
@@ -55,15 +55,26 @@ fig = plt.figure(figsize=(7.0, 7.0 * YMAX / XMAX))
 ax = fig.add_axes([0, 0, 1, 1]); ax.set_xlim(0, XMAX); ax.set_ylim(0, YMAX); ax.set_aspect('equal'); ax.axis('off')
 
 
-def matrix(x0, y0, nrow, placed, window=None, bg=None, rowstep=0):
+def matrix(x0, y0, nrow, placed, window=None, bg=None, rowstep=0, shade=False):
     """Draw an nrow x m matrix with its bottom-left corner at (x0, y0).
 
     placed: list of (row index, (g, tau), moved) ; window: set of blocks to shade."""
     if bg:
         ax.add_patch(Rectangle((x0, y0), M, nrow, fc=bg, ec='none', zorder=1))
     if window:
-        for g in window:
-            ax.add_patch(Rectangle((x0 + g * H, y0), H, nrow, fc=WIN, ec='none', zorder=1.5))
+        assert max(window) - min(window) + 1 == len(window)
+        ax.add_patch(Rectangle((x0 + min(window) * H, y0 - 0.22), len(window) * H, nrow + 0.44, fc='none', ec=WINE, lw=1.3, zorder=5, joinstyle='miter'))
+    if shade:                            # nonzero H x H blocks and their (cyclic) diagonals
+        global NBLK
+        NBLK += len({col // H for r, (g, t), _ in placed for col, _, _ in band(g, t)})
+        diags = sorted({(col // H, (col % H - r) % H) for r, (g, t), _ in placed for col, _, _ in band(g, t)})
+        for cb in sorted({cb for cb, _ in diags}):
+            ax.add_patch(Rectangle((x0 + cb * H, y0), H, H, fc=OCC, ec='none', zorder=1.6))
+        for cb, off in diags:
+            xa = x0 + cb * H
+            ax.plot([xa + off, xa + H], [y0 + H, y0 + off], color=DIAG, lw=0.5, zorder=2.5)
+            if off:
+                ax.plot([xa, xa + off], [y0 + off, y0], color=DIAG, lw=0.5, zorder=2.5)
     for k in range(1, B):
         ax.plot([x0 + k * H, x0 + k * H], [y0, y0 + nrow], color=GRID, lw=0.4, zorder=2)
     if rowstep:
@@ -85,7 +96,7 @@ def text(x, y, s, **kw):
 
 
 # ------------------------------------------------------------------ the input rows and the legend
-order = [6, 0, 10, 4, 7, 2, 11, 5, 8, 1, 9, 3]          # arbitrary order of the keys
+order = sorted(range(len(rows)), key=lambda k: rows[k][0] * H + rows[k][1])          # rows in increasing order of their starting positions
 Y_IN = Y_TOP - len(rows)
 matrix(X_IN, Y_IN, len(rows), [(i, rows[k], False) for i, k in enumerate(order)], rowstep=1)
 text(X_IN + M / 2, Y_TOP + 5.2, r'RSB matrix $\widehat{M}$', fontweight='bold')
@@ -104,14 +115,18 @@ yl -= 2.9
 ax.add_patch(Circle((X_IN + 0.9, yl), 0.6, fc='white', ec=BAND, lw=0.55))
 text(X_IN + 2.6, yl, 'other band entry', ha='left', fontsize=5.5)
 yl -= 2.9
-ax.add_patch(Circle((X_IN + 0.9, yl), 0.7, fc=MOVED, ec='none'))
-text(X_IN + 2.6, yl, 'moved row', ha='left', fontsize=5.5)
-yl -= 2.9
-ax.add_patch(Rectangle((X_IN + 0.1, yl - 0.9), 1.6, 1.8, fc=WIN, ec='none'))
+ax.add_patch(Rectangle((X_IN + 0.1, yl - 0.8), 1.7, 1.6, fc='none', ec=WINE, lw=1.1))
 text(X_IN + 2.6, yl, 'window of a layer', ha='left', fontsize=5.5)
+yl -= 2.9
+ax.add_patch(Rectangle((X_IN + 0.1, yl - 0.9), 1.8, 1.8, fc=OCC, ec='none'))
+ax.plot([X_IN + 0.1, X_IN + 1.9], [yl + 0.9, yl - 0.9], color=DIAG, lw=0.5)
+text(X_IN + 2.6, yl, r'nonzero $H\times H$ block', ha='left', fontsize=5.5)
 
 
 # ------------------------------------------------------------------ the two panels
+NBLK = 0
+
+
 def panel(x0, layers, title, sub, ovf=None):
     """layers: list of (window blocks or None, {row index: (g, tau)}) from the bottom up."""
     xm = x0 + PW + GM
@@ -125,7 +140,7 @@ def panel(x0, layers, title, sub, ovf=None):
             xc = x0 + r * (BW + BG) + BW / 2
             ax.add_patch(Circle((xc, y + PITCH / 2), R, fc=BALL, ec=EDGE, lw=0.5, zorder=4))
             text(xc, y + PITCH / 2 - 0.05, str(g * H + t), fontsize=4.8, zorder=5)
-        matrix(xm, y + (PITCH - H) / 2, H, placed, window=win, bg='white')
+        matrix(xm, y + (PITCH - H) / 2, H, placed, window=win, bg='white', shade=True)
     for k in range(H):
         x = x0 + k * (BW + BG)
         ax.plot([x, x, x + BW, x + BW], [Y_B + BH, Y_B, Y_B, Y_B + BH], color=EDGE, lw=0.6, zorder=3)
@@ -136,6 +151,7 @@ def panel(x0, layers, title, sub, ovf=None):
     text(xm + M / 2, Y_B - 3.4, 'block', fontsize=5)
     text(x0 + CW / 2, Y_TOP + 5.2, title, fontweight='bold')
     text(x0 + CW / 2, Y_TOP + 2.6, sub, fontsize=6)
+    print(title, 'nonzero blocks so far:', NBLK)
 
 
 Lc = [({0, 1}, {0: (1, 0), 2: (0, 2)}),

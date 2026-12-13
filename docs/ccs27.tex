@@ -356,7 +356,8 @@ The improvements in this circuit-PSI framework have mainly concerned these two c
 
 \paragrap{\magenta{Technical core: Homomorphic OKVS decoding}}
 \magenta{Our construction builds on the framework of Zhang et al.~\cite{ZCL+23}, which decodes an OKVS over ElGamal-encrypted state, and replaces its heavy elliptic-curve core with a much lighter one based on ring learning with errors (RLWE).
-However, replacing the encryption scheme alone does not suffice, because RLWE-based encryption packs multiple messages into a single ciphertext. We therefore design a new homomorphic decoding procedure that accounts for this packing, and apply it to a batching-friendly modification of the state-of-the-art random-band OKVS~\cite{BPSY23}.}
+% However, replacing the encryption scheme alone does not suffice, because RLWE-based encryption packs multiple messages into a single ciphertext. We therefore design a new homomorphic decoding procedure that accounts for this packing, and apply it to a batching-friendly modification of the state-of-the-art random-band OKVS~\cite{BPSY23}.}
+However, replacing the encryption scheme alone does not suffice, because RLWE-based encryption packs multiple \magenta{plaintext values} into a single ciphertext. We therefore design a new homomorphic decoding procedure that accounts for this packing, and apply it to a batching-friendly modification of the state-of-the-art random-band OKVS~\cite{BPSY23}.}
 
 \paragrap{Implementation and Performance}
 We implement our ssPMT and the resulting PSO protocols, and evaluate them for set sizes $2^{16}$--$2^{22}$ over networks ranging from 10~Gbps to 10~Mbps.
@@ -407,7 +408,8 @@ Zhang et al.~\cite{ZCL+23} proposed a private set union protocol, whose technica
 
 \paragrap{Switching OKVS encoding and encryption}
 % The first obstacle is that \Cref{fig:zcl_pke_framework} implicitly assumes \magenta{that} one message corresponds to one ciphertext, which makes it possible to set the key-value table as $\{(x_i, c_i)\}$. RLWE-PKE cannot associate one ciphertext to each key $x_i$, because one RLWE ciphertext contains multiple messages.
-The first obstacle is that \Cref{fig:zcl_pke_framework} implicitly assumes \magenta{that} one message corresponds to one ciphertext, which makes it possible to set the key-value table as $\{(x_i, c_i)\}$. \magenta{With RLWE-PKE, however, one ciphertext holds $N$ messages, and assigning a whole ciphertext to each key $x_i$ would use only one of them.}
+% The first obstacle is that \Cref{fig:zcl_pke_framework} implicitly assumes \magenta{that} one message corresponds to one ciphertext, which makes it possible to set the key-value table as $\{(x_i, c_i)\}$. \magenta{With RLWE-PKE, however, one ciphertext holds $N$ messages, and assigning a whole ciphertext to each key $x_i$ would use only one of them.}
+The first obstacle is that \Cref{fig:zcl_pke_framework} implicitly assumes \magenta{that} one message corresponds to one ciphertext, which makes it possible to set the key-value table as $\{(x_i, c_i)\}$. \magenta{With RLWE-PKE, however, one ciphertext holds $N$ plaintext values, and assigning a whole ciphertext to each key $x_i$ would use only one of them.}
 
 This issue can be easily resolved by switching the order of OKVS encoding and encryption. 
 Namely, the receiver first OKVS-encodes the key-value table $\{(x_i, \mathsf{IS})\}$ into a vector $\vec p$ where all $x_i$ are assigned the same value ${\sf IS}$, and then \magenta{encrypts} the vector $\vec p$. Then the sender can homomorphically \magenta{decode} the OKVS for each $y\in Y$ by computing $\langle \mathsf{row}(y), \vec{p} \rangle$
@@ -416,7 +418,8 @@ given the encrypted $\vec p$, where $\mathsf{row}(y)\in\mathbb{F}^{m}$ denotes t
 % In fact, the idea of switching the order of encoding and encryption had already been considered in \cite{ZCL+24}, but with ElGamal PKE. In that case, the homomorphic evaluation of $\langle \mathsf{row}(y), \vec{p} \rangle$ is very trivial: The sender can simply take the corresponding ElGamal ciphertext of each $p_i$ and multiply it by the coefficient $r_i$.
 
 \paragrap{\magenta{Decoding with batched ciphertexts}}
-\magenta{The second obstacle is that RLWE-PKE encrypts $\vec p$ in a batched manner, that is, one ciphertext holds $N$ entries of $\vec p$, so the inner product for each $y$ is no longer a simple entry-wise computation. Fortunately, the sender decodes the OKVS \emph{for all} $y \in Y$, so the decoding can be viewed as one matrix--vector product $\mat{M} \cdot \vec{p}$, where the row of $\mat{M}$ corresponding to $y$ is $\mathsf{row}(y)$.}
+% \magenta{The second obstacle is that RLWE-PKE encrypts $\vec p$ in a batched manner, that is, one ciphertext holds $N$ entries of $\vec p$, so the inner product for each $y$ is no longer a simple entry-wise computation. Fortunately, the sender decodes the OKVS \emph{for all} $y \in Y$, so the decoding can be viewed as one matrix--vector product $\mat{M} \cdot \vec{p}$, where the row of $\mat{M}$ corresponding to $y$ is $\mathsf{row}(y)$.}
+\magenta{The second obstacle is that RLWE-PKE encrypts $\vec p$ with batching, that is, one ciphertext holds $N$ entries of $\vec p$, so the inner product for each $y$ is no longer a simple entry-wise computation. Fortunately, the sender decodes the OKVS \emph{for all} $y \in Y$, so the decoding can be viewed as one matrix--vector product $\mat{M} \cdot \vec{p}$, where the row of $\mat{M}$ corresponding to $y$ is $\mathsf{row}(y)$.}
 Therefore, \magenta{the problem becomes the homomorphic multiplication of a plaintext matrix $\mat{M}$, derived from the underlying OKVS, and an RLWE-encrypted vector $\vec p$.}
 
 %%%%%%%%%%%%%%%%%%Figure%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -452,7 +455,11 @@ Therefore, \magenta{the problem becomes the homomorphic multiplication of a plai
 Although matrix--vector multiplication is a well-known problem in HE~\cite{HS14,JVC18,BK23}, we can do much better by exploiting \magenta{two properties of our setting.}
 First, our matrix $\mat{M}$ is highly structured, since \magenta{each of its rows comes from the OKVS}. \magenta{More importantly,} \magenta{the sender, who performs the multiplication, can choose the order of the rows of $\mat{M}$ freely}, since \magenta{it} generates the rows from its own set $Y$ and a different order only changes the order of the results.
 Combining these two observations with the random-band (RB) OKVS~\cite{BPSY23}\magenta{,} in which each row consists of a short band of random entries at a random starting position, we obtain a structure very well suited for RLWE batching~\cite{HS14,JVC18}. More precisely, \magenta{when the sender sorts the} rows by their starting positions, $\mat{M}$ becomes (almost) diagonal, as in \Cref{fig:wRSB matrix2}(a).
+\magenta{A diagonal matrix suits RLWE batching, because the slot-wise multiplication of an encrypted vector by a plaintext vector $\vec u$ is the multiplication by the diagonal matrix $\operatorname{diag}(\vec u)$. Based on this idea and slot rotations, the diagonal method~\cite{HS14,HS18} computes a general matrix--vector product as $\mat M\vec v=\sum_r\vec d_r\odot\operatorname{rot}^r(\vec v)$, where $\vec d_r$ denotes the $r$-th diagonal of $\mat M$ and $\operatorname{rot}^r$ rotates the slots by $r$ positions, and it is still widely used~\cite{JVC18,BK23}.}
+% 여기 동형암호 초보자들은 따라가기 어려울거같아. diagonal matrix 관련해서 약간만 풀어서 설명해주기.
 
+
+% 여기 연결이 대체 뭐 어떻게 돼먹은거야? 너무 자연스럽지가 않네.ㅡㅡ
 \magenta{For the diagonalized matrix of \Cref{fig:wRSB matrix2}(a), two issues of a different nature remain.}
 \begin{itemize}
     \item[(1)] \magenta{The first concerns efficiency. Each row consists of a contiguous band of length $w$, so the diagonal method~\cite{HS14,JVC18} requires $w-1$ rotations of the encoding vector $\vec{p}$.}
@@ -487,63 +494,78 @@ We use the indicator notation $\mathbf{1}(S)$, which equals $1$ if a statement $
 \magenta{We use the standard functionalities of oblivious transfer, secret-shared private equality test, and Permute+Share, which \Cref{sec:Funtionality} recalls.}
 
 \subsection{RLWE-based Encryptions and Batching}\label{sec:rlwe_and_batch}
-We use an encryption scheme whose security is based on the hardness of Ring Learning with Errors (RLWE)~\cite{LPR10}. Its message space is $R_p := \mathbb{Z}_p[X]/(X^{N}+1)$ for some message modulus $p$ and dimension $N$, and ciphertext space is $R_q^2$ for some ciphertext modulus $q$.
-For a power-of-two $N$ and $p \equiv 1~(\bmod~2N)$, the plaintext space is isomorphic to $\mathbb{Z}_p^{N}$ (as rings), and then one RLWE ciphertext can encrypt multiple integers. We call this the {\em batching} (or SIMD) property, and write the encryption by $\mathsf{RLWE.Enc}: \vec{v} \in \mathbb{Z}_p^N \mapsto c \in R_q^2.$
+% We use an encryption scheme whose security is based on the hardness of Ring Learning with Errors (RLWE)~\cite{LPR10}. Its message space is $R_p := \mathbb{Z}_p[X]/(X^{N}+1)$ for some message modulus $p$ and dimension $N$, and ciphertext space is $R_q^2$ for some ciphertext modulus $q$.
+% We use an encryption scheme whose security is based on the hardness of Ring Learning with Errors (RLWE)~\cite{LPR10}. Its \magenta{plaintext} space is $R_p := \mathbb{Z}_p[X]/(X^{N}+1)$ for some \magenta{plaintext} modulus $p$ and dimension $N$, and ciphertext space is $R_q^2$ for some ciphertext modulus $q$.
+We use \magenta{the BGV scheme~\cite{BGV14},} whose security is based on the hardness of Ring Learning with Errors (RLWE)~\cite{LPR10}. Its \magenta{plaintext} space is $R_p := \mathbb{Z}_p[X]/(X^{N}+1)$ for some \magenta{plaintext} modulus $p$ and dimension $N$, and ciphertext space is $R_q^2$ for some ciphertext modulus $q$.
+% For a power-of-two $N$ and $p \equiv 1~(\bmod~2N)$, the plaintext space is isomorphic to $\mathbb{Z}_p^{N}$ (as rings), and then one RLWE ciphertext can encrypt multiple integers. We call this the {\em batching} (or SIMD) property, and write the encryption by $\mathsf{RLWE.Enc}: \vec{v} \in \mathbb{Z}_p^N \mapsto c \in R_q^2.$
+% For a power-of-two $N$ and $p \equiv 1~(\bmod~2N)$, the plaintext space is isomorphic to $\mathbb{Z}_p^{N}$ (as rings), and then one RLWE ciphertext can encrypt \magenta{a vector of $N$ integers, whose coordinates we call {\em slots}}. We call this the {\em batching} (or SIMD) property, and write the encryption by $\mathsf{RLWE.Enc}: \vec{v} \in \mathbb{Z}_p^N \mapsto c \in R_q^2.$
+For a power-of-two $N$ and $p \equiv 1~(\bmod~2N)$, the plaintext space is isomorphic to $\mathbb{Z}_p^{N}$ (as rings), and then one RLWE ciphertext can encrypt \magenta{a vector of $N$ integers, whose coordinates we call {\em slots}}. We call this the {\em batching} (or SIMD) property, and write the encryption by $\mathsf{RLWE.Enc}: \vec{v} \in \mathbb{Z}_p^N \mapsto c \in R_q^2$ \magenta{and the decryption by $\mathsf{RLWE.Dec}$.}
 
-\paragrap{Slot-wise homomorphic operations} 
-RLWE encryption is well-known to be {\em additively homomorphic}. Under the batching view, one can perform slot-wise arithmetic in the encrypted state: for ciphertexts $c_1,c_2$ encrypting $\vec{v}_1,\vec{v}_2 \in \mathbb{Z}_p^{N}$, and any plaintext vector $\vec{v}\in \mathbb{Z}_p^{N}$, we have
-\begin{align*}
-\mathsf{RLWE.Dec}\left(\mathsf{RLWE.CtxtAdd}(c_1,c_2)\right) =\vec{v}_1 + \vec{v}_2 \in \mathbb{Z}_p^{N} \\
-  \mathsf{RLWE.Dec}\left(\mathsf{RLWE.PlainAdd}(c_1,\vec{v})\right) =\vec{v}_1 + \vec{v} \in \mathbb{Z}_p^{N}, 
-\\  \mathsf{RLWE.Dec}\left(\mathsf{RLWE.PlainMult}(c_1, \vec{v})\right) =\vec{v}_1 \odot \vec{v} \in \mathbb{Z}_p^{N},
-\end{align*}
-where $\odot$ denotes component-wise multiplication.
+\paragrap{Slot-wise operations and rotations} 
+% \magenta{With batching, the scheme supports slot-wise arithmetic on ciphertexts. For ciphertexts $c_1$ and $c_2$ that encrypt $\vec{v}_1,\vec{v}_2 \in \mathbb{Z}_p^{N}$ and a plaintext vector $\vec{v}\in \mathbb{Z}_p^{N}$, the operations $\mathsf{RLWE.CtxtAdd}(c_1,c_2)$, $\mathsf{RLWE.PlainAdd}(c_1,\vec{v})$, and $\mathsf{RLWE.PlainMult}(c_1,\vec{v})$ output ciphertexts that encrypt $\vec{v}_1+\vec{v}_2$, $\vec{v}_1+\vec{v}$, and $\vec{v}_1\odot\vec{v}$, respectively, where $\odot$ denotes slot-wise multiplication.}
+% \magenta{The BGV scheme supports slot-wise addition of two ciphertexts, and slot-wise addition and multiplication of a ciphertext with a plaintext vector in $\mathbb{Z}_p^{N}$. We write $+$ and $\odot$ for these operations, both on vectors and on ciphertexts.}
+\magenta{The BGV scheme supports slot-wise operations on ciphertexts. For a ciphertext $c$ that encrypts $\vec v=(v_0,\ldots,v_{N-1})$ and a plaintext vector $\vec u=(u_0,\ldots,u_{N-1})$, the ciphertexts $c+\vec u$ and $\vec u\odot c$ encrypt $(v_0+u_0,\ldots,v_{N-1}+u_{N-1})$ and $(u_0v_0,\ldots,u_{N-1}v_{N-1})$, respectively. Similarly, the sum $c+c'$ of two ciphertexts encrypts the sum of their vectors.}
 
-\paragrap{Ciphertext rotations}
-Set $H=N/2$.
-The BGV batching layout consists of two rows of $H$ slots.
-We write a packed vector as
-$\vec v=\vec v^{(0)}\Vert\vec v^{(1)}$,
-where $\vec v^{(0)},\vec v^{(1)}\in\mathbb Z_p^H$.
-For an integer $k$, define the left cyclic shift of a
-length-$H$ vector by
+% \magenta{Furthermore, the BGV slots have a $2\times H$ matrix structure with $H = N/2$ in the sense that the slots can be \emph{rotated by rows and columns}. % 표현 검토좀 
+% Precisely, writing a vector as $\vec v=\vec v^{(0)}\Vert\vec v^{(1)}$ with $\vec v^{(0)},\vec v^{(1)}\in\mathbb Z_p^H$, the scheme natively supports two permutations of the slots. The column rotation $\rho$ shifts each row cyclically by one position to the left, and the row swap $\sigma$ exchanges the two rows:}
+\magenta{Furthermore, the BGV slots have a $2\times H$ matrix structure with $H = N/2$, in the sense that the scheme supports cyclic rotations of the slots along the rows and along the columns. Precisely, we write a vector as $\vec v=\vec v^{(0)}\Vert\vec v^{(1)}$, where $\vec v^{(0)},\vec v^{(1)}\in\mathbb Z_p^H$ are its two rows. The column rotation $\rho$ shifts each row cyclically by one position to the left, and the row swap $\sigma$, which is the rotation along the columns, exchanges the two rows:}
+{\color{magenta}%
 \[
-\operatorname{rot}_k\bigl((v_i)_{i\in[H]}\bigr)
-  := (v_{(i+k)\bmod H})_{i\in[H]}.
-\]
-The native column rotation and row swap are
-\begin{align*}
-\rho_k(\vec v)
-  &:= \operatorname{rot}_k(\vec v^{(0)})
-      \Vert\operatorname{rot}_k(\vec v^{(1)}),\\
-\sigma(\vec v)
-  &:= \vec v^{(1)}\Vert\vec v^{(0)}.
-\end{align*}
-We write $\rho:=\rho_1$, so that $\rho_k=\rho^k$.
-Thus, $\rho_k$ rotates each row by $k$ positions without moving entries between the rows, whereas $\sigma$
-exchanges the two rows.
+% \rho(\vec v):=\operatorname{rot}(\vec v^{(0)})\Vert\operatorname{rot}(\vec v^{(1)}),
+\rho(\vec v):=\operatorname{rot}_H(\vec v^{(0)})\Vert\operatorname{rot}_H(\vec v^{(1)}),
+\qquad
+\sigma(\vec v):=\vec v^{(1)}\Vert\vec v^{(0)},
+\]}%
+% \magenta{with $\operatorname{rot}\bigl((v_i)_{i\in[H]}\bigr):=(v_{(i+1)\bmod H})_{i\in[H]}$. Given the corresponding evaluation keys, $\mathsf{RLWE.CtxtRot}$ and $\mathsf{RLWE.CtxtSwap}$ evaluate $\rho$ and $\sigma$ on a ciphertext.} %Each of them applies a ring automorphism followed by key switching.}
+% \magenta{with $\operatorname{rot}\bigl((v_i)_{i\in[H]}\bigr):=(v_{(i+1)\bmod H})_{i\in[H]}$. Given the corresponding evaluation keys, the scheme evaluates $\rho$ and $\sigma$ on a ciphertext, and we use the same symbols for these operations.} %Each of them applies a ring automorphism followed by key switching.}
+\magenta{where $\operatorname{rot}_k\bigl((v_i)_{i\in[k]}\bigr):=(v_{(i+1)\bmod k})_{i\in[k]}$ denotes the cyclic rotation of a vector of length $k$. Given the corresponding evaluation keys, the scheme evaluates $\rho$ and $\sigma$ on a ciphertext, and we use the same symbols for these operations. A rotation or a row swap requires key switching, which is considerably more expensive than a slot-wise multiplication by a plaintext vector.} %Each of them applies a ring automorphism followed by key switching.}
 
-With the corresponding evaluation keys, these permutations can be evaluated on a ciphertext $c$ encrypting $\vec v$:
-\begin{align*}
-\mathsf{RLWE.Dec}\bigl(
-  \mathsf{RLWE.CtxtRot}(c,k)\bigr)
-  &= \rho_k(\vec v),\\
-\mathsf{RLWE.Dec}\bigl(
-  \mathsf{RLWE.CtxtSwap}(c)\bigr)
-  &= \sigma(\vec v).
-\end{align*}
-These operations apply ring automorphisms followed by key
-switching, and their correctness requires the resulting
-noise to remain within the decryption bound.
-Our decoder uses the column rotation $\rho$ and the
-row swap $\sigma$, with one evaluation key for each.
+% ---- paragraph "Homomorphic matrix--vector product" moved to Section 5.3 on 2026-12-13 at the request of the user ----
+% \paragrap{\magenta{Homomorphic matrix--vector product}}
+% ---- one-row version (matrix U), replaced on 2026-12-13 ----
+% \magenta{Let $U$ be a plaintext $H\times H$ matrix, and let $\vec v\in\mathbb Z_p^H$ be encrypted in one row. For $r\in[H]$, let $\vec u_r=(U[i][(i+r)\bmod H])_{i\in[H]}$ denote the $r$-th diagonal of $U$. The diagonal method~\cite{HS14} computes}
+% {\color{magenta}%
+% \[
+% U\vec v=\sum_{r\in[H]}\vec u_r\odot\operatorname{rot}^r(\vec v),
+% \]}%
+% \magenta{which requires one plaintext multiplication and one rotation for each nonzero diagonal. HELiKs~\cite{BK23} applies the rotation after the multiplication, that is, $U\vec v=\sum_{r}\operatorname{rot}^r(\vec u'_r\odot\vec v)$ with $\vec u'_r=\operatorname{rot}^{-r}(\vec u_r)$. This form extends to a wide matrix at no additional rotation. Let $U=[U_0\,|\cdots|\,U_{B-1}]$ be an $H\times BH$ matrix with $H\times H$ blocks $U_t$, and let the vector $\vec v=\vec v_0\Vert\cdots\Vert\vec v_{B-1}$ be encrypted in $B$ ciphertexts. The sender first sums the products over the input ciphertexts and then rotates the sum once for each diagonal:}
+% {\color{magenta}%
+% \[
+% U\vec v=\sum_{r\in[H]}\operatorname{rot}^r\Bigl(\sum_{t\in[B]}\vec u'_{t,r}\odot\vec v_t\Bigr).
+% \]}%
+% \magenta{In both forms, the cost is proportional to the number of nonzero diagonals.}
+% ---- second version of this passage, replaced on 2026-12-13 ----
+% \magenta{Let $M$ be a plaintext $N\times N$ matrix, and let $\vec v\in\mathbb Z_p^N$ be encrypted in one ciphertext. The diagonal method~\cite{HS14} computes $M\vec v$ with one plaintext multiplication and one slot permutation for each nonzero diagonal of $M$. BGV does not support a cyclic rotation of all $N$ slots, but the method is known to apply with the permutations $\rho^r\sigma^c$ for $r\in[H]$ and $c\in\{0,1\}$~\cite{HS14,JVC18}. With the permutation applied after the multiplication as in HELiKs~\cite{BK23}, the method computes}
+% {\color{magenta}%
+% \[
+% M\vec v=\sum_{r\in[H]}\sum_{c\in\{0,1\}}\rho^r\sigma^c\bigl(\vec d_{r,c}\odot\vec v\bigr),
+% \]}%
+% \magenta{where $\vec d_{r,c}$ denotes the corresponding diagonal of $M$. Consider now an $N\times BN$ matrix and a vector encrypted in $B$ ciphertexts $\vec v_0,\ldots,\vec v_{B-1}$. As in HELiKs~\cite{BK23}, the products are first summed over the ciphertexts, and each permutation is then applied once:}
+% \magenta{where the slot $j$ of $\vec d_{r,c}$ holds the entry of $M$ in column $j$ and in the row to which $\rho^r\sigma^c$ moves the slot $j$. Consider now an $N\times BN$ matrix and a vector encrypted in $B$ ciphertexts $\vec v_0,\ldots,\vec v_{B-1}$. As in HELiKs~\cite{BK23}, the products are first summed over the ciphertexts, and each permutation is then applied once:}
+% \magenta{Let $M$ be a plaintext $N\times N$ matrix, and let $\vec v\in\mathbb Z_p^N$ be encrypted in one ciphertext. Given a cyclic rotation $\operatorname{rot}$ of the $N$ slots, the diagonal method~\cite{HS14,BK23} computes}
+% \magenta{Let $M$ be a plaintext $N\times N$ matrix, and let $\vec v\in\mathbb Z_p^N$ be encrypted in one ciphertext. Given the cyclic rotation $\operatorname{rot}_N$ of all $N$ slots, the diagonal method~\cite{HS14,BK23} computes}
+% {\color{magenta}%
+% \[
+% M\vec v=\sum_{r\in[N]}\operatorname{rot}^r\bigl(\vec d_r\odot\vec v\bigr),
+% M\vec v=\sum_{r\in[N]}\operatorname{rot}_N^r\bigl(\vec d_r\odot\vec v\bigr),
+% \]}%
+% \magenta{where $\vec d_r$ denotes the $r$-th diagonal of $M$.\footnote{This formula is from~\cite{BK23}, which refines the original method of~\cite{HS14} by rotating after the multiplication.} BGV supports only $\rho$ and $\sigma$, with which the product is computed as~\cite{JVC18,BK23}}
+% {\color{magenta}%
+% \[
+% M\vec v=\sum_{r\in[H]}\sum_{c\in\{0,1\}}\rho^r\sigma^c\bigl(\vec d_{r,c}\odot\vec v\bigr),
+% M\vec v=\sum_{r\in[H]}\rho^r\bigl(\vec d_{r,0}\odot\vec v+\sigma(\vec d_{r,1}\odot\vec v)\bigr),
+% \]}%
+% \magenta{where $\vec d_{r,0}$ consists of the $r$-th diagonals of the two diagonal $H\times H$ blocks of $M$, and $\vec d_{r,1}$ consists of those of the two off-diagonal blocks. 
 
-\begin{remark}
-Our homomorphic evaluation uses ciphertext addition,
-plaintext addition, plaintext multiplication, and the
-above rotations.
-It does not use ciphertext--ciphertext multiplication.
-\end{remark}
+% This can be easily extended to an $N\times BN$ matrix and a vector encrypted in $B$ ciphertexts $\vec v_0,\ldots,\vec v_{B-1}$~\cite{BK23}: the products are first summed over the ciphertexts, and each permutation is then applied once:}
+% {\color{magenta}%
+% \begin{equation}\label{eq:matvec-wide}
+% M\vec v=\sum_{r\in[H]}\sum_{c\in\{0,1\}}\rho^r\sigma^c\Bigl(\sum_{t\in[B]}\vec d_{t,r,c}\odot\vec v_t\Bigr).
+% M\vec v=\sum_{r\in[H]}\rho^r\Bigl(\sum_{t\in[B]}\vec d_{t,r,0}\odot\vec v_t+\sigma\Bigl(\sum_{t\in[B]}\vec d_{t,r,1}\odot\vec v_t\Bigr)\Bigr).
+% \end{equation}}%
+% \magenta{The cost is proportional to the number of nonzero diagonals.}
+% \magenta{Here $\vec d_{t,r,c}$ is the diagonal of the $t$-th $N\times N$ block of $M$, and the cost is proportional to the number of nonzero diagonals.}
+% \magenta{Here $\vec d_{t,r,0}$ and $\vec d_{t,r,1}$ are the diagonals of the $t$-th $N\times N$ block of $M$, and the cost is proportional to the number of nonzero diagonals.}
 
 % \paragrap{(Super-)Diagonal matrix-vector product} 
 % The slot-wise multiplication can be naturally understood as a diagonal matrix--vector product: for a diagonal matrix $\mat{D} = \mathsf{diag}(\vec d)$, it holds that $\mat{D}\cdot \vec p = \vec d \odot \vec p$.
@@ -701,7 +723,8 @@ Specifically, given encryptions of the OKVS encoding vector $\vec p$, the algori
 To obtain this OKVS matrix that is compatible with batching and minimize ciphertext rotations, \Cref{subsec:spacing} introduces a batching-friendly variant of the RB matrix.
 Then, \Cref{subsec:sequencing} addresses collisions among starting positions via a sequencing technique that produces multiple matrices, each of which admits an efficient diagonal-block evaluation. 
 Finally, \Cref{subsec:decode} shows how the sender evaluates one encrypted matrix--vector product per layer.
-Throughout this section, we assume that the OKVS encoding length $m$ is a multiple of the RLWE slot size $N$.
+% Throughout this section, we assume that the OKVS encoding length $m$ is a multiple of the RLWE slot size $N$.
+Throughout this section, we assume that the OKVS encoding length $m$ is a multiple of \magenta{the number $N$ of slots}.
 \magenta{Recall that \Cref{sec:overview} treated the $N$ slots of a ciphertext as a single row and spaced the bands by $N$. In the BGV scheme, the slots are arranged as two rows of $H=N/2$ slots, as described in \Cref{sec:rlwe_and_batch}. This section therefore spaces the bands by $H$.}
 
 \subsection{Random Spaced Band}\label{subsec:spacing}
@@ -826,7 +849,8 @@ Since $\mat C_H$ is invertible, $\mat M$ and $\mat M\mat C_H$ have the same rank
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Sequencing}\label{subsec:sequencing}
 
-\magenta{To exploit the fact that SIMD multiplication computes a diagonal matrix--vector product, the sender attempts to realign the rows derived from its own keys so that the resulting RSB matrix becomes diagonal.}
+% \magenta{To exploit the fact that SIMD multiplication computes a diagonal matrix--vector product, the sender attempts to realign the rows derived from its own keys so that the resulting RSB matrix becomes diagonal.}
+\magenta{To exploit the fact that slot-wise multiplication computes a diagonal matrix--vector product, the sender attempts to realign the rows derived from its own keys so that the resulting RSB matrix becomes diagonal.}
 However, distinct keys may have the same starting position
 under $\mathsf{H}_1$, and the column permutation $\pi_H$
 preserves such collisions.
@@ -860,7 +884,8 @@ Thus, we devise another assignment of the rows, which we call \emph{sequencing}.
 \magenta{We consider the starting position modulo $H$ and arrange the rows in several $H\times m$ matrices, which we call \emph{layers}.
 More precisely, recall that $c_i$ is the starting column of row $i$ of $\widehat{\mat M}$. We call $g_i=\lfloor c_i/H\rfloor$ its \emph{starting block} and $\tau_i=c_i\bmod H$ its \emph{within-block slot}.} 
 The key observation is \magenta{that placing row $i$ at row $\tau_i$ of an $H\times m$ matrix puts its band start on the main diagonal of an $H\times H$ block.
-Thanks to the $H$-spacing, this makes the whole band lie on the main diagonals of the $H\times H$ blocks, so that the product is computed by SIMD multiplications. At the same time, the $H\times m$ matrices arranged in this way hold the rows far more compactly than the $m\times m$ matrices.
+% Thanks to the $H$-spacing, this makes the whole band lie on the main diagonals of the $H\times H$ blocks, so that the product is computed by SIMD multiplications. At the same time, the $H\times m$ matrices arranged in this way hold the rows far more compactly than the $m\times m$ matrices.
+Thanks to the $H$-spacing, this makes the whole band lie on the main diagonals of the $H\times H$ blocks, so that the product is computed by \magenta{slot-wise} multiplications. At the same time, the $H\times m$ matrices arranged in this way hold the rows far more compactly than the $m\times m$ matrices.
 In terms of balls and bins, the $n$ balls are now thrown into only $H$ bins, one for each within-block slot, and a layer takes at most one ball from each bin. The number of layers is therefore the maximum load of a bin, as illustrated in \Cref{fig:seq-bins}(a).}
 
 \paragrap{Idea 2: \magenta{Windowing}}
@@ -881,9 +906,11 @@ Recall that, regardless of windowing, the number of layers is at least the maxim
 An overflow layer therefore has no window, and a ball may move to a bin up to a fixed number $D$ of bins away, so that the excess of a heavily loaded bin is spread over its neighbouring bins, as illustrated in \Cref{fig:seq-bins}(c).
 A ball moved by $d$ bins costs $d$ homomorphic rotations.}
 
+\paragrap{\magenta{Two layers in one ciphertext}}
+\magenta{A BGV ciphertext has two rows of $H$ slots, so the sender processes two layers in one output ciphertext. Since the multiplications for an output ciphertext involve every input block that either of its two layers reads, two layers with different windows would increase the number of multiplications. The sequencing therefore assigns one window to each output ciphertext and fills its two layers together.}
+
 \paragrap{\magenta{Effect of each idea}}
-\magenta{\Cref{tab:ideas} compares the arrangements for $n=2^{20}$. Idea 1 reduces the number of ciphertexts but not the number of multiplications. Idea 2 reduces the multiplications and requires more ciphertexts, and Idea 3 reduces the ciphertexts again while it increases the multiplications only moderately.
-\Cref{app:twotier} gives the complete procedure, including the windows and the bound on the shifts.}
+\magenta{\Cref{tab:ideas} compares the arrangements for $n=2^{20}$. Idea 1 greatly reduces the number of ciphertexts but not the number of multiplications, and Idea 2 reduces the multiplications and requires more ciphertexts. Finally, Idea 3 further reduces the ciphertexts, while it slightly increases the multiplications. Although this change appears to be a plain trade-off between the two costs, the complete protocol in \Cref{sec:protocol} also runs $N$ private equality tests for each output ciphertext. With these tests taken into account, the arrangement with Idea 3 is preferable.}
 
 % Numbers of tab:ideas: docs/ideas_table/bound.py (ciphertexts for failure probability 2^-40) and docs/ideas_table/sim.py (multiplications on random instances, 3 seeds: naive 62.5k-63.7k, Idea 1 67.1k-68.7k, Ideas 1-2 at T=244 15.3k-15.4k, Ideas 1-3 17.7k-18.6k). Simulation, not yet checked against the C++ implementation.
 \begin{table}[t]
@@ -905,6 +932,14 @@ Ideas 1, 2, and 3 & $147$ & $\approx 18{,}000$\\
 \end{tabular}
 \end{table}
 
+% \magenta{\Cref{alg:sequencing} in \Cref{app:twotier} gives the complete procedure, including the windows and the bound on the shifts. The following lemma bounds the probability that the procedure fails to place all balls in the fixed number $T$ of output ciphertexts, and \Cref{lem:twotier} in the same appendix gives the full statement with the proof.}
+\magenta{\Cref{alg:sequencing} in \Cref{app:twotier} gives the complete procedure. Its public parameters include the numbers $T_{\rm win}$ and $T_{\rm ov}$ of windowed and overflow ciphertexts, and the sender always outputs $T=T_{\rm win}+T_{\rm ov}$ ciphertexts. The following lemma bounds the probability that the procedure fails to place all balls in these ciphertexts, and \Cref{lem:twotier} in the same appendix gives the full statement with the proof.}
+
+\begin{lemma}[\magenta{Number of ciphertexts (simplified)}]\label{lem:fixedT}\label{lemma:Lprime}
+% For $n_y\geq 1$ fixed distinct queries, suppose that their original RB band starts are independent and uniform on $\{0,\ldots,m-w\}$, where $1\leq w\leq m$. \magenta{For every $\lambda_{\rm seq}>0$, there are public sequencing parameters for which the sequencing fails with probability at most $2^{-\lambda_{\rm seq}}$. If $m=\Theta(n_y)$ and $m-w+1=\Theta(m)$, such parameters exist with $T=O(n_y/N+\lambda_{\rm seq}+\log N)$.}
+\magenta{Suppose that the starting positions of $n\geq 1$ distinct keys are independent and uniform. For every $\lambda_{\rm seq}>0$, there are public sequencing parameters for which the sequencing fails with probability at most $2^{-\lambda_{\rm seq}}$. If $m=\Theta(n)$, such parameters exist with $T=O(n/N+\lambda_{\rm seq}+\log N)$.}
+\end{lemma}
+
 % \paragrap{\magenta{Remaining details}}
 % \magenta{The description above treats each layer separately. However, a ciphertext has $N=2H$ slots, so the sender evaluates two layers in one ciphertext, and the two layers share one window.
 % \Cref{app:twotier} gives the complete procedure, including the windows, the bound on the shifts, and the number of ciphertexts.}
@@ -920,26 +955,43 @@ Ideas 1, 2, and 3 & $147$ & $\approx 18{,}000$\\
 \color{blue}
 \hypersetup{linkcolor=blue}
 \subsection{\texorpdfstring{\magenta{SIMD-aware}}{SIMD-aware} Homomorphic Decoding}\label{subsec:decode}
-% Sequencing이 끝나고 나온 layer matrix의 개수를 L이라 하자.
-% \magenta{Thanks to sequencing, the homomorphic RSB-OKVS decoding reduces to multiply each $H\times m$ sized layer matrix, by the encrypted OKVS encoding $\mathbf p$. 
-% A ciphertext holds two layers, so for $\mu\in[T]$ we let $\widetilde M_\mu\in\F^{N\times m}$ denote the matrix that stacks the two layers of output ciphertext $\mu$, where $T$ is the number of output ciphertexts. The receiver encrypts $\mathbf p$ into $B=m/N$ ciphertexts $C_0,\ldots,C_{B-1}$, each of which holds $N$ consecutive entries of $\mathbf p$, and the sender computes each product $\widetilde M_\mu\mathbf p$ in a single output ciphertext $C_\mu^*$.}
-% 나는 
-% \magenta{Thanks to sequencing, the homomorphic RSB-OKVS decoding reduces to multiplying each $H\times m$ layer matrix by the encrypted OKVS encoding $\mathbf p$. Recall that each of the $T$ output ciphertexts holds two layers. For $\mu\in[T]$, we let $\widetilde M_\mu\in\F^{N\times m}$ denote the matrix that stacks the two layers of ciphertext $\mu$. The receiver encrypts $\mathbf p$ into $B=m/N$ ciphertexts $C_0,\ldots,C_{B-1}$, each of which holds $N$ consecutive entries of $\mathbf p$, and the sender computes each product $\widetilde M_\mu\mathbf p$ in a single output ciphertext $C_\mu^*$.}
-% \magenta{This is a matrix--vector product with a plaintext matrix over ciphertexts whose slots form two rows of $N/2$ slots and rotate only within each row. For this problem, the diagonal method~\cite{HS14} and its adaptations to the two-row slot array~\cite{JVC18,BK23} have a cost proportional to the number of nonzero diagonals. Let $R$ be the smallest integer such that the nonzero entries of $\widetilde M_\mu$ lie on the main diagonals of its $H\times H$ blocks and on their first $R$ upper diagonals. The sender computes}%
 \magenta{Thanks to the RSB structure and the sequencing, the homomorphic decoding reduces to multiplying $H\times m$ layer matrices by the encrypted OKVS encoding $\mathbf p$. Furthermore, a windowed layer has at most $w+\zeta-1$ nonzero $H\times H$ blocks, each of which is (almost) diagonal. Consequently, the matrix--vector product requires essentially one slot-wise multiplication for each nonzero block.}
 
-\magenta{One subtle detail due to the BGV slot layout remains. A BGV ciphertext has $N=2H$ slots arranged as two rows of $H$ slots, and its native slot operations are the rotation $\rho$ within each row and the swap $\sigma$ of the two rows. The sender should therefore multiply two layer matrices at a time and align the slots with $\rho$ and $\sigma$. Fortunately, general matrix--vector products face the same layout, and the diagonal method~\cite{HS14} with its two-row variants~\cite{JVC18,BK23} applies to our matrices directly. We describe it below in our notation.}
+% \magenta{The sender computes these products with the method of \Cref{sec:rlwe_and_batch}. Recall that an output ciphertext holds two layers in its two rows, and let $\widetilde M_\mu\in\F^{N\times m}$ denote the matrix that stacks the two layers of output ciphertext $\mu\in[T]$. The receiver encrypts $\mathbf p$ into $B=m/N$ ciphertexts $C_0,\ldots,C_{B-1}$, each of which holds $N$ consecutive entries of $\mathbf p$. The sender then obtains the ciphertext $C_\mu^*$ that encrypts $\widetilde M_\mu\mathbf p$ by evaluating \eqref{eq:matvec-wide} for $M=\widetilde M_\mu$ on the ciphertexts $C_t$, as illustrated in \Cref{fig:homdecode-rows}.}
+\magenta{Recall that an output ciphertext holds two layers in its two rows, and let $\widetilde M_\mu\in\F^{N\times m}$ denote the matrix that stacks the two layers of output ciphertext $\mu\in[T]$. The receiver encrypts $\mathbf p$ into $B=m/N$ ciphertexts $C_0,\ldots,C_{B-1}$, each of which holds $N$ consecutive entries of $\mathbf p$, and the sender computes the ciphertext $C_\mu^*$ that encrypts $\widetilde M_\mu\mathbf p$ as follows.}
 
-\magenta{Let $L$ denote the number of layers output by the sequencing, and let $T:=L/2$ denote the number of output ciphertexts. For $\mu\in[T]$, we let $\widetilde M_\mu\in\F^{N\times m}$ denote the matrix that stacks the two layers of output ciphertext $\mu$. The receiver encrypts $\mathbf p$ into $B=m/N$ ciphertexts $C_0,\ldots,C_{B-1}$, each of which holds $N$ consecutive entries of $\mathbf p$, and the sender computes each product $\widetilde M_\mu\mathbf p$ in a single output ciphertext $C_\mu^*$. The cost of the diagonal method is proportional to the number of nonzero diagonals. Let $R$ be the smallest integer such that the nonzero entries of $\widetilde M_\mu$ lie on the main diagonals of its $H\times H$ blocks and on their first $R$ upper diagonals. The sender computes}%
+\paragrap{\magenta{Diagonal method}}
+\magenta{Let $M$ be a plaintext $N\times N$ matrix, and let $\vec v\in\mathbb Z_p^N$ be encrypted in one ciphertext. Given the cyclic rotation $\operatorname{rot}_N$ of all $N$ slots, the diagonal method~\cite{HS14,BK23} computes}
 {\color{magenta}%
-\begin{equation}\label{eq:homdecode}
-\begin{aligned}
- C_\mu^*&=\sum_{r=0}^{R}\rho^r\bigl(A_{r,0}+\sigma(A_{r,1})\bigr),\\
- A_{r,c}&=\sum_{t\in[B]}\mathsf{PlainMult}(C_t,E_{t,r,c}),
-\end{aligned}
-\end{equation}}%
-\magenta{where the plaintext $E_{t,r,c}$ encodes the entries on the $r$-th diagonals that multiply the slots of $C_t$, with $c=1$ if the product requires the row swap $\sigma$. \Cref{alg:homdecode} gives the whole procedure, and \Cref{app:homdecode-example} gives the plaintexts and an example. Assuming correct homomorphic evaluation, $C_\mu^*$ decrypts to $\widetilde M_\mu\mathbf p$, so the slot $\phi(i)$ holds $\mathsf{Decode}(k_i,\mathbf p)$.}
+\[
+M\vec v=\sum_{r\in[N]}\operatorname{rot}_N^r\bigl(\vec d_r\odot\vec v\bigr),
+\]}%
+\magenta{where $\vec d_r$ denotes the $r$-th diagonal of $M$.\footnote{This formula is from~\cite{BK23}, which refines the original method of~\cite{HS14} by rotating after the multiplication.} BGV supports only $\rho$ and $\sigma$, with which the product is computed as~\cite{JVC18,BK23}}
+{\color{magenta}%
+\[
+M\vec v=\sum_{r\in[H]}\rho^r\bigl(\vec d_{r,0}\odot\vec v+\sigma(\vec d_{r,1}\odot\vec v)\bigr),
+\]}%
+\magenta{where $\vec d_{r,0}$ consists of the $r$-th diagonals of the two diagonal $H\times H$ blocks of $M$, and $\vec d_{r,1}$ consists of those of the two off-diagonal blocks.}
 
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{images/homdecode_rows.pdf}
+  \caption{\magenta{Computation of one output ciphertext for the diagonals with $r=0$. The products of the blue blocks lie in the correct rows, whereas the products of the orange blocks lie in the opposite rows, which the row swap $\sigma$ exchanges.}}
+  \Description{An input ciphertext holds two blocks of the encoding. It is multiplied by a plaintext that holds the diagonals of two blue blocks and by a plaintext that holds the diagonals of two orange blocks, and the products are summed over the input ciphertexts. The blue sum has the parts for the two layers in the correct rows. The orange sum has them in the opposite rows, and a row swap exchanges them. The two sums are added into the output ciphertext, which holds the products of the two layers with the encoding.}
+  \label{fig:homdecode-rows}
+\end{figure}
+
+% \magenta{\Cref{fig:homdecode-rows} shows the diagonals with $r=0$. Note that the matrix $\widetilde M_\mu$ of a windowed ciphertext has only one more nonzero diagonal, the one with $r=1$,\footnote{An overflow ciphertext has up to $D$ additional diagonals and may involve all $B$ input ciphertexts, and for $n=2^{16}$ a windowed ciphertext has nonzero diagonals up to $r=3$ because $w>b$. In both cases, the sender rotates the accumulated sum by one slot at a time as in~\cite{BK23}, so one rotation key suffices.} whose products are computed in the same way and then rotated by $\rho$.}
+
+\magenta{This can be easily extended to the $N\times BN$ matrix $\widetilde M_\mu$ and the $B$ ciphertexts $C_t$~\cite{BK23}: the products are first summed over the ciphertexts, and each permutation is then applied once:}
+{\color{magenta}%
+\begin{equation}\label{eq:matvec-wide}
+C_\mu^*=\sum_{r\in[H]}\rho^r\Bigl(\sum_{t\in[B]}\vec d_{t,r,0}\odot C_t+\sigma\Bigl(\sum_{t\in[B]}\vec d_{t,r,1}\odot C_t\Bigr)\Bigr).
+\end{equation}}%
+\magenta{Here $\vec d_{t,r,0}$ and $\vec d_{t,r,1}$ are the diagonals of the $t$-th $N\times N$ block of $\widetilde M_\mu$, and the cost is proportional to the number of nonzero diagonals. \Cref{fig:homdecode-rows} illustrates this computation for $r=0$. Note that the matrix $\widetilde M_\mu$ of a windowed ciphertext has only one more nonzero diagonal, the one with $r=1$,\footnote{An overflow ciphertext has up to $D$ additional diagonals and may involve all $B$ input ciphertexts, and for $n=2^{16}$ a windowed ciphertext has nonzero diagonals up to $r=3$ because $w>b$. In both cases, the sender rotates the accumulated sum by one slot at a time as in~\cite{BK23}, so one rotation key suffices.} whose products are computed in the same way and then rotated by $\rho$.}
+
+% \magenta{We write $\mathsf{RSB\mbox{-}OKVS.HomDecode}(K,N,\zeta,\mathcal C)$ for the procedure that runs $\mathsf{GenMat}$ of \Cref{alg:genmat} and $\mathsf{Sequencing}$ of \Cref{alg:sequencing} on the query keys $K=(k_i)$ and computes $C_\mu^*$ for every $\mu\in[T]$ from the input ciphertexts $\mathcal C=(C_t)_{t\in[B]}$. It outputs these ciphertexts and the placement map $\phi$, and the slot $\phi(i)$ of the output holds $\mathsf{Decode}(k_i,\mathbf p)$.}
+\magenta{\Cref{alg:homdecode} summarizes the procedure. The slot $\phi(i)$ of its output holds $\mathsf{Decode}(k_i,\mathbf p)$.}
 
 \begin{algorithm}[htbp]
 \color{blue}
@@ -958,13 +1010,16 @@ Ideas 1, 2, and 3 & $147$ & $\approx 18{,}000$\\
        \mathsf{Sequencing}(\widehat M,\magenta{(c_i)},\zeta)$
        (\Cref{alg:sequencing})
 \For{$\mu\in[\magenta{T}]$}
-    \State \magenta{Compute $C_\mu^*$ by \eqref{eq:homdecode}}
+%     \State \magenta{Compute $C_\mu^*$ by evaluating \eqref{eq:matvec-wide} for $M=\widetilde M_\mu$ on $\mathcal C$}
+    \State \magenta{Compute $C_\mu^*$ by \eqref{eq:matvec-wide}}
 \EndFor
 \State \Return $\bigl((C_\mu^*)_{\mu\in[\magenta{T}]},\phi\bigr)$
 \end{algorithmic}
 \end{algorithm}
 
-\magenta{Spacing and sequencing give $R=1$.\footnote{An overflow ciphertext has up to $D$ additional diagonals and may involve all $B$ input ciphertexts, and for $n=2^{16}$ a windowed ciphertext has $R=3$ because $w>b$. In both cases, the sender rotates the accumulated sum by one slot at a time as in~\cite{BK23}, so one rotation key suffices.} An output ciphertext therefore requires one column rotation and two row swaps, and the sender needs only two evaluation keys, one for $\rho$ and the other for $\sigma$. Regarding the multiplications, a windowed ciphertext involves only the input ciphertexts that cover the $w+\zeta-1$ blocks of its bands. In contrast, a dense matrix has $R=H-1$, and the techniques of~\cite{HS18} reduce the number of rotations only in that case. The methods based on coefficient encoding~\cite{HYT+24} have a cost that depends on the dimensions of the matrix and not on the number of its nonzero diagonals, so they do not benefit from this structure.}
+\begin{remark}
+\magenta{Besides the diagonal method, recent works study homomorphic matrix--vector products based on coefficient encoding, for example~\cite{HYT+24}. However, such methods do not exploit the diagonal structure of our matrices.}
+\end{remark}
 
 % ---- previous text of Section 5.3 (second version), commented out on 2026-12-12 ----
 
@@ -1158,9 +1213,12 @@ Ideas 1, 2, and 3 & $147$ & $\approx 18{,}000$\\
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%sec5%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Our Secret-Shared PMT Protocol}\label{sec:protocol}\label{sec:sspmt}
-In \Cref{sec:rsb}, we presented an RSB-OKVS construction that supports homomorphic decoding with few ciphertext rotations. Building on this construction, the parties can obtain secret-shared membership indicators by masking the encrypted decoding results before decryption and then applying a secret-shared equality test. This section addresses the remaining security issues and proves that the resulting protocol, shown in \Cref{fig:protocol-wrap}, is secure against semi-honest adversaries.
+% ---- original introduction of Section 6, replaced on 2026-12-13 (the whole original section is saved in the commit history and was backed up before the rewrite) ----
+% In \Cref{sec:rsb}, we presented an RSB-OKVS construction that supports homomorphic decoding with few ciphertext rotations. Building on this construction, the parties can obtain secret-shared membership indicators by masking the encrypted decoding results before decryption and then applying a secret-shared equality test. This section addresses the remaining security issues and proves that the resulting protocol, shown in \Cref{fig:protocol-wrap}, is secure against semi-honest adversaries.
+\magenta{We now combine the homomorphic decoding of \Cref{sec:rsb} with the framework of \Cref{fig:zcl_pke_framework} into our ssPMT protocol, which \Cref{fig:our-sspmt-protocol} presents. The receiver encodes its set $X$ with the RSB-OKVS so that every item of $X$ decodes to a random nonzero indicator $\mathsf{IS}$, and sends the encrypted encoding $\vec p$ to the sender. The sender runs $\mathsf{HomDecode}$ of \Cref{alg:homdecode} on its set $Y$, adds a uniformly random mask to each of the $T$ output ciphertexts, and returns them after rerandomization. Recall that the slot $\phi(j)$ of the output holds $\mathsf{Decode}(y_j,\vec p)$, where the $\ell_b=NT$ slots of the $T$ ciphertexts are numbered consecutively. The receiver therefore decrypts $d_k=\mathsf{Decode}(y_j,\vec p)+r_k$ at the coordinate $k=\phi(j)$, where $r_k$ denotes the mask of this slot. If $y_j\in X$, then $d_k-\mathsf{IS}$ equals $r_k$, and otherwise the two values differ except with probability $1/p$. Consequently, a secret-shared equality test on $r_k$ and $d_k-\mathsf{IS}$ gives the parties XOR shares of the membership bit of $y_j$. An unused slot holds zero, so its test gives shares of zero because $\mathsf{IS}$ is nonzero.}
 
-% protocol figure moved up on 2026-12-12 so that it appears next to its first mention
+\magenta{More precisely, if $y_j$ occupies row $i\in[N]$ of the matrix $\widetilde M_\mu$, then $\phi(j)=\mu N+i$, so the map $\phi:[n_y]\to[\ell_b]$ is injective. The sequencing therefore serves as the public placement rule $\mathsf{Reorder}$ of $\mathcal F_{\mathsf{rssPMT}}$ in \Cref{fig:F-sspmt}. The map $\phi$ depends only on $Y$ and the public row functions, and only the sender learns it.}
+
 %%%%%%%%%%%%%%%%Fig:Full protocol%%%%%%%%%%%%%%%
 \begin{figure*}[t]
 \centering
@@ -1205,12 +1263,11 @@ obtains $\vec b_X=(b_{X,k})_{k\in[\ell_b]}$.
     \item Using the evaluation keys from setup, $\sender$ computes
     $\bigl((C_\mu^*)_{\mu\in[\magenta{T}]},\phi\bigr)\leftarrow
     \mathsf{RSB\mbox{-}OKVS.HomDecode}(Y,N,\zeta,\mathcal C)$ (\Cref{alg:homdecode}).
-%    If $L>L'$, $\sender$ aborts. Otherwise, for $L\leq\mu<L'$, it sets $C_\mu^*\leftarrow
-%    \mathsf{RLWE.Enc}_{\mathsf{pk}}(\vec 0)$.
 
     \item For each $\mu\in[\magenta{T}]$, $\sender$ independently samples
     $\vec r_\mu\xleftarrow{\$}\mathbb Z_p^N$ and computes $c_\mu\leftarrow
-    \mathsf{RLWE.PlainAdd}(C_\mu^*,\vec r_\mu)$.
+%     \mathsf{RLWE.PlainAdd}(C_\mu^*,\vec r_\mu)$.
+    \magenta{C_\mu^*+\vec r_\mu}$.
 
     \item $\sender$ rerandomizes the $\magenta{T}$ masked ciphertexts with noise flooding and sends them to $\receiver$. $\receiver$ decrypts them to obtain $\vec d_\mu=(d_{\mu,i})_{i\in[N]}$
     for $\mu\in[\magenta{T}]$.
@@ -1234,50 +1291,13 @@ obtains $\vec b_X=(b_{X,k})_{k\in[\ell_b]}$.
 \label{fig:protocol-wrap}
 \end{figure*}
 
-%%%%%%%%%%%%%%%%%%%%%%5.1%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-% \subsection{Dummy Layer Padding}\label{sec:padding}\label{subsec:dummy-padding}
-% Integrated sequencing places the sender's queries in $L$ matrices of size $N\times m$. Since $L$ depends on the starting positions of the queries in $Y$, returning exactly $L$ ciphertexts would reveal information about $Y$ through the response length.
-%
-% We therefore fix a public layer budget $L'$ from the input sizes and protocol parameters. The sender returns exactly $L'$ ciphertexts.
-% The following lemma bounds $\Pr[L>L']$ for \Cref{alg:sequencing}, with the budget formula and proof in \Cref{app:Lprime}. \Cref{app:twotier} gives the corresponding analysis for redistributed overflow queries.
-%
-% \begin{lemma}[Layer budget (simplified)]\label{lemma:Lprime}
-% For $n_y\geq 1$ fixed distinct queries, suppose that their original RB band starts are independent and uniform on $\{0,\ldots,m-w\}$, where $1\leq w\leq m$. For every integer $\zeta\geq 1$ and $\lambda_{\rm seq}>0$, there is a computable public budget $L'=L'(n_y,N,m,w,\zeta,\lambda_{\rm seq})$ with $NL'\geq n_y$ such that the number $L$ of matrices produced by integrated sequencing satisfies
-% \begin{equation}
-%   \Pr[L>L']\leq 2^{-\lambda_{\rm seq}}.
-%   \label{eq:pair-budget}
-% \end{equation}
-% If $m=\Theta(n_y)$, $m-w+1=\Theta(m)$,
-% $\lambda_{\rm seq}\geq\log_2(Hb^2)$, and
-% $\zeta\geq\min\{\lambda_{\rm seq},b\}$, then
-% $L'=O(n_y/N+\lambda_{\rm seq})$.
-% \end{lemma}
-%
-% \begin{remark}
-% Padding also arises in hashing-based protocols for unbalanced
-% PSI~\cite{CLR17}. Subsequent PSI protocols use OPRF preprocessing
-% to address this issue~\cite{CHLR18,CMdG+21}. Matching inputs,
-% however, receive the same OPRF image, so this preprocessing alone
-% does not hide a query-dependent response length in our ssPMT setting.
-% \end{remark}
-%
-% \paragrap{Choice of padding ciphertexts}
-% For each $L\leq\mu<L'$, the sender generates a fresh encryption of the all-zero vector in $\mathbb F_p^N$. Unoccupied rows in the first $L$ matrices also decode to zero. After the sender adds its mask, the receiver therefore decrypts $d_k=r_k$ at every unused or padded coordinate $k$. Since the receiver's indicator $\mathsf{IS}$ is nonzero, the equality test on $r_k$ and $d_k-\mathsf{IS}$ gives shares of zero at every such coordinate.
-%
-% \paragrap{Overheads on performance}
-% Only the $L$ actual matrices require homomorphic OKVS decoding.
-% Padding brings the number of masked, rerandomized, and decrypted ciphertexts to $L'$, and the number of equality-test coordinates to $\ell_b=NL'$. The choice of $\zeta$ and its effect on $L'$ are discussed in \Cref{subsec:RSB parameter choice}.
-%
-% %%%%%%%%%%%%%%%%%%%%%%%%%%%5.2%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-% \subsection{Remaining Details and Full Protocol}\label{subsec:oursspmtProtocol}
 \paragrap{\magenta{Hiding the number of ciphertexts}}\label{sec:padding}\label{subsec:dummy-padding}
-\magenta{The number of layers that the sender's queries require depends on the starting positions of the queries in $Y$. Returning exactly as many ciphertexts as the queries require would therefore reveal information about $Y$ through the response length. For this reason, the number $T$ of ciphertexts is fixed by the public parameters of the sequencing, and the sender always returns exactly $T$ ciphertexts. The following lemma bounds the probability that the sequencing fails to place all queries in these ciphertexts. \Cref{app:twotier} gives the complete statement and the proof.}
+% \magenta{The number of layers that the sender's queries require depends on the starting positions of the queries in $Y$. Returning exactly as many ciphertexts as the queries require would therefore reveal information about $Y$ through the response length. For this reason, the number $T$ of ciphertexts is fixed by the public parameters of the sequencing, and the sender always returns exactly $T$ ciphertexts. \Cref{lem:fixedT} bounds the probability that the sequencing fails to place all queries in these ciphertexts.}
+\magenta{The number of ciphertexts that the queries of $Y$ require depends on their starting positions, so a response of this length would reveal information about $Y$. For this reason, the sender always returns the $T$ ciphertexts fixed by the public sequencing parameters, and \Cref{lem:fixedT} bounds the probability that the sequencing fails to place all queries in them.}
 
-\begin{lemma}[\magenta{Number of ciphertexts (simplified)}]\label{lem:fixedT}\label{lemma:Lprime}
-For $n_y\geq 1$ fixed distinct queries, suppose that their original RB band starts are independent and uniform on $\{0,\ldots,m-w\}$, where $1\leq w\leq m$. \magenta{For every $\lambda_{\rm seq}>0$, there are public sequencing parameters for which the sequencing fails with probability at most $2^{-\lambda_{\rm seq}}$. If $m=\Theta(n_y)$ and $m-w+1=\Theta(m)$, such parameters exist with $T=O(n_y/N+\lambda_{\rm seq}+\log N)$.}
-\end{lemma}
 
-\magenta{Unoccupied rows of the $T$ matrices decode to zero.} After the sender adds its mask, the receiver therefore decrypts $d_k=r_k$ at every unused coordinate $k$. Since the receiver's indicator $\mathsf{IS}$ is nonzero, the equality test on $r_k$ and $d_k-\mathsf{IS}$ gives shares of zero at every such coordinate. \magenta{The number of equality-test coordinates is $\ell_b=NT$.} The choice of $\zeta$ and its effect on \magenta{$T$} are discussed in \Cref{subsec:RSB parameter choice}.
+
+% \magenta{Unoccupied rows of the $T$ matrices decode to zero.} After the sender adds its mask, the receiver therefore decrypts $d_k=r_k$ at every unused coordinate $k$. Since the receiver's indicator $\mathsf{IS}$ is nonzero, the equality test on $r_k$ and $d_k-\mathsf{IS}$ gives shares of zero at every such coordinate. \magenta{The number of equality-test coordinates is $\ell_b=NT$.} The choice of $\zeta$ and its effect on \magenta{$T$} are discussed in \Cref{subsec:RSB parameter choice}.
 
 \label{subsec:oursspmtProtocol}
 
@@ -1288,11 +1308,9 @@ Concretely, for every \magenta{$T$} ciphertexts, the sender adds an independent 
 noise includes a sufficient flooding margin. Following the smudging argument of ~\cite{AJLA+12}, the flooding noise is drawn from a distribution that is $\lambda$ bits larger than the noise of the ciphertext to be randomized, which is quite typical in the HE literature~\cite{CLR17}.
 \Cref{app:noise} gives the noise accounting and states the joint privacy requirement.
 
-% \begin{remark}
-%     In the output-wrap decoder, the rotations follow plaintext multiplication, so the decoding masks do not multiply the key-switching errors introduced by those rotations. The return-noise bound must still account for these errors, their accumulation, flooding, and modulus switching.
-% \end{remark} 
 
-\paragrap{Parameter setting for correctness}
+% \paragrap{Parameter setting for correctness}
+\paragrap{\magenta{Correctness}}
 The receiver samples the indicator $\mathsf{IS}$ uniformly from
 $\mathbb F_p^{\magenta{*}}=\mathbb F_p\setminus\{0\}$. A nonmember $y\notin X$
 may decode to $\mathsf{IS}$ by chance, so the indicator length
@@ -1308,55 +1326,63 @@ queries gives
 Thus, setting $\ell_{\mathsf{IS}}=\lambda+\lceil\log_2 n_y\rceil$
 and choosing a plaintext modulus $p$ with
 $\log_2 p\geq\ell_{\mathsf{IS}}$ bounds the false-match probability
-by $2^{-\lambda}$. We also require $p\equiv 1\pmod{2N}$ for batching.
+% by $2^{-\lambda}$. We also require $p\equiv 1\pmod{2N}$ for batching.
+by $2^{-\lambda}$.
 
-The homomorphic decoder uses one level of $\mathsf{PlainMult}$, for
-which $\log_2 q\gtrsim 2\log_2 p$ gives a rough sizing rule. We
-choose the evaluation modulus $q$ using the decoding noise bound
-in \Cref{app:noise}, including additions and the key
-switches required by rotations. The return modulus $q'$ must allow
-correct decryption after noise flooding and modulus switching.
-Finally, we choose the ring dimension $N$ to meet the target RLWE
-security level (128 bits in our implementation), taking into account
-the full modulus used by the evaluation keys~\cite{HEStandard}.
-\Cref{subsec:RSB parameter choice} gives the concrete parameters.
+% ---- the choice of q, q' and N is stated in Section 7.1 (HE parameters); removed here on 2026-12-13 ----
+% The homomorphic decoder uses one level of $\mathsf{PlainMult}$, for
+% which $\log_2 q\gtrsim 2\log_2 p$ gives a rough sizing rule. We
+% choose the evaluation modulus $q$ using the decoding noise bound
+% in \Cref{app:noise}, including additions and the key
+% switches required by rotations. The return modulus $q'$ must allow
+% correct decryption after noise flooding and modulus switching.
+% Finally, we choose the ring dimension $N$ to meet the target RLWE
+% security level (128 bits in our implementation), taking into account
+% the full modulus used by the evaluation keys~\cite{HEStandard}.
+% \Cref{subsec:RSB parameter choice} gives the concrete parameters.
 
-\paragrap{Optimizations from RLWE details}
-We use two standard RLWE optimizations to reduce the size of the
-ciphertexts transmitted in each direction.
+% ---- paragraph moved to Section 7.1 on 2026-12-13 ----
+% \paragrap{Optimizations from RLWE details}
+% We use two standard RLWE optimizations to reduce the size of the
+% ciphertexts transmitted in each direction.
 
-First, the receiver uses seeded symmetric encryption for the OKVS
-encoding. For each fresh ciphertext $(c_0,c_1)\in R_q^2$, the
-receiver generates $c_1$ from a short random seed and sends $c_0$
-together with the seed. The sender reconstructs $c_1$ locally.
-Replacing one ring element with a seed roughly halves the
-transmission size of each fresh ciphertext.
+% First, the receiver uses seeded symmetric encryption for the OKVS
+% encoding. For each fresh ciphertext $(c_0,c_1)\in R_q^2$, the
+% receiver generates $c_1$ from a short random seed and sends $c_0$
+% together with the seed. The sender reconstructs $c_1$ locally.
+% Replacing one ring element with a seed roughly halves the
+% transmission size of each fresh ciphertext.
 
-Second, the sender uses a smaller modulus $q'$ for the returned
-ciphertexts, reducing the number of transmitted bits per coefficient.
-The return procedure and its noise analysis are detailed in
-\Cref{app:noise}.
+% Second, the sender uses a smaller modulus $q'$ for the returned
+% ciphertexts, reducing the number of transmitted bits per coefficient.
+% The return procedure and its noise analysis are detailed in
+% \Cref{app:noise}.
 
-\paragrap{Sequencing-induced placement map}
-The placement map $\phi$ returned by \Cref{alg:homdecode} identifies
-the equality-test coordinate for each sender query.
-Using the zero-based indexing of \Cref{sec:prelim}, if $y_j$ occupies
-row $i\in[N]$ of output matrix $\mu\in[\magenta{T}]$, define
-\[
-  \phi(j)=\mu N+i.
-\]
-Here $i$ counts rows from the top of the $N\times m$ matrix. Thus
-slot $u$ in the upper BGV row has $i=u$, and slot $u$ in the lower
-row has $i=H+u$. \magenta{Each} position holds at most one query, so
-$\phi:[n_y]\to[\ell_b]$ is injective. The sender retains $\phi$
-together with its output share. The receiver obtains its share in
-the same flattened order.
+% ---- placement-map paragraph merged into the introduction of this section on 2026-12-13 ----
+% \paragrap{Sequencing-induced placement map}
+% The placement map $\phi$ returned by \Cref{alg:homdecode} identifies
+% the equality-test coordinate for each sender query.
+% Using the zero-based indexing of \Cref{sec:prelim}, if $y_j$ occupies
+% row $i\in[N]$ of output matrix $\mu\in[\magenta{T}]$, define
+% \[
+%   \phi(j)=\mu N+i.
+% \]
+% Here $i$ counts rows from the top of the $N\times m$ matrix. Thus
+% slot $u$ in the upper BGV row has $i=u$, and slot $u$ in the lower
+% row has $i=H+u$. \magenta{Each} position holds at most one query, so
+% $\phi:[n_y]\to[\ell_b]$ is injective. The sender retains $\phi$
+% together with its output share. The receiver obtains its share in
+% the same flattened order.
+% \magenta{The sequencing therefore serves as the public placement rule $\mathsf{Reorder}$ of $\mathcal F_{\mathsf{rssPMT}}$ in \Cref{fig:F-sspmt}. The map $\phi$ depends only on $Y$ and the public row functions, and only the sender learns it.}
 
 
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%Thm%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%5
-\begin{theorem}
+\paragrap{\magenta{Security}}
+\magenta{The following theorem states the security of the protocol informally, and its full statement and proof can be found in \Cref{app:security}.}
+
+\begin{theorem}[\magenta{Informal}]
 \label{thm:semi-honest-sspmt}
 \label{thm:wrap-security}
 The protocol of \Cref{fig:our-sspmt-protocol} securely realizes
@@ -1377,7 +1403,7 @@ permits simulation of the complete return message from these plaintexts
 and the receiver's state. Except for the stated failure events and
 nonmember false matches, the equality bits are the required membership
 bits, so the output shares have the ideal joint distribution.
-\magenta{The full statement and the} formal proof \magenta{are} given in \Cref{app:security}.
+% \magenta{The full statement and the} formal proof \magenta{are} given in \Cref{app:security}.
 \end{proof}
 
 
@@ -1389,8 +1415,27 @@ In this section, we evaluate our ssPMT protocol, which is the main building bloc
 Our ssPMT protocol involves several parameters. We explain the concrete choices, considering the correctness and security constraints of \Cref{sec:protocol}, along with the OKVS expansion ratio $\varepsilon$, the band width $w$, and the \magenta{window size} $\zeta$.
 
 \paragrap{HE parameters}
-All four balanced instances use $N=2^{13}$. % balanced 라는 말은 왜 하는거야?? unbalanced 를 할것도 아니면서??
-For $n=n_x=n_y$, we target a nonmember false-match probability of at most $2^{-40}$ across the $n_y$ queries, for which we choose $\log_2 p\geq\lambda+\lceil\log_2 n_y\rceil$(\Cref{eq:false-match-wrap}). \Cref{tab:rsb_params} lists the plaintext and ciphertext modulus sizes. The evaluation modulus $q$ must support one level of $\mathsf{PlainMult}$, the additions, and the rotations applied to their sums. Since the rotations follow the multiplications, the decoding masks do not amplify their key-switching errors. The return modulus $q'$ must allow decryption after flooding and modulus switching (\Cref{app:noise}). The modulus relevant to RLWE security also includes the special prime used for key switching.
+% All four balanced instances use $N=2^{13}$. % balanced 라는 말은 왜 하는거야?? unbalanced 를 할것도 아니면서??
+All four \magenta{instances} use $N=2^{13}$.
+% For $n=n_x=n_y$, we target a nonmember false-match probability of at most $2^{-40}$ across the $n_y$ queries, for which we choose $\log_2 p\geq\lambda+\lceil\log_2 n_y\rceil$(\Cref{eq:false-match-wrap}). \Cref{tab:rsb_params} lists the plaintext and ciphertext modulus sizes. The evaluation modulus $q$ must support one level of $\mathsf{PlainMult}$, the additions, and the rotations applied to their sums. \magenta{As observed in~\cite{BK23}, since} the rotations follow the multiplications, the decoding masks do not amplify their key-switching errors. The return modulus $q'$ must allow decryption after flooding and modulus switching (\Cref{app:noise}). The modulus relevant to RLWE security also includes the special prime used for key switching.
+For $n=n_x=n_y$, we target a nonmember false-match probability of at most $2^{-40}$ across the $n_y$ queries, for which we choose $\log_2 p\geq\lambda+\lceil\log_2 n_y\rceil$(\Cref{eq:false-match-wrap}). \Cref{tab:rsb_params} lists the plaintext and ciphertext modulus sizes. The evaluation modulus $q$ must support one \magenta{slot-wise plaintext multiplication}, the additions, and the rotations applied to their sums. \magenta{As observed in~\cite{BK23}, since} the rotations follow the multiplications, the decoding masks do not amplify their key-switching errors. The return modulus $q'$ must allow decryption after flooding and modulus switching (\Cref{app:noise}). \magenta{Finally, we choose the ring dimension $N$ to meet the target RLWE security level of 128 bits for the full modulus, which includes the special prime used for key switching~\cite{HEStandard}.}
+
+% ---- paragraph moved from Section 6 on 2026-12-13 ----
+\paragrap{Optimizations from RLWE details}
+We use two standard RLWE optimizations to reduce the size of the
+ciphertexts transmitted in each direction.
+
+First, the receiver uses seeded symmetric encryption for the OKVS
+encoding. For each fresh ciphertext $(c_0,c_1)\in R_q^2$, the
+receiver generates $c_1$ from a short random seed and sends $c_0$
+together with the seed. The sender reconstructs $c_1$ locally.
+Replacing one ring element with a seed roughly halves the
+transmission size of each fresh ciphertext.
+
+Second, the sender uses a smaller modulus $q'$ for the returned
+ciphertexts, reducing the number of transmitted bits per coefficient.
+The return procedure and its noise analysis are detailed in
+\Cref{app:noise}.
 
 \paragrap{R(S)B parameters}
  According to \Cref{lem:h-spacing-rank}, the full rank failure-probability analysis for the RB matrix in~\cite{BPSY23} remains valid for the RSB matrix as well. More precisely, if the row size $m\approx(1+\varepsilon) n$ and the band width $w$ provide failure probability $2^{-\lambda}$ for the random-band matrix, then of course the RSB matrix produced by \Cref{alg:genmat} does as well. Therefore, we also choose $(\varepsilon,w)$ like \cite{BPSY23}by extrapolating measured encoding-failure rates to the target $2^{-40}$, as described in \Cref{sec:OKVS experiment}.
@@ -1399,14 +1444,16 @@ Increasing $\varepsilon$ lengthens the encoding and can allow a narrower band. T
 The parameters in \Cref{tab:rsb_params} are balancing choices from internal experiments.
 
 \paragrap{Choice of the \magenta{window size} $\zeta$}
-\magenta{The window size} $\zeta$ creates a trade-off: a larger $\zeta$ decreases both the sequenced results $L$ and the budget $L'$, but increases the per-layer homomorphic operations of $w+\zeta$ diagonals. Note that the communication cost, which depends only on $L'$, is never subject to this trade-off, since $L'$ monotonically decreases as $\zeta$ grows. We therefore choose the $\zeta$ that minimizes the running time, which consists of a per-layer part proportional to $L'$ (one returned ciphertext, its decryption, and $N$ equality tests) and a per-diagonal part proportional to $L\cdot(w+\zeta)$.\footnote{For the asymptotic analysis below, we restrict the choice to $\zeta \ge \min(\lambda, b)$; the restriction changes the running time by less than $1\%$.}
+% \magenta{The window size} $\zeta$ creates a trade-off: a larger $\zeta$ decreases both the sequenced results $L$ and the budget $L'$, but increases the per-layer homomorphic operations of $w+\zeta$ diagonals. Note that the communication cost, which depends only on $L'$, is never subject to this trade-off, since $L'$ monotonically decreases as $\zeta$ grows. We therefore choose the $\zeta$ that minimizes the running time, which consists of a per-layer part proportional to $L'$ (one returned ciphertext, its decryption, and $N$ equality tests) and a per-diagonal part proportional to $L\cdot(w+\zeta)$.\footnote{For the asymptotic analysis below, we restrict the choice to $\zeta \ge \min(\lambda, b)$; the restriction changes the running time by less than $1\%$.}
+\magenta{The window size $\zeta$ creates a trade-off: a larger $\zeta$ decreases the number $T$ of output ciphertexts, but increases the multiplications for each windowed ciphertext, which reads up to $w+\zeta-1$ blocks. Note that the communication cost, which depends only on $T$, is never subject to this trade-off, since $T$ monotonically decreases as $\zeta$ grows. We therefore choose the $\zeta$ that minimizes the running time, which consists of a part proportional to $T$ (one returned ciphertext, its decryption, and $N$ equality tests) and a part proportional to the number of multiplications, at most $w+\zeta$ for each windowed ciphertext.}\footnote{For the asymptotic analysis below, we restrict the choice to $\zeta \ge \min(\lambda, b)$; the restriction changes the running time by less than $1\%$.}
 
 \begin{table}[h]
     \centering
     \caption{Our deployed parameters for RSB-OKVS: $(\varepsilon, w)$ are
     the RB-OKVS parameters, $\zeta$ is the \magenta{window size} for sequencing, and
     $(\log p, \log q, \log q')$ are the plaintext, fresh-ciphertext, and
-    return-ciphertext moduli. $L'$ is the two-tier layer budget of \Cref{lem:twotier}, i.e., the number of returned ciphertexts.}
+%     return-ciphertext moduli. $L'$ is the two-tier layer budget of \Cref{lem:twotier}, i.e., the number of returned ciphertexts.}
+    return-ciphertext moduli. \magenta{$T$ is the number of output ciphertexts of \Cref{lem:twotier}.}}
     \label{tab:rsb_params}
     \setlength{\tabcolsep}{4pt}
 
@@ -1415,7 +1462,8 @@ The parameters in \Cref{tab:rsb_params} are balancing choices from internal expe
     \begin{tabular}{c|c|ccc|ccc|c}
         \toprule
         $N$ & $n$ & $\log p$ & $\log q$ & $\log q'$
-        & $\varepsilon$ & $w$ & $\zeta$ & $L'$ \\
+%         & $\varepsilon$ & $w$ & $\zeta$ & $L'$ \\
+        & $\varepsilon$ & $w$ & $\zeta$ & \magenta{$T$} \\
         \midrule
 
         \multirow{4}{*}{$2^{13}$}
@@ -1468,11 +1516,15 @@ The parameters in \Cref{tab:rsb_params} are balancing choices from internal expe
 
 
 \paragrap{Asymptotic cost analysis}
-Let $n=n_x=n_y$ and $m=\Theta(n)$. In \Cref{fig:protocol-wrap}, the protocol transmits $m/N$ ciphertexts for the packed encoding and returns $L'$ ciphertexts on success. Setup transmits one public key and two rotation keys.  Under the hypotheses of \Cref{lemma:Lprime}, $L'=O(n/N+\lambda_{\rm seq})$, so the protocol transmits
-$O(n/N+\lambda_{\rm seq})$ ciphertexts and performs $NL'=O(n+N\lambda_{\rm seq})$ equality tests.
+% Let $n=n_x=n_y$ and $m=\Theta(n)$. In \Cref{fig:protocol-wrap}, the protocol transmits $m/N$ ciphertexts for the packed encoding and returns $L'$ ciphertexts on success. Setup transmits one public key and two rotation keys.  Under the hypotheses of \Cref{lemma:Lprime}, $L'=O(n/N+\lambda_{\rm seq})$, so the protocol transmits
+% Let $n=n_x=n_y$ and $m=\Theta(n)$. In \Cref{fig:protocol-wrap}, the protocol transmits $m/N$ ciphertexts for the \magenta{encrypted} encoding and returns $L'$ ciphertexts on success. Setup transmits one public key and two rotation keys.  Under the hypotheses of \Cref{lemma:Lprime}, $L'=O(n/N+\lambda_{\rm seq})$, so the protocol transmits
+% $O(n/N+\lambda_{\rm seq})$ ciphertexts and performs $NL'=O(n+N\lambda_{\rm seq})$ equality tests.
+%
+% For computation, only the $L$ real layers require homomorphic decoding. In each layer, the bands cover at most $w+\zeta-1$ consecutive $H$-column blocks, counting cyclically. For $w\leq m/H$, as in all our parameter sets, each layer uses $O(w+\zeta)$ plaintext--ciphertext products, at most one simultaneous one-slot shift of the two BGV rows, and at most two row swaps. Across all layers, the number of products is also at most $nw$: each product uses a nonzero plaintext mask, and each of the at most $nw$ band coefficients belongs to exactly one mask.
+% Since $L\leq L'\leq n$ on success, the ciphertext-level work, the number of transmitted ciphertexts, and the number of equality tests are all $O(n)$ for fixed $N$ and bounded $w$, regardless of the chosen span $\zeta$. At the bit level, each equality test compares $\lceil\log_2 p\rceil$-bit residues, while the sizes of the input and return ciphertexts depend on $\log_2 q$ and $\log_2 q'$, respectively.
+\magenta{Let $n=n_x=n_y$ and $m=\Theta(n)$. The protocol of \Cref{fig:protocol-wrap} transmits $m/N$ ciphertexts for the encrypted encoding and returns $T$ ciphertexts, and the setup transmits one public key and two evaluation keys. By \Cref{lem:fixedT}, $T=O(n/N+\lambda_{\rm seq}+\log N)$, so the protocol transmits $O(n/N+\lambda_{\rm seq}+\log N)$ ciphertexts and performs $NT=O(n+N(\lambda_{\rm seq}+\log N))$ equality tests.}
 
-For computation, only the $L$ real layers require homomorphic decoding. In each layer, the bands cover at most $w+\zeta-1$ consecutive $H$-column blocks, counting cyclically. For $w\leq m/H$, as in all our parameter sets, each layer uses $O(w+\zeta)$ plaintext--ciphertext products, at most one simultaneous one-slot shift of the two BGV rows, and at most two row swaps. Across all layers, the number of products is also at most $nw$: each product uses a nonzero plaintext mask, and each of the at most $nw$ band coefficients belongs to exactly one mask.
-Since $L\leq L'\leq n$ on success, the ciphertext-level work, the number of transmitted ciphertexts, and the number of equality tests are all $O(n)$ for fixed $N$ and bounded $w$, regardless of the chosen span $\zeta$. At the bit level, each equality test compares $\lceil\log_2 p\rceil$-bit residues, while the sizes of the input and return ciphertexts depend on $\log_2 q$ and $\log_2 q'$, respectively.
+\magenta{For computation, a windowed ciphertext requires $O(w+\zeta)$ plaintext--ciphertext multiplications, and for $w\leq b$ it requires one column rotation and at most two row swaps. Across all ciphertexts, the number of multiplications is also at most $nw$, since each multiplication uses a nonzero plaintext vector and each of the at most $nw$ band entries belongs to exactly one of them. Consequently, the ciphertext-level work, the number of transmitted ciphertexts, and the number of equality tests are all $O(n)$ for fixed $N$ and bounded $w$, regardless of the window size $\zeta$.} At the bit level, each equality test compares $\lceil\log_2 p\rceil$-bit residues, while the sizes of the input and return ciphertexts depend on $\log_2 q$ and $\log_2 q'$, respectively.
 
 %%%%%%%%%%%%%%%%%%%%%%%%6.2%%%%%%%%%%%%%%%%
 \subsection{Experimental Comparison}\label{subsec:experimental comparison}
@@ -2849,7 +2901,8 @@ ciphertext components contributes at most $N+1$ after division
 by $q_{\rm sp}$. This proves \eqref{eq:sspmt-support-ks} and also
 applies to the composite-plaintext implementation.
 
-All rotations follow plaintext multiplication, so their new
+% All rotations follow plaintext multiplication, so their new
+\magenta{As in~\cite{BK23}, all} rotations follow plaintext multiplication, so their new
 key-switching errors are not multiplied by another decoding mask.
 Summing the products, at most three key switches, and the final
 plaintext-centering term gives
@@ -3188,7 +3241,8 @@ ciphertexts.
 % [merge] Examples appendix from Overleaf (figures moved out of Section 4)
 % \section{Toy Examples of Sequencing and Homomorphic Decoding}\label{sec:example}
 % \section{Toy Examples}\label{sec:example}
-\section{\texorpdfstring{\magenta{Details of Homomorphic Decoding}}{Details of Homomorphic Decoding}}\label{sec:example}\label{app:homdecode-example}
+% ---- Appendix "Details of Homomorphic Decoding" commented out on 2026-12-13 at the request of the user: Section 3.1 defines the diagonals, Section 5.3 defines HomDecode, and the footnote of 5.3 covers the additional diagonals ----
+% \section{\texorpdfstring{\magenta{Details of Homomorphic Decoding}}{Details of Homomorphic Decoding}}\label{sec:example}\label{app:homdecode-example}
 % \subsection{Sequencing with $N=4$}
 % We first illustrate the sequencing procedure in \Cref{sec:rsb} with $n=8$, $m=20$, $w=3$, and $\zeta=2$.
 % 
@@ -3246,646 +3300,682 @@ ciphertexts.
 % \end{figure}
 
 % \subsection{Sequencing and homomorphic decoding with $N=8$}\label{app:homdecode-example}
-\magenta{We describe the packing and the evaluation of \Cref{alg:homdecode} along an example.}
-Set $n=8$, $m=16$, $H=N/2=4$, $w=3$, and $\zeta=2$. Each query
-$y_i$ starts at column $a_i=i$ and has band coefficients $(2,3,5)$.
-The figures denote layer $\widetilde M_\mu$ of \Cref{alg:sequencing}
-by $M^{(\mu)}$. In \Cref{fig:matrix-layout}, query $y_3$ occupies
-slot~$0$ of the lower half of $M^{(1)}$.
-We follow the three coefficients of this query through \Cref{alg:homdecode}
-to the same slot in the output ciphertext (\Cref{fig:matrix-he}).
+% Algorithm moved from Section 5.3 on 2026-12-13
+% \begin{algorithm}[htbp]
+% \color{blue}
+% \captionsetup{font+={color=blue}}
+% \caption{RSB-OKVS.HomDecode$(K,N,\zeta,\mathcal C)$}
+% \label{alg:homdecode}
+% \begin{algorithmic}[1]
+% \Input Query keys $K=(k_i)$, slot count $N$, \magenta{window size}
+%        $\zeta$, and ciphertexts $\mathcal C=(C_t)_{t\in[B]}$
+% \Output Ciphertexts $(C_\mu^*)_{\mu\in[\magenta{T}]}$ and placement
+%         map $\phi$
+% \State $(\widehat M,\magenta{(c_i)})\gets
+%        \mathsf{GenMat}(K,N/2)$
+%        (\Cref{alg:genmat})
+% \State $((\widetilde M_\mu)_{\mu\in[\magenta{T}]},\phi)\gets
+%        \mathsf{Sequencing}(\widehat M,\magenta{(c_i)},\zeta)$
+%        (\Cref{alg:sequencing})
+% \For{$\mu\in[\magenta{T}]$}
+%     \State \magenta{Compute $C_\mu^*$ by \eqref{eq:outputwrap-general}}
+% \EndFor
+% \State \Return $\bigl((C_\mu^*)_{\mu\in[\magenta{T}]},\phi\bigr)$
+% \end{algorithmic}
+% \end{algorithm}
 
-\begin{figure*}[t]
-\centering
-\begin{tikzpicture}[x=1cm,y=1cm,>=stealth,
- every node/.style={font=\small},
- flow/.style={->,draw=OWline,line width=.8pt},
- plus/.style={circle,draw=OWline,fill=white,inner sep=1.5pt}]
-\path[use as bounding box] (0,-.2) rectangle (17.5,10.45);
-\node[font=\small\bfseries] at (4.4,10.12) {(a) Before spacing: $M$};
-\node[font=\small\bfseries] at (13.2,10.12) {(b) After spacing: $\widehat M=MC_H$};
-\node[font=\scriptsize,text=OWline] at (4.4,9.57) {Column labels are original coordinates $u$};
-\begin{scope}[shift={(1.2,9.1)},x=0.4cm,y=0.36cm]
-\fill[black!1] (0,0) rectangle (16,-8);
-\foreach \mi/\mj/\mv/\mc in {0/0/2/OWblue,0/1/3/OWgreen,0/2/5/OWorange,1/1/2/OWblue,1/2/3/OWgreen,1/3/5/OWorange,2/2/2/OWblue,2/3/3/OWgreen,2/4/5/OWorange,3/3/2/OWblue,3/4/3/OWgreen,3/5/5/OWorange,4/4/2/OWblue,4/5/3/OWgreen,4/6/5/OWorange,5/5/2/OWblue,5/6/3/OWgreen,5/7/5/OWorange,6/6/2/OWblue,6/7/3/OWgreen,6/8/5/OWorange,7/7/2/OWblue,7/8/3/OWgreen,7/9/5/OWorange}{
- \fill[\mc!15] (\mj,-\mi) rectangle ++(1,-1);
- \node[font=\small,text=\mc] at ({\mj+.5},{-\mi-.5}) {$\mv$};}
-\foreach \mj in {0,...,16}\draw[draw=OWline!45,line width=.25pt] (\mj,0)--(\mj,-8);
-\foreach \mi in {0,...,8}\draw[draw=OWline!45,line width=.25pt] (0,-\mi)--(16,-\mi);
-\draw[draw=OWline,line width=.65pt] (0,0) rectangle (16,-8);
-\node[font=\scriptsize,text=OWline] at (0.5,0.43) {$0$};
-\node[font=\scriptsize,text=OWline] at (1.5,0.43) {$1$};
-\node[font=\scriptsize,text=OWline] at (2.5,0.43) {$2$};
-\node[font=\scriptsize,text=OWline] at (3.5,0.43) {$3$};
-\node[font=\scriptsize,text=OWline] at (4.5,0.43) {$4$};
-\node[font=\scriptsize,text=OWline] at (5.5,0.43) {$5$};
-\node[font=\scriptsize,text=OWline] at (6.5,0.43) {$6$};
-\node[font=\scriptsize,text=OWline] at (7.5,0.43) {$7$};
-\node[font=\scriptsize,text=OWline] at (8.5,0.43) {$8$};
-\node[font=\scriptsize,text=OWline] at (9.5,0.43) {$9$};
-\node[font=\scriptsize,text=OWline] at (10.5,0.43) {$10$};
-\node[font=\scriptsize,text=OWline] at (11.5,0.43) {$11$};
-\node[font=\scriptsize,text=OWline] at (12.5,0.43) {$12$};
-\node[font=\scriptsize,text=OWline] at (13.5,0.43) {$13$};
-\node[font=\scriptsize,text=OWline] at (14.5,0.43) {$14$};
-\node[font=\scriptsize,text=OWline] at (15.5,0.43) {$15$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-0.5) {$y_0$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-1.5) {$y_1$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-2.5) {$y_2$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-3.5) {$y_3$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-4.5) {$y_4$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-5.5) {$y_5$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-6.5) {$y_6$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-7.5) {$y_7$};
-\draw[black,line width=1pt] (0,-3) rectangle (16,-4);
-\end{scope}
-\begin{scope}[shift={(10.0,9.1)},x=0.4cm,y=0.36cm]
-\fill[black!1] (0,0) rectangle (16,-8);
-\foreach \mi/\mj/\mv/\mc in {0/0/2/OWblue,0/4/3/OWgreen,0/8/5/OWorange,1/4/2/OWblue,1/8/3/OWgreen,1/12/5/OWorange,2/1/5/OWorange,2/8/2/OWblue,2/12/3/OWgreen,3/1/3/OWgreen,3/5/5/OWorange,3/12/2/OWblue,4/1/2/OWblue,4/5/3/OWgreen,4/9/5/OWorange,5/5/2/OWblue,5/9/3/OWgreen,5/13/5/OWorange,6/2/5/OWorange,6/9/2/OWblue,6/13/3/OWgreen,7/2/3/OWgreen,7/6/5/OWorange,7/13/2/OWblue}{
- \fill[\mc!15] (\mj,-\mi) rectangle ++(1,-1);
- \node[font=\small,text=\mc] at ({\mj+.5},{-\mi-.5}) {$\mv$};}
-\foreach \mj in {0,...,16}\draw[draw=OWline!45,line width=.25pt] (\mj,0)--(\mj,-8);
-\foreach \mi in {0,...,8}\draw[draw=OWline!45,line width=.25pt] (0,-\mi)--(16,-\mi);
-\draw[draw=OWline,line width=.65pt] (0,0) rectangle (16,-8);
-\node[font=\scriptsize,text=OWline] at (0.5,0.43) {$0$};
-\node[font=\scriptsize,text=OWline] at (1.5,0.43) {$4$};
-\node[font=\scriptsize,text=OWline] at (2.5,0.43) {$8$};
-\node[font=\scriptsize,text=OWline] at (3.5,0.43) {$12$};
-\node[font=\scriptsize,text=OWline] at (4.5,0.43) {$1$};
-\node[font=\scriptsize,text=OWline] at (5.5,0.43) {$5$};
-\node[font=\scriptsize,text=OWline] at (6.5,0.43) {$9$};
-\node[font=\scriptsize,text=OWline] at (7.5,0.43) {$13$};
-\node[font=\scriptsize,text=OWline] at (8.5,0.43) {$2$};
-\node[font=\scriptsize,text=OWline] at (9.5,0.43) {$6$};
-\node[font=\scriptsize,text=OWline] at (10.5,0.43) {$10$};
-\node[font=\scriptsize,text=OWline] at (11.5,0.43) {$14$};
-\node[font=\scriptsize,text=OWline] at (12.5,0.43) {$3$};
-\node[font=\scriptsize,text=OWline] at (13.5,0.43) {$7$};
-\node[font=\scriptsize,text=OWline] at (14.5,0.43) {$11$};
-\node[font=\scriptsize,text=OWline] at (15.5,0.43) {$15$};
-\node[font=\small] at (2,1.2) {$P_0$};
-\node[font=\small] at (6,1.2) {$P_1$};
-\node[font=\small] at (10,1.2) {$P_2$};
-\node[font=\small] at (14,1.2) {$P_3$};
-\draw[draw=OWline,line width=0.7pt] (4,0)--(4,-8);
-\draw[draw=OWline,line width=1pt] (8,0)--(8,-8);
-\draw[draw=OWline,line width=0.7pt] (12,0)--(12,-8);
-\node[anchor=east,font=\scriptsize] at (-0.23,-0.5) {$y_0$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-1.5) {$y_1$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-2.5) {$y_2$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-3.5) {$y_3$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-4.5) {$y_4$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-5.5) {$y_5$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-6.5) {$y_6$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-7.5) {$y_7$};
-\draw[black,line width=1pt] (0,-3) rectangle (16,-4);
-\end{scope}
-\draw[flow] (7.85,7.65)--node[above,font=\small]{spacing} (9.35,7.65);
-\draw[draw=OWline,line width=.8pt] (13.2,6.1)--(13.2,5.74)--(4.4,5.74);
-\draw[flow] (4.4,5.74)--(4.4,5.39);
-\draw[flow] (13.2,5.74)--(13.2,5.39);
-\node[font=\small\bfseries,anchor=west] at (0,5.08) {(c) After sequencing: place whole rows into output slots; insert zero rows};
-\node[font=\small] at (4.4,4.56) {$M^{(0)}$: start-block window $[0,1]$};
-\node[font=\small] at (13.2,4.56) {$M^{(1)}$: start-block window $[2,3]$};
-\begin{scope}[shift={(1.2,3.88)},x=0.4cm,y=0.36cm]
-\fill[black!1] (0,0) rectangle (16,-8);
-\foreach \mi/\mj/\mv/\mc in {0/0/2/OWblue,0/4/3/OWgreen,0/8/5/OWorange,1/1/2/OWblue,1/5/3/OWgreen,1/9/5/OWorange,4/4/2/OWblue,4/8/3/OWgreen,4/12/5/OWorange,5/5/2/OWblue,5/9/3/OWgreen,5/13/5/OWorange}{
- \fill[\mc!15] (\mj,-\mi) rectangle ++(1,-1);
- \node[font=\small,text=\mc] at ({\mj+.5},{-\mi-.5}) {$\mv$};}
-\foreach \mj in {0,...,16}\draw[draw=OWline!45,line width=.25pt] (\mj,0)--(\mj,-8);
-\foreach \mi in {0,...,8}\draw[draw=OWline!45,line width=.25pt] (0,-\mi)--(16,-\mi);
-\draw[draw=OWline,line width=.65pt] (0,0) rectangle (16,-8);
-\node[font=\scriptsize,text=OWline] at (0.5,0.43) {$0$};
-\node[font=\scriptsize,text=OWline] at (1.5,0.43) {$4$};
-\node[font=\scriptsize,text=OWline] at (2.5,0.43) {$8$};
-\node[font=\scriptsize,text=OWline] at (3.5,0.43) {$12$};
-\node[font=\scriptsize,text=OWline] at (4.5,0.43) {$1$};
-\node[font=\scriptsize,text=OWline] at (5.5,0.43) {$5$};
-\node[font=\scriptsize,text=OWline] at (6.5,0.43) {$9$};
-\node[font=\scriptsize,text=OWline] at (7.5,0.43) {$13$};
-\node[font=\scriptsize,text=OWline] at (8.5,0.43) {$2$};
-\node[font=\scriptsize,text=OWline] at (9.5,0.43) {$6$};
-\node[font=\scriptsize,text=OWline] at (10.5,0.43) {$10$};
-\node[font=\scriptsize,text=OWline] at (11.5,0.43) {$14$};
-\node[font=\scriptsize,text=OWline] at (12.5,0.43) {$3$};
-\node[font=\scriptsize,text=OWline] at (13.5,0.43) {$7$};
-\node[font=\scriptsize,text=OWline] at (14.5,0.43) {$11$};
-\node[font=\scriptsize,text=OWline] at (15.5,0.43) {$15$};
+% \magenta{This section gives the plaintexts and the complete procedure of the homomorphic decoding of \Cref{subsec:decode}.}
+% ---- numeric example (N=8) commented out on 2026-12-13 at the request of the user; kept for reference ----
+% \magenta{We describe the packing and the evaluation of \Cref{alg:homdecode} along an example.}
+% Set $n=8$, $m=16$, $H=N/2=4$, $w=3$, and $\zeta=2$. Each query
+% $y_i$ starts at column $a_i=i$ and has band coefficients $(2,3,5)$.
+% The figures denote layer $\widetilde M_\mu$ of \Cref{alg:sequencing}
+% by $M^{(\mu)}$.
+% In \Cref{fig:matrix-layout}, query $y_3$ occupies
+% slot~$0$ of the lower half of $\widetilde M_1$.
+% We follow the three coefficients of this query through \Cref{alg:homdecode}
+% to the same slot in the output ciphertext (\Cref{fig:matrix-he}).
+
+% ---- numeric example (N=8) commented out on 2026-12-13 at the request of the user; kept for reference ----
+% \begin{figure*}[t]
+% \centering
+% \begin{tikzpicture}[x=1cm,y=1cm,>=stealth,
+%  every node/.style={font=\small},
+%  flow/.style={->,draw=OWline,line width=.8pt},
+%  plus/.style={circle,draw=OWline,fill=white,inner sep=1.5pt}]
+% \path[use as bounding box] (0,-.2) rectangle (17.5,10.45);
+% \node[font=\small\bfseries] at (4.4,10.12) {(a) Before spacing: $M$};
+% \node[font=\small\bfseries] at (13.2,10.12) {(b) After spacing: $\widehat M=MC_H$};
+% \node[font=\scriptsize,text=OWline] at (4.4,9.57) {Column labels are original coordinates $u$};
+% \begin{scope}[shift={(1.2,9.1)},x=0.4cm,y=0.36cm]
+% \fill[black!1] (0,0) rectangle (16,-8);
+% \foreach \mi/\mj/\mv/\mc in {0/0/2/OWblue,0/1/3/OWgreen,0/2/5/OWorange,1/1/2/OWblue,1/2/3/OWgreen,1/3/5/OWorange,2/2/2/OWblue,2/3/3/OWgreen,2/4/5/OWorange,3/3/2/OWblue,3/4/3/OWgreen,3/5/5/OWorange,4/4/2/OWblue,4/5/3/OWgreen,4/6/5/OWorange,5/5/2/OWblue,5/6/3/OWgreen,5/7/5/OWorange,6/6/2/OWblue,6/7/3/OWgreen,6/8/5/OWorange,7/7/2/OWblue,7/8/3/OWgreen,7/9/5/OWorange}{
+%  \fill[\mc!15] (\mj,-\mi) rectangle ++(1,-1);
+%  \node[font=\small,text=\mc] at ({\mj+.5},{-\mi-.5}) {$\mv$};}
+% \foreach \mj in {0,...,16}\draw[draw=OWline!45,line width=.25pt] (\mj,0)--(\mj,-8);
+% \foreach \mi in {0,...,8}\draw[draw=OWline!45,line width=.25pt] (0,-\mi)--(16,-\mi);
+% \draw[draw=OWline,line width=.65pt] (0,0) rectangle (16,-8);
+% \node[font=\scriptsize,text=OWline] at (0.5,0.43) {$0$};
+% \node[font=\scriptsize,text=OWline] at (1.5,0.43) {$1$};
+% \node[font=\scriptsize,text=OWline] at (2.5,0.43) {$2$};
+% \node[font=\scriptsize,text=OWline] at (3.5,0.43) {$3$};
+% \node[font=\scriptsize,text=OWline] at (4.5,0.43) {$4$};
+% \node[font=\scriptsize,text=OWline] at (5.5,0.43) {$5$};
+% \node[font=\scriptsize,text=OWline] at (6.5,0.43) {$6$};
+% \node[font=\scriptsize,text=OWline] at (7.5,0.43) {$7$};
+% \node[font=\scriptsize,text=OWline] at (8.5,0.43) {$8$};
+% \node[font=\scriptsize,text=OWline] at (9.5,0.43) {$9$};
+% \node[font=\scriptsize,text=OWline] at (10.5,0.43) {$10$};
+% \node[font=\scriptsize,text=OWline] at (11.5,0.43) {$11$};
+% \node[font=\scriptsize,text=OWline] at (12.5,0.43) {$12$};
+% \node[font=\scriptsize,text=OWline] at (13.5,0.43) {$13$};
+% \node[font=\scriptsize,text=OWline] at (14.5,0.43) {$14$};
+% \node[font=\scriptsize,text=OWline] at (15.5,0.43) {$15$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-0.5) {$y_0$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-1.5) {$y_1$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-2.5) {$y_2$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-3.5) {$y_3$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-4.5) {$y_4$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-5.5) {$y_5$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-6.5) {$y_6$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-7.5) {$y_7$};
+% \draw[black,line width=1pt] (0,-3) rectangle (16,-4);
+% \end{scope}
+% \begin{scope}[shift={(10.0,9.1)},x=0.4cm,y=0.36cm]
+% \fill[black!1] (0,0) rectangle (16,-8);
+% \foreach \mi/\mj/\mv/\mc in {0/0/2/OWblue,0/4/3/OWgreen,0/8/5/OWorange,1/4/2/OWblue,1/8/3/OWgreen,1/12/5/OWorange,2/1/5/OWorange,2/8/2/OWblue,2/12/3/OWgreen,3/1/3/OWgreen,3/5/5/OWorange,3/12/2/OWblue,4/1/2/OWblue,4/5/3/OWgreen,4/9/5/OWorange,5/5/2/OWblue,5/9/3/OWgreen,5/13/5/OWorange,6/2/5/OWorange,6/9/2/OWblue,6/13/3/OWgreen,7/2/3/OWgreen,7/6/5/OWorange,7/13/2/OWblue}{
+%  \fill[\mc!15] (\mj,-\mi) rectangle ++(1,-1);
+%  \node[font=\small,text=\mc] at ({\mj+.5},{-\mi-.5}) {$\mv$};}
+% \foreach \mj in {0,...,16}\draw[draw=OWline!45,line width=.25pt] (\mj,0)--(\mj,-8);
+% \foreach \mi in {0,...,8}\draw[draw=OWline!45,line width=.25pt] (0,-\mi)--(16,-\mi);
+% \draw[draw=OWline,line width=.65pt] (0,0) rectangle (16,-8);
+% \node[font=\scriptsize,text=OWline] at (0.5,0.43) {$0$};
+% \node[font=\scriptsize,text=OWline] at (1.5,0.43) {$4$};
+% \node[font=\scriptsize,text=OWline] at (2.5,0.43) {$8$};
+% \node[font=\scriptsize,text=OWline] at (3.5,0.43) {$12$};
+% \node[font=\scriptsize,text=OWline] at (4.5,0.43) {$1$};
+% \node[font=\scriptsize,text=OWline] at (5.5,0.43) {$5$};
+% \node[font=\scriptsize,text=OWline] at (6.5,0.43) {$9$};
+% \node[font=\scriptsize,text=OWline] at (7.5,0.43) {$13$};
+% \node[font=\scriptsize,text=OWline] at (8.5,0.43) {$2$};
+% \node[font=\scriptsize,text=OWline] at (9.5,0.43) {$6$};
+% \node[font=\scriptsize,text=OWline] at (10.5,0.43) {$10$};
+% \node[font=\scriptsize,text=OWline] at (11.5,0.43) {$14$};
+% \node[font=\scriptsize,text=OWline] at (12.5,0.43) {$3$};
+% \node[font=\scriptsize,text=OWline] at (13.5,0.43) {$7$};
+% \node[font=\scriptsize,text=OWline] at (14.5,0.43) {$11$};
+% \node[font=\scriptsize,text=OWline] at (15.5,0.43) {$15$};
 % \node[font=\small] at (2,1.2) {$P_0$};
 % \node[font=\small] at (6,1.2) {$P_1$};
 % \node[font=\small] at (10,1.2) {$P_2$};
 % \node[font=\small] at (14,1.2) {$P_3$};
-\draw[draw=OWline,line width=0.7pt] (4,0)--(4,-8);
-\draw[draw=OWline,line width=1pt] (8,0)--(8,-8);
-\draw[draw=OWline,line width=0.7pt] (12,0)--(12,-8);
-\node[anchor=east,font=\scriptsize] at (-0.23,-0.5) {$(0,0):\ y_0$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-1.5) {$(0,1):\ y_4$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-2.5) {$(0,2):\ \mathbf 0$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-3.5) {$(0,3):\ \mathbf 0$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-4.5) {$(1,0):\ y_1$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-5.5) {$(1,1):\ y_5$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-6.5) {$(1,2):\ \mathbf 0$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-7.5) {$(1,3):\ \mathbf 0$};
-\draw[draw=OWline,line width=1pt] (0,-4)--(16,-4);
-\end{scope}
-\begin{scope}[shift={(10.0,3.88)},x=0.4cm,y=0.36cm]
-\fill[black!1] (0,0) rectangle (16,-8);
-\foreach \mi/\mj/\mv/\mc in {0/1/5/OWorange,0/8/2/OWblue,0/12/3/OWgreen,1/2/5/OWorange,1/9/2/OWblue,1/13/3/OWgreen,4/1/3/OWgreen,4/5/5/OWorange,4/12/2/OWblue,5/2/3/OWgreen,5/6/5/OWorange,5/13/2/OWblue}{
- \fill[\mc!15] (\mj,-\mi) rectangle ++(1,-1);
- \node[font=\small,text=\mc] at ({\mj+.5},{-\mi-.5}) {$\mv$};}
-\foreach \mj in {0,...,16}\draw[draw=OWline!45,line width=.25pt] (\mj,0)--(\mj,-8);
-\foreach \mi in {0,...,8}\draw[draw=OWline!45,line width=.25pt] (0,-\mi)--(16,-\mi);
-\draw[draw=OWline,line width=.65pt] (0,0) rectangle (16,-8);
-\node[font=\scriptsize,text=OWline] at (0.5,0.43) {$0$};
-\node[font=\scriptsize,text=OWline] at (1.5,0.43) {$4$};
-\node[font=\scriptsize,text=OWline] at (2.5,0.43) {$8$};
-\node[font=\scriptsize,text=OWline] at (3.5,0.43) {$12$};
-\node[font=\scriptsize,text=OWline] at (4.5,0.43) {$1$};
-\node[font=\scriptsize,text=OWline] at (5.5,0.43) {$5$};
-\node[font=\scriptsize,text=OWline] at (6.5,0.43) {$9$};
-\node[font=\scriptsize,text=OWline] at (7.5,0.43) {$13$};
-\node[font=\scriptsize,text=OWline] at (8.5,0.43) {$2$};
-\node[font=\scriptsize,text=OWline] at (9.5,0.43) {$6$};
-\node[font=\scriptsize,text=OWline] at (10.5,0.43) {$10$};
-\node[font=\scriptsize,text=OWline] at (11.5,0.43) {$14$};
-\node[font=\scriptsize,text=OWline] at (12.5,0.43) {$3$};
-\node[font=\scriptsize,text=OWline] at (13.5,0.43) {$7$};
-\node[font=\scriptsize,text=OWline] at (14.5,0.43) {$11$};
-\node[font=\scriptsize,text=OWline] at (15.5,0.43) {$15$};
+% \draw[draw=OWline,line width=0.7pt] (4,0)--(4,-8);
+% \draw[draw=OWline,line width=1pt] (8,0)--(8,-8);
+% \draw[draw=OWline,line width=0.7pt] (12,0)--(12,-8);
+% \node[anchor=east,font=\scriptsize] at (-0.23,-0.5) {$y_0$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-1.5) {$y_1$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-2.5) {$y_2$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-3.5) {$y_3$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-4.5) {$y_4$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-5.5) {$y_5$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-6.5) {$y_6$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-7.5) {$y_7$};
+% \draw[black,line width=1pt] (0,-3) rectangle (16,-4);
+% \end{scope}
+% \draw[flow] (7.85,7.65)--node[above,font=\small]{spacing} (9.35,7.65);
+% \draw[draw=OWline,line width=.8pt] (13.2,6.1)--(13.2,5.74)--(4.4,5.74);
+% \draw[flow] (4.4,5.74)--(4.4,5.39);
+% \draw[flow] (13.2,5.74)--(13.2,5.39);
+% \node[font=\small\bfseries,anchor=west] at (0,5.08) {(c) After sequencing: place whole rows into output slots; insert zero rows};
+% \node[font=\small] at (4.4,4.56) {$\widetilde M_0$: start-block window $[0,1]$};
+% \node[font=\small] at (13.2,4.56) {$\widetilde M_1$: start-block window $[2,3]$};
+% \begin{scope}[shift={(1.2,3.88)},x=0.4cm,y=0.36cm]
+% \fill[black!1] (0,0) rectangle (16,-8);
+% \foreach \mi/\mj/\mv/\mc in {0/0/2/OWblue,0/4/3/OWgreen,0/8/5/OWorange,1/1/2/OWblue,1/5/3/OWgreen,1/9/5/OWorange,4/4/2/OWblue,4/8/3/OWgreen,4/12/5/OWorange,5/5/2/OWblue,5/9/3/OWgreen,5/13/5/OWorange}{
+%  \fill[\mc!15] (\mj,-\mi) rectangle ++(1,-1);
+%  \node[font=\small,text=\mc] at ({\mj+.5},{-\mi-.5}) {$\mv$};}
+% \foreach \mj in {0,...,16}\draw[draw=OWline!45,line width=.25pt] (\mj,0)--(\mj,-8);
+% \foreach \mi in {0,...,8}\draw[draw=OWline!45,line width=.25pt] (0,-\mi)--(16,-\mi);
+% \draw[draw=OWline,line width=.65pt] (0,0) rectangle (16,-8);
+% \node[font=\scriptsize,text=OWline] at (0.5,0.43) {$0$};
+% \node[font=\scriptsize,text=OWline] at (1.5,0.43) {$4$};
+% \node[font=\scriptsize,text=OWline] at (2.5,0.43) {$8$};
+% \node[font=\scriptsize,text=OWline] at (3.5,0.43) {$12$};
+% \node[font=\scriptsize,text=OWline] at (4.5,0.43) {$1$};
+% \node[font=\scriptsize,text=OWline] at (5.5,0.43) {$5$};
+% \node[font=\scriptsize,text=OWline] at (6.5,0.43) {$9$};
+% \node[font=\scriptsize,text=OWline] at (7.5,0.43) {$13$};
+% \node[font=\scriptsize,text=OWline] at (8.5,0.43) {$2$};
+% \node[font=\scriptsize,text=OWline] at (9.5,0.43) {$6$};
+% \node[font=\scriptsize,text=OWline] at (10.5,0.43) {$10$};
+% \node[font=\scriptsize,text=OWline] at (11.5,0.43) {$14$};
+% \node[font=\scriptsize,text=OWline] at (12.5,0.43) {$3$};
+% \node[font=\scriptsize,text=OWline] at (13.5,0.43) {$7$};
+% \node[font=\scriptsize,text=OWline] at (14.5,0.43) {$11$};
+% \node[font=\scriptsize,text=OWline] at (15.5,0.43) {$15$};
 % \node[font=\small] at (2,1.2) {$P_0$};
 % \node[font=\small] at (6,1.2) {$P_1$};
 % \node[font=\small] at (10,1.2) {$P_2$};
 % \node[font=\small] at (14,1.2) {$P_3$};
-\draw[draw=OWline,line width=0.7pt] (4,0)--(4,-8);
-\draw[draw=OWline,line width=1pt] (8,0)--(8,-8);
-\draw[draw=OWline,line width=0.7pt] (12,0)--(12,-8);
-\node[anchor=east,font=\scriptsize] at (-0.23,-0.5) {$(0,0):\ y_2$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-1.5) {$(0,1):\ y_6$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-2.5) {$(0,2):\ \mathbf 0$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-3.5) {$(0,3):\ \mathbf 0$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-4.5) {$(1,0):\ y_3$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-5.5) {$(1,1):\ y_7$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-6.5) {$(1,2):\ \mathbf 0$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-7.5) {$(1,3):\ \mathbf 0$};
-\draw[draw=OWline,line width=1pt] (0,-4)--(16,-4);
-\draw[black,line width=1pt] (0,-4) rectangle (16,-5);
-\end{scope}
-\node[font=\scriptsize] at (4.4,0.65) {Rows $(0,\tau)$ above the thick line; $(1,\tau)$ below it.};
-\node[font=\scriptsize] at (13.2,0.65) {$y_3$ moves to output 1, row 1, slot 0.};
-\node[font=\scriptsize] at (8.75,0.16) {Blank cells are zero.\quad Colors follow coefficients: \textcolor{OWblue}{$2$}, \textcolor{OWgreen}{$3$}, \textcolor{OWorange}{$5$}.};
-\end{tikzpicture}
-\caption{Column spacing and row sequencing with $N=8$, $H=4$, $m=16$, $w=3$, and $\zeta=2$.
-Each query $y_i$ starts at $a_i=i$ with coefficients $(2,3,5)$. Spacing reorders columns, while sequencing places whole rows into output slots. Column labels retain their original indices.
-The outline tracks $y_3$; $M^{(1)}$ is evaluated in ~\Cref{fig:matrix-he}.}
-\label{fig:matrix-layout}
-\end{figure*}
+% \draw[draw=OWline,line width=0.7pt] (4,0)--(4,-8);
+% \draw[draw=OWline,line width=1pt] (8,0)--(8,-8);
+% \draw[draw=OWline,line width=0.7pt] (12,0)--(12,-8);
+% \node[anchor=east,font=\scriptsize] at (-0.23,-0.5) {$(0,0):\ y_0$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-1.5) {$(0,1):\ y_4$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-2.5) {$(0,2):\ \mathbf 0$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-3.5) {$(0,3):\ \mathbf 0$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-4.5) {$(1,0):\ y_1$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-5.5) {$(1,1):\ y_5$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-6.5) {$(1,2):\ \mathbf 0$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-7.5) {$(1,3):\ \mathbf 0$};
+% \draw[draw=OWline,line width=1pt] (0,-4)--(16,-4);
+% \end{scope}
+% \begin{scope}[shift={(10.0,3.88)},x=0.4cm,y=0.36cm]
+% \fill[black!1] (0,0) rectangle (16,-8);
+% \foreach \mi/\mj/\mv/\mc in {0/1/5/OWorange,0/8/2/OWblue,0/12/3/OWgreen,1/2/5/OWorange,1/9/2/OWblue,1/13/3/OWgreen,4/1/3/OWgreen,4/5/5/OWorange,4/12/2/OWblue,5/2/3/OWgreen,5/6/5/OWorange,5/13/2/OWblue}{
+%  \fill[\mc!15] (\mj,-\mi) rectangle ++(1,-1);
+%  \node[font=\small,text=\mc] at ({\mj+.5},{-\mi-.5}) {$\mv$};}
+% \foreach \mj in {0,...,16}\draw[draw=OWline!45,line width=.25pt] (\mj,0)--(\mj,-8);
+% \foreach \mi in {0,...,8}\draw[draw=OWline!45,line width=.25pt] (0,-\mi)--(16,-\mi);
+% \draw[draw=OWline,line width=.65pt] (0,0) rectangle (16,-8);
+% \node[font=\scriptsize,text=OWline] at (0.5,0.43) {$0$};
+% \node[font=\scriptsize,text=OWline] at (1.5,0.43) {$4$};
+% \node[font=\scriptsize,text=OWline] at (2.5,0.43) {$8$};
+% \node[font=\scriptsize,text=OWline] at (3.5,0.43) {$12$};
+% \node[font=\scriptsize,text=OWline] at (4.5,0.43) {$1$};
+% \node[font=\scriptsize,text=OWline] at (5.5,0.43) {$5$};
+% \node[font=\scriptsize,text=OWline] at (6.5,0.43) {$9$};
+% \node[font=\scriptsize,text=OWline] at (7.5,0.43) {$13$};
+% \node[font=\scriptsize,text=OWline] at (8.5,0.43) {$2$};
+% \node[font=\scriptsize,text=OWline] at (9.5,0.43) {$6$};
+% \node[font=\scriptsize,text=OWline] at (10.5,0.43) {$10$};
+% \node[font=\scriptsize,text=OWline] at (11.5,0.43) {$14$};
+% \node[font=\scriptsize,text=OWline] at (12.5,0.43) {$3$};
+% \node[font=\scriptsize,text=OWline] at (13.5,0.43) {$7$};
+% \node[font=\scriptsize,text=OWline] at (14.5,0.43) {$11$};
+% \node[font=\scriptsize,text=OWline] at (15.5,0.43) {$15$};
+% \node[font=\small] at (2,1.2) {$P_0$};
+% \node[font=\small] at (6,1.2) {$P_1$};
+% \node[font=\small] at (10,1.2) {$P_2$};
+% \node[font=\small] at (14,1.2) {$P_3$};
+% \draw[draw=OWline,line width=0.7pt] (4,0)--(4,-8);
+% \draw[draw=OWline,line width=1pt] (8,0)--(8,-8);
+% \draw[draw=OWline,line width=0.7pt] (12,0)--(12,-8);
+% \node[anchor=east,font=\scriptsize] at (-0.23,-0.5) {$(0,0):\ y_2$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-1.5) {$(0,1):\ y_6$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-2.5) {$(0,2):\ \mathbf 0$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-3.5) {$(0,3):\ \mathbf 0$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-4.5) {$(1,0):\ y_3$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-5.5) {$(1,1):\ y_7$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-6.5) {$(1,2):\ \mathbf 0$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-7.5) {$(1,3):\ \mathbf 0$};
+% \draw[draw=OWline,line width=1pt] (0,-4)--(16,-4);
+% \draw[black,line width=1pt] (0,-4) rectangle (16,-5);
+% \end{scope}
+% \node[font=\scriptsize] at (4.4,0.65) {Rows $(0,\tau)$ above the thick line; $(1,\tau)$ below it.};
+% \node[font=\scriptsize] at (13.2,0.65) {$y_3$ moves to output 1, row 1, slot 0.};
+% \node[font=\scriptsize] at (8.75,0.16) {Blank cells are zero.\quad Colors follow coefficients: \textcolor{OWblue}{$2$}, \textcolor{OWgreen}{$3$}, \textcolor{OWorange}{$5$}.};
+% \end{tikzpicture}
+% \caption{Column spacing and row sequencing with $N=8$, $H=4$, $m=16$, $w=3$, and $\zeta=2$.
+% Each query $y_i$ starts at $a_i=i$ with coefficients $(2,3,5)$. Spacing reorders columns, while sequencing places whole rows into output slots. Column labels retain their original indices.
+% The outline tracks $y_3$; $\widetilde M_1$ is evaluated in ~\Cref{fig:matrix-he}.}
+% \label{fig:matrix-layout}
+% \end{figure*}
 
-\paragrap{Packing the encoding}
-Take $z_i=i+1$ as the encoding entry at original column $i$.
-Spacing groups these entries into $b=m/H$ blocks of $H$ slots,
-giving $\mathbf p=P_0\Vert\cdots\Vert P_{b-1}$. The receiver packs
-each even-numbered block in the upper BGV row and the following odd-numbered
-block in the lower row, giving $B=m/N$ input ciphertexts
-\[
- C_t=\mathsf{RLWE.Enc}(P_{2t}\Vert P_{2t+1}),
- \qquad 0\le t<B.
-\]
-Here $C_0$ holds $P_0\Vert P_1$ and $C_1$ holds $P_2\Vert P_3$.
-The row for $y_3$ in $M^{(1)}$ reads $P_3[0]$, $P_0[1]$, and $P_1[1]$,
-so all three products must reach slot~$0$ in the lower output row.
+% \paragrap{Packing the encoding}
+% ---- numeric example (N=8) commented out on 2026-12-13 at the request of the user; kept for reference ----
+% Take $z_i=i+1$ as the encoding entry at original column $i$.
+% Spacing groups these entries into $b=m/H$ blocks of $H$ slots,
+% giving $\mathbf p=P_0\Vert\cdots\Vert P_{b-1}$. The receiver packs
+% each even-numbered block in the upper BGV row and the following odd-numbered
+% block in the lower row, giving $B=m/N$ input ciphertexts
+% \[
+%  C_t=\mathsf{RLWE.Enc}(P_{2t}\Vert P_{2t+1}),
+%  \qquad 0\le t<B.
+% \]
+% ---- numeric example (N=8) commented out on 2026-12-13 at the request of the user; kept for reference ----
+% Here $C_0$ holds $P_0\Vert P_1$ and $C_1$ holds $P_2\Vert P_3$.
+% The row for $y_3$ in $\widetilde M_1$ reads $P_3[0]$, $P_0[1]$, and $P_1[1]$,
+% so all three products must reach slot~$0$ in the lower output row.
 
-\paragrap{Packing the sequenced matrices}
-For each layer $M^{(\mu)}$, write the sequenced matrix in $H\times H$ blocks as
-\[
- M^{(\mu)}=
- \begin{pmatrix}
- M_{0,0}&M_{0,1}&\cdots&M_{0,b-1}\\
- M_{1,0}&M_{1,1}&\cdots&M_{1,b-1}
- \end{pmatrix}.
-\]
+% \paragrap{Packing the sequenced matrices}
+% For each layer $M^{(\mu)}$, write the sequenced matrix in $H\times H$ blocks as
+% \magenta{For each $\mu$, write the sequenced matrix $\widetilde M_\mu$ in $H\times H$ blocks as}
+% \[
+%  \widetilde M_\mu=
+%  \begin{pmatrix}
+%  M_{0,0}&M_{0,1}&\cdots&M_{0,b-1}\\
+%  M_{1,0}&M_{1,1}&\cdots&M_{1,b-1}
+%  \end{pmatrix}.
+% \]
 
 % figure moved from Section 5.3 on 2026-12-11 ([h] changed to [H]: with [h] the float was never output here)
-\begin{figure}[H]
-    \centering
-    \paperfigure[width=0.4\textwidth]{images/rsb_block_packing.png}
-    \caption{Structure and packing of an $N\times N$ block after $H$-spacing. In a BGV ciphertext, the top row holds the first $H$ packed entries of the encoding vector and the bottom row holds the next $H$. Products from the blue blocks are already in the correct rows. For the orange blocks, one row swap after multiplication moves the $B_{10}$ products to the bottom row and the $B_{01}$ products to the top row.}
-    \label{fig:rsb-block-packing}
-\end{figure}
+% ---- 현지's block-packing figure commented out on 2026-12-13 at the request of the user: Figure fig:homdecode-rows in Section 5.3 shows the same content ----
+% \begin{figure}[H]
+%     \centering
+%     \paperfigure[width=0.4\textwidth]{images/rsb_block_packing.png}
+%     \caption{Structure and packing of an $N\times N$ block after $H$-spacing. In a BGV ciphertext, the top row holds the first $H$ packed entries of the encoding vector and the bottom row holds the next $H$. Products from the blue blocks are already in the correct rows. For the orange blocks, one row swap after multiplication moves the $B_{10}$ products to the bottom row and the $B_{01}$ products to the top row.}
+%     \label{fig:rsb-block-packing}
+% \end{figure}
 
-\begin{itemize}
-    \item \textbf{Row swap.}
-    In block column $g$, both $M_{0,g}$ and $M_{1,g}$ multiply $P_g$.
-    Their products contribute to the upper and lower output rows,
-    respectively. A product requires a row swap whenever $P_g$ lies in the
-    other ciphertext row (\Cref{fig:rsb-block-packing}).
-    \item \textbf{Column rotation.}
-    Let $u$ be a row index within a block, with $0\le u<H$. An entry
-    at cyclic offset $r$ to the right of the main diagonal reads input slot
-    $v=(u+r)\bmod H$. The sender places the coefficient in slot $v$ of
-    the mask row corresponding to $P_g$, so that it multiplies $P_g[v]$. A cyclic
-    left rotation by $r$ slots then brings the product to slot $u$.
-    Unused mask entries are zero.
-\end{itemize}
+% \begin{itemize}
+%     \item \textbf{Row swap.}
+%     In block column $g$, both $M_{0,g}$ and $M_{1,g}$ multiply $P_g$.
+%     Their products contribute to the upper and lower output rows,
+%     respectively. A product requires a row swap whenever $P_g$ lies in the
+%     other ciphertext row (\Cref{fig:rsb-block-packing}).
+%     other ciphertext row\magenta{, as illustrated in \Cref{fig:homdecode-rows}}.
+%     \item \textbf{Column rotation.}
+%     Let $u$ be a row index within a block, with $0\le u<H$. An entry
+%     at cyclic offset $r$ to the right of the main diagonal reads input slot
+%     $v=(u+r)\bmod H$. The sender places the coefficient in slot $v$ of
+%     the mask row corresponding to $P_g$, so that it multiplies $P_g[v]$. A cyclic
+%     left rotation by $r$ slots then brings the product to slot $u$.
+%     Unused mask entries are zero.
+% \end{itemize}
 
-For each input ciphertext $C_t$ and offset $r$, the sender forms two
-plaintext masks $E_{t,r,c}$. The mask with $c=0$ collects coefficients
-whose products stay in the same BGV row, and the mask with $c=1$
-collects those whose products require a row swap. Each mask row draws
-its offset-$r$ coefficients from the block indicated in \eqref{eq:outputwrap-masks}.
-\begin{equation}
-\begin{array}{c|cc}
- \text{Mask} & \text{Upper row }(P_{2t}) & \text{Lower row }(P_{2t+1})\\ \hline
- E_{t,r,0} & M_{0,2t} & M_{1,2t+1}\\
- E_{t,r,1} & M_{1,2t} & M_{0,2t+1}
-\end{array}
-\label{eq:outputwrap-masks}
-\end{equation}
+% For each input ciphertext $C_t$ and offset $r$, the sender forms two
+% plaintext masks $E_{t,r,c}$. The mask with $c=0$ collects coefficients
+% whose products stay in the same BGV row, and the mask with $c=1$
+% collects those whose products require a row swap. Each mask row draws
+% its offset-$r$ coefficients from the block indicated in \eqref{eq:outputwrap-masks}.
+% \begin{equation}
+% \begin{array}{c|cc}
+%  \text{Mask} & \text{Upper row }(P_{2t}) & \text{Lower row }(P_{2t+1})\\ \hline
+%  E_{t,r,0} & M_{0,2t} & M_{1,2t+1}\\
+%  E_{t,r,1} & M_{1,2t} & M_{0,2t+1}
+% \end{array}
+% \label{eq:outputwrap-masks}
+% \end{equation}
 
-In this example, sequencing keeps each band start at its original
-within-block slot. Since $w=3\le b=4$, each band wraps at most once,
-so only offsets $r=0$ and $r=1$ occur.
+% ---- numeric example (N=8) commented out on 2026-12-13 at the request of the user; kept for reference ----
+% In this example, sequencing keeps each band start at its original
+% within-block slot. Since $w=3\le b=4$, each band wraps at most once,
+% so only offsets $r=0$ and $r=1$ occur.
 
-\begin{figure*}[t]
-\centering
-\begin{tikzpicture}[x=1cm,y=1cm,>=stealth,
- every node/.style={font=\small},
- flow/.style={->,draw=OWline,line width=.8pt},
- plus/.style={circle,draw=OWline,fill=white,inner sep=1.5pt}]
-\path[use as bounding box] (0,-.2) rectangle (17.5,18.1);
-\node[font=\small\bfseries,anchor=west] at (0,17.82) {(a) Take the sequenced matrix $M^{(1)}$ and pair its input blocks};
-\begin{scope}[shift={(1.2,16.85)},x=0.53cm,y=0.34cm]
-\fill[black!1] (0,0) rectangle (16,-8);
-\foreach \mi/\mj/\mv/\mc in {0/1/5/OWorange,0/8/2/OWblue,0/12/3/OWgreen,1/2/5/OWorange,1/9/2/OWblue,1/13/3/OWgreen,4/1/3/OWgreen,4/5/5/OWorange,4/12/2/OWblue,5/2/3/OWgreen,5/6/5/OWorange,5/13/2/OWblue}{
- \fill[\mc!15] (\mj,-\mi) rectangle ++(1,-1);
- \node[font=\small,text=\mc] at ({\mj+.5},{-\mi-.5}) {$\mv$};}
-\foreach \mj in {0,...,16}\draw[draw=OWline!45,line width=.25pt] (\mj,0)--(\mj,-8);
-\foreach \mi in {0,...,8}\draw[draw=OWline!45,line width=.25pt] (0,-\mi)--(16,-\mi);
-\draw[draw=OWline,line width=.65pt] (0,0) rectangle (16,-8);
-\node[font=\scriptsize,text=OWline] at (0.5,0.43) {$0$};
-\node[font=\scriptsize,text=OWline] at (1.5,0.43) {$4$};
-\node[font=\scriptsize,text=OWline] at (2.5,0.43) {$8$};
-\node[font=\scriptsize,text=OWline] at (3.5,0.43) {$12$};
-\node[font=\scriptsize,text=OWline] at (4.5,0.43) {$1$};
-\node[font=\scriptsize,text=OWline] at (5.5,0.43) {$5$};
-\node[font=\scriptsize,text=OWline] at (6.5,0.43) {$9$};
-\node[font=\scriptsize,text=OWline] at (7.5,0.43) {$13$};
-\node[font=\scriptsize,text=OWline] at (8.5,0.43) {$2$};
-\node[font=\scriptsize,text=OWline] at (9.5,0.43) {$6$};
-\node[font=\scriptsize,text=OWline] at (10.5,0.43) {$10$};
-\node[font=\scriptsize,text=OWline] at (11.5,0.43) {$14$};
-\node[font=\scriptsize,text=OWline] at (12.5,0.43) {$3$};
-\node[font=\scriptsize,text=OWline] at (13.5,0.43) {$7$};
-\node[font=\scriptsize,text=OWline] at (14.5,0.43) {$11$};
-\node[font=\scriptsize,text=OWline] at (15.5,0.43) {$15$};
-\node[font=\small] at (2,1.2) {$P_0$};
-\node[font=\small] at (6,1.2) {$P_1$};
-\node[font=\small] at (10,1.2) {$P_2$};
-\node[font=\small] at (14,1.2) {$P_3$};
-\draw[draw=OWline,line width=0.7pt] (4,0)--(4,-8);
-\draw[draw=OWline,line width=1pt] (8,0)--(8,-8);
-\draw[draw=OWline,line width=0.7pt] (12,0)--(12,-8);
-\node[anchor=east,font=\scriptsize] at (-0.23,-0.5) {$(0,0):\ y_2$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-1.5) {$(0,1):\ y_6$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-2.5) {$(0,2):\ \mathbf 0$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-3.5) {$(0,3):\ \mathbf 0$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-4.5) {$(1,0):\ y_3$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-5.5) {$(1,1):\ y_7$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-6.5) {$(1,2):\ \mathbf 0$};
-\node[anchor=east,font=\scriptsize] at (-0.23,-7.5) {$(1,3):\ \mathbf 0$};
-\draw[draw=OWline,line width=1pt] (0,-4)--(16,-4);
-\draw[black,line width=1pt] (0,-4) rectangle (16,-5);
-\end{scope}
-\draw[OWline,line width=.7pt] (1.2,14.02)--(1.2,13.88)--(5.44,13.88)--(5.44,14.02);
-\node[font=\scriptsize] at (3.3200000000000003,13.64) {$P_0\Vert P_1\ \longleftrightarrow\ C_0$};
-\draw[OWline,line width=.7pt] (5.44,14.02)--(5.44,13.88)--(9.68,13.88)--(9.68,14.02);
-\node[font=\scriptsize] at (7.5600000000000005,13.64) {$P_2\Vert P_3\ \longleftrightarrow\ C_1$};
-\node[font=\small\bfseries] at (13.4,17.3) {Pack encoding values, then encrypt};
-\begin{scope}[shift={(11.7,16.62)}]
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (0.41,-0.185) {$1$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.185) {$5$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (2.05,-0.185) {$9$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (2.8699999999999997,-0.185) {$13$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (0.41,-0.5549999999999999) {$2$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.5549999999999999) {$6$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (2.05,-0.5549999999999999) {$10$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (2.8699999999999997,-0.5549999999999999) {$14$};
-\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
-\node[font=\small] at (1.64,0.27) {$C_0=\operatorname{Enc}(P_0\Vert P_1)$};
-\end{scope}
-\begin{scope}[shift={(11.7,15.28)}]
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (0.41,-0.185) {$3$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.185) {$7$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (2.05,-0.185) {$11$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (2.8699999999999997,-0.185) {$15$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (0.41,-0.5549999999999999) {$4$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.5549999999999999) {$8$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (2.05,-0.5549999999999999) {$12$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (2.8699999999999997,-0.5549999999999999) {$16$};
-\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
-\node[font=\small] at (1.64,0.27) {$C_1=\operatorname{Enc}(P_2\Vert P_3)$};
-\end{scope}
-\node[font=\scriptsize] at (13.35,14.1) {$z_j=j+1$ over $\mathbb F_{257}$};
-\draw[flow] (8.75,13.24)--(8.75,12.77);
-\node[font=\small\bfseries,anchor=west] at (0,12.47) {(b) Pack the block diagonals as plaintext masks; multiply the unrotated ciphertexts};
-\node[font=\small\bfseries] at (2.19,11.94) {Wrap / same row};
-\begin{scope}[shift={(0.55,11.12)}]
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=OWorange!13,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small,text=OWorange] at (1.23,-0.185) {$5$};
-\draw[draw=OWline!60,fill=OWorange!13,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small,text=OWorange] at (2.05,-0.185) {$5$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=OWorange!13,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small,text=OWorange] at (1.23,-0.5549999999999999) {$5$};
-\draw[draw=OWline!60,fill=OWorange!13,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small,text=OWorange] at (2.05,-0.5549999999999999) {$5$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
-\draw[black,line width=1pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.64,0.27) {$E_{0,1,0}$};
-\end{scope}
-\node[font=\normalsize] at (2.19,9.97) {$\odot\ C_0$};
-\draw[flow] (2.19,9.71)--(2.19,9.32);
-\begin{scope}[shift={(0.55,8.83)}]
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.185) {$25$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (2.05,-0.185) {$45$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.5549999999999999) {$30$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (2.05,-0.5549999999999999) {$50$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
-\draw[black,line width=1pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.64,0.27) {$A_{10}$};
-\end{scope}
-\node[font=\small\bfseries] at (6.529999999999999,11.94) {Wrap / cross row};
-\begin{scope}[shift={(4.89,11.12)}]
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=OWgreen!13,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small,text=OWgreen] at (1.23,-0.185) {$3$};
-\draw[draw=OWline!60,fill=OWgreen!13,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small,text=OWgreen] at (2.05,-0.185) {$3$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
-\draw[black,line width=1pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.64,0.27) {$E_{0,1,1}$};
-\end{scope}
-\node[font=\normalsize] at (6.529999999999999,9.97) {$\odot\ C_0$};
-\draw[flow] (6.529999999999999,9.71)--(6.529999999999999,9.32);
-\begin{scope}[shift={(4.89,8.83)}]
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.185) {$15$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (2.05,-0.185) {$27$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
-\draw[black,line width=1pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.64,0.27) {$A_{11}$};
-\end{scope}
-\node[font=\small\bfseries] at (10.870000000000001,11.94) {No wrap / same row};
-\begin{scope}[shift={(9.23,11.12)}]
-\draw[draw=OWline!60,fill=OWblue!13,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small,text=OWblue] at (0.41,-0.185) {$2$};
-\draw[draw=OWline!60,fill=OWblue!13,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small,text=OWblue] at (1.23,-0.185) {$2$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=OWblue!13,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small,text=OWblue] at (0.41,-0.5549999999999999) {$2$};
-\draw[draw=OWline!60,fill=OWblue!13,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small,text=OWblue] at (1.23,-0.5549999999999999) {$2$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
-\draw[black,line width=1pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.64,0.27) {$E_{1,0,0}$};
-\end{scope}
-\node[font=\normalsize] at (10.870000000000001,9.97) {$\odot\ C_1$};
-\draw[flow] (10.870000000000001,9.71)--(10.870000000000001,9.32);
-\begin{scope}[shift={(9.23,8.83)}]
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (0.41,-0.185) {$6$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.185) {$14$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (0.41,-0.5549999999999999) {$8$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.5549999999999999) {$16$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
-\draw[black,line width=1pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.64,0.27) {$A_{00}$};
-\end{scope}
-\node[font=\small\bfseries] at (15.21,11.94) {No wrap / cross row};
-\begin{scope}[shift={(13.57,11.12)}]
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=OWgreen!13,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small,text=OWgreen] at (0.41,-0.5549999999999999) {$3$};
-\draw[draw=OWline!60,fill=OWgreen!13,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small,text=OWgreen] at (1.23,-0.5549999999999999) {$3$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
-\node[font=\small] at (1.64,0.27) {$E_{1,0,1}$};
-\end{scope}
-\node[font=\normalsize] at (15.21,9.97) {$\odot\ C_1$};
-\draw[flow] (15.21,9.71)--(15.21,9.32);
-\begin{scope}[shift={(13.57,8.83)}]
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (0.41,-0.5549999999999999) {$12$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.5549999999999999) {$24$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
-\node[font=\small] at (1.64,0.27) {$A_{01}$};
-\end{scope}
-\node[font=\small\bfseries,anchor=west] at (0,7.55) {(c) Swap cross-row sums, then rotate the accumulated wrap terms};
-\node[font=\small] at (2.19,7.05) {$A_{10}$};
-\node[font=\small] at (6.529999999999999,7.05) {$A_{11}$};
-\node[font=\small] at (10.870000000000001,7.05) {$A_{00}$};
-\node[font=\small] at (15.21,7.05) {$A_{01}$};
-\node[plus] (sum4) at (4.35,6.54) {$+$};
-\draw[flow] (2.19,6.87)--(2.19,6.54)--(sum4.west);
-\draw[flow] (6.529999999999999,6.87)--(6.529999999999999,6.54)--node[above,font=\small]{$\sigma$} (sum4.east);
-\draw[flow] (sum4.south)--(4.35,6.14);
-\node[plus] (sum13) at (13.05,6.54) {$+$};
-\draw[flow] (10.870000000000001,6.87)--(10.870000000000001,6.54)--(sum13.west);
-\draw[flow] (15.21,6.87)--(15.21,6.54)--node[above,font=\small]{$\sigma$} (sum13.east);
-\draw[flow] (sum13.south)--(13.05,6.14);
-\begin{scope}[shift={(2.71,5.65)}]
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.185) {$25$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (2.05,-0.185) {$45$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.5549999999999999) {$45$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (2.05,-0.5549999999999999) {$77$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
-\draw[black,line width=1pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.64,0.27) {$U_1=A_{10}+\sigma(A_{11})$};
-\end{scope}
-\begin{scope}[shift={(11.41,5.65)}]
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (0.41,-0.185) {$18$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.185) {$38$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (0.41,-0.5549999999999999) {$8$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.5549999999999999) {$16$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
-\draw[black,line width=1pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.64,0.27) {$U_0=A_{00}+\sigma(A_{01})$};
-\end{scope}
-\draw[flow] (4.35,4.91)--node[right,font=\small]{$\rho$: left by one slot} (4.35,4.36);
-\begin{scope}[shift={(2.71,4.12)}]
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (0.41,-0.185) {$25$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.185) {$45$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (0.41,-0.5549999999999999) {$45$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.5549999999999999) {$77$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
-\draw[black,line width=1pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\end{scope}
-\node[plus] (finalsum) at (8.75,2.86) {$+$};
-\draw[flow] (4.35,3.38)--(4.35,2.86)--(finalsum.west);
-\draw[flow] (13.05,4.91)--(13.05,2.86)--(finalsum.east);
-\draw[flow] (finalsum.south)--(8.75,2.47);
-\begin{scope}[shift={(7.11,1.95)}]
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (0.41,-0.185) {$43$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.185) {$83$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (0.41,-0.5549999999999999) {$53$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.23,-0.5549999999999999) {$93$};
-\draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
-\draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
-\draw[black,line width=1pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
-\node[font=\small] at (1.64,0.27) {$C_1^*=U_0+\rho(U_1)$};
-\end{scope}
-\node[align=center,font=\small] at (4.1,1.58) {\textbf{Packed output slots}\\$\begin{array}{cccc}d_2&d_6&0&0\\d_3&d_7&0&0\end{array}$};
-\node[font=\small] at (13.56,1.58) {$d_i=2z_i+3z_{i+1}+5z_{i+2}$};
-\node[font=\small] at (8.75,0.65) {Outlined query $y_3$: $2\cdot4+3\cdot5+5\cdot6=53$, in row 1, slot 0.};
-\node[font=\scriptsize] at (8.75,0.16) {Blank cells are zero. Each small grid has two native rows of four slots.};
-\end{tikzpicture}
-\caption{Homomorphic evaluation of $M^{(1)}$ from \Cref{fig:matrix-layout} using four plaintext--ciphertext
-multiplications. Two row swaps $\sigma$ align cross-row sums, and one left column rotation $\rho$ of both rows aligns the shifted products. The grids show plaintext slot values for illustration. The outline tracks $y_3$, whose result $53$ appears in the lower row's first slot.}
-\label{fig:matrix-he}
-\end{figure*}
+% ---- numeric example (N=8) commented out on 2026-12-13 at the request of the user; kept for reference ----
+% \begin{figure*}[t]
+% \centering
+% \begin{tikzpicture}[x=1cm,y=1cm,>=stealth,
+%  every node/.style={font=\small},
+%  flow/.style={->,draw=OWline,line width=.8pt},
+%  plus/.style={circle,draw=OWline,fill=white,inner sep=1.5pt}]
+% \path[use as bounding box] (0,-.2) rectangle (17.5,18.1);
+% \node[font=\small\bfseries,anchor=west] at (0,17.82) {(a) Take the sequenced matrix $\widetilde M_1$ and pair its input blocks};
+% \begin{scope}[shift={(1.2,16.85)},x=0.53cm,y=0.34cm]
+% \fill[black!1] (0,0) rectangle (16,-8);
+% \foreach \mi/\mj/\mv/\mc in {0/1/5/OWorange,0/8/2/OWblue,0/12/3/OWgreen,1/2/5/OWorange,1/9/2/OWblue,1/13/3/OWgreen,4/1/3/OWgreen,4/5/5/OWorange,4/12/2/OWblue,5/2/3/OWgreen,5/6/5/OWorange,5/13/2/OWblue}{
+%  \fill[\mc!15] (\mj,-\mi) rectangle ++(1,-1);
+%  \node[font=\small,text=\mc] at ({\mj+.5},{-\mi-.5}) {$\mv$};}
+% \foreach \mj in {0,...,16}\draw[draw=OWline!45,line width=.25pt] (\mj,0)--(\mj,-8);
+% \foreach \mi in {0,...,8}\draw[draw=OWline!45,line width=.25pt] (0,-\mi)--(16,-\mi);
+% \draw[draw=OWline,line width=.65pt] (0,0) rectangle (16,-8);
+% \node[font=\scriptsize,text=OWline] at (0.5,0.43) {$0$};
+% \node[font=\scriptsize,text=OWline] at (1.5,0.43) {$4$};
+% \node[font=\scriptsize,text=OWline] at (2.5,0.43) {$8$};
+% \node[font=\scriptsize,text=OWline] at (3.5,0.43) {$12$};
+% \node[font=\scriptsize,text=OWline] at (4.5,0.43) {$1$};
+% \node[font=\scriptsize,text=OWline] at (5.5,0.43) {$5$};
+% \node[font=\scriptsize,text=OWline] at (6.5,0.43) {$9$};
+% \node[font=\scriptsize,text=OWline] at (7.5,0.43) {$13$};
+% \node[font=\scriptsize,text=OWline] at (8.5,0.43) {$2$};
+% \node[font=\scriptsize,text=OWline] at (9.5,0.43) {$6$};
+% \node[font=\scriptsize,text=OWline] at (10.5,0.43) {$10$};
+% \node[font=\scriptsize,text=OWline] at (11.5,0.43) {$14$};
+% \node[font=\scriptsize,text=OWline] at (12.5,0.43) {$3$};
+% \node[font=\scriptsize,text=OWline] at (13.5,0.43) {$7$};
+% \node[font=\scriptsize,text=OWline] at (14.5,0.43) {$11$};
+% \node[font=\scriptsize,text=OWline] at (15.5,0.43) {$15$};
+% \node[font=\small] at (2,1.2) {$P_0$};
+% \node[font=\small] at (6,1.2) {$P_1$};
+% \node[font=\small] at (10,1.2) {$P_2$};
+% \node[font=\small] at (14,1.2) {$P_3$};
+% \draw[draw=OWline,line width=0.7pt] (4,0)--(4,-8);
+% \draw[draw=OWline,line width=1pt] (8,0)--(8,-8);
+% \draw[draw=OWline,line width=0.7pt] (12,0)--(12,-8);
+% \node[anchor=east,font=\scriptsize] at (-0.23,-0.5) {$(0,0):\ y_2$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-1.5) {$(0,1):\ y_6$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-2.5) {$(0,2):\ \mathbf 0$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-3.5) {$(0,3):\ \mathbf 0$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-4.5) {$(1,0):\ y_3$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-5.5) {$(1,1):\ y_7$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-6.5) {$(1,2):\ \mathbf 0$};
+% \node[anchor=east,font=\scriptsize] at (-0.23,-7.5) {$(1,3):\ \mathbf 0$};
+% \draw[draw=OWline,line width=1pt] (0,-4)--(16,-4);
+% \draw[black,line width=1pt] (0,-4) rectangle (16,-5);
+% \end{scope}
+% \draw[OWline,line width=.7pt] (1.2,14.02)--(1.2,13.88)--(5.44,13.88)--(5.44,14.02);
+% \node[font=\scriptsize] at (3.3200000000000003,13.64) {$P_0\Vert P_1\ \longleftrightarrow\ C_0$};
+% \draw[OWline,line width=.7pt] (5.44,14.02)--(5.44,13.88)--(9.68,13.88)--(9.68,14.02);
+% \node[font=\scriptsize] at (7.5600000000000005,13.64) {$P_2\Vert P_3\ \longleftrightarrow\ C_1$};
+% \node[font=\small\bfseries] at (13.4,17.3) {Pack encoding values, then encrypt};
+% \begin{scope}[shift={(11.7,16.62)}]
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (0.41,-0.185) {$1$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (1.23,-0.185) {$5$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (2.05,-0.185) {$9$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (2.8699999999999997,-0.185) {$13$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (0.41,-0.5549999999999999) {$2$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (1.23,-0.5549999999999999) {$6$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (2.05,-0.5549999999999999) {$10$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (2.8699999999999997,-0.5549999999999999) {$14$};
+% \draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
+% \node[font=\small] at (1.64,0.27) {$C_0=\operatorname{Enc}(P_0\Vert P_1)$};
+% \end{scope}
+% \begin{scope}[shift={(11.7,15.28)}]
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (0.41,-0.185) {$3$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (1.23,-0.185) {$7$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (2.05,-0.185) {$11$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (2.8699999999999997,-0.185) {$15$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (0.41,-0.5549999999999999) {$4$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (1.23,-0.5549999999999999) {$8$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (2.05,-0.5549999999999999) {$12$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (2.8699999999999997,-0.5549999999999999) {$16$};
+% \draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
+% \node[font=\small] at (1.64,0.27) {$C_1=\operatorname{Enc}(P_2\Vert P_3)$};
+% \end{scope}
+% \node[font=\scriptsize] at (13.35,14.1) {$z_j=j+1$ over $\mathbb F_{257}$};
+% \draw[flow] (8.75,13.24)--(8.75,12.77);
+% \node[font=\small\bfseries,anchor=west] at (0,12.47) {(b) Pack the block diagonals as plaintext masks; multiply the unrotated ciphertexts};
+% \node[font=\small\bfseries] at (2.19,11.94) {Wrap / same row};
+% \begin{scope}[shift={(0.55,11.12)}]
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=OWorange!13,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+% \node[font=\small,text=OWorange] at (1.23,-0.185) {$5$};
+% \draw[draw=OWline!60,fill=OWorange!13,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
+% \node[font=\small,text=OWorange] at (2.05,-0.185) {$5$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=OWorange!13,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small,text=OWorange] at (1.23,-0.5549999999999999) {$5$};
+% \draw[draw=OWline!60,fill=OWorange!13,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small,text=OWorange] at (2.05,-0.5549999999999999) {$5$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
+% \draw[black,line width=1pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (1.64,0.27) {$E_{0,1,0}$};
+% \end{scope}
+% \node[font=\normalsize] at (2.19,9.97) {$\odot\ C_0$};
+% \draw[flow] (2.19,9.71)--(2.19,9.32);
+% \begin{scope}[shift={(0.55,8.83)}]
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (1.23,-0.185) {$25$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (2.05,-0.185) {$45$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (1.23,-0.5549999999999999) {$30$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (2.05,-0.5549999999999999) {$50$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
+% \draw[black,line width=1pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (1.64,0.27) {$A_{10}$};
+% \end{scope}
+% \node[font=\small\bfseries] at (6.529999999999999,11.94) {Wrap / cross row};
+% \begin{scope}[shift={(4.89,11.12)}]
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=OWgreen!13,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+% \node[font=\small,text=OWgreen] at (1.23,-0.185) {$3$};
+% \draw[draw=OWline!60,fill=OWgreen!13,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
+% \node[font=\small,text=OWgreen] at (2.05,-0.185) {$3$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
+% \draw[black,line width=1pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (1.64,0.27) {$E_{0,1,1}$};
+% \end{scope}
+% \node[font=\normalsize] at (6.529999999999999,9.97) {$\odot\ C_0$};
+% \draw[flow] (6.529999999999999,9.71)--(6.529999999999999,9.32);
+% \begin{scope}[shift={(4.89,8.83)}]
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (1.23,-0.185) {$15$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (2.05,-0.185) {$27$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
+% \draw[black,line width=1pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (1.64,0.27) {$A_{11}$};
+% \end{scope}
+% \node[font=\small\bfseries] at (10.870000000000001,11.94) {No wrap / same row};
+% \begin{scope}[shift={(9.23,11.12)}]
+% \draw[draw=OWline!60,fill=OWblue!13,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
+% \node[font=\small,text=OWblue] at (0.41,-0.185) {$2$};
+% \draw[draw=OWline!60,fill=OWblue!13,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+% \node[font=\small,text=OWblue] at (1.23,-0.185) {$2$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=OWblue!13,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small,text=OWblue] at (0.41,-0.5549999999999999) {$2$};
+% \draw[draw=OWline!60,fill=OWblue!13,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small,text=OWblue] at (1.23,-0.5549999999999999) {$2$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
+% \draw[black,line width=1pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (1.64,0.27) {$E_{1,0,0}$};
+% \end{scope}
+% \node[font=\normalsize] at (10.870000000000001,9.97) {$\odot\ C_1$};
+% \draw[flow] (10.870000000000001,9.71)--(10.870000000000001,9.32);
+% \begin{scope}[shift={(9.23,8.83)}]
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (0.41,-0.185) {$6$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (1.23,-0.185) {$14$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (0.41,-0.5549999999999999) {$8$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (1.23,-0.5549999999999999) {$16$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
+% \draw[black,line width=1pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (1.64,0.27) {$A_{00}$};
+% \end{scope}
+% \node[font=\small\bfseries] at (15.21,11.94) {No wrap / cross row};
+% \begin{scope}[shift={(13.57,11.12)}]
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=OWgreen!13,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small,text=OWgreen] at (0.41,-0.5549999999999999) {$3$};
+% \draw[draw=OWline!60,fill=OWgreen!13,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small,text=OWgreen] at (1.23,-0.5549999999999999) {$3$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
+% \node[font=\small] at (1.64,0.27) {$E_{1,0,1}$};
+% \end{scope}
+% \node[font=\normalsize] at (15.21,9.97) {$\odot\ C_1$};
+% \draw[flow] (15.21,9.71)--(15.21,9.32);
+% \begin{scope}[shift={(13.57,8.83)}]
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (0.41,-0.5549999999999999) {$12$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (1.23,-0.5549999999999999) {$24$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
+% \node[font=\small] at (1.64,0.27) {$A_{01}$};
+% \end{scope}
+% \node[font=\small\bfseries,anchor=west] at (0,7.55) {(c) Swap cross-row sums, then rotate the accumulated wrap terms};
+% \node[font=\small] at (2.19,7.05) {$A_{10}$};
+% \node[font=\small] at (6.529999999999999,7.05) {$A_{11}$};
+% \node[font=\small] at (10.870000000000001,7.05) {$A_{00}$};
+% \node[font=\small] at (15.21,7.05) {$A_{01}$};
+% \node[plus] (sum4) at (4.35,6.54) {$+$};
+% \draw[flow] (2.19,6.87)--(2.19,6.54)--(sum4.west);
+% \draw[flow] (6.529999999999999,6.87)--(6.529999999999999,6.54)--node[above,font=\small]{$\sigma$} (sum4.east);
+% \draw[flow] (sum4.south)--(4.35,6.14);
+% \node[plus] (sum13) at (13.05,6.54) {$+$};
+% \draw[flow] (10.870000000000001,6.87)--(10.870000000000001,6.54)--(sum13.west);
+% \draw[flow] (15.21,6.87)--(15.21,6.54)--node[above,font=\small]{$\sigma$} (sum13.east);
+% \draw[flow] (sum13.south)--(13.05,6.14);
+% \begin{scope}[shift={(2.71,5.65)}]
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (1.23,-0.185) {$25$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (2.05,-0.185) {$45$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (1.23,-0.5549999999999999) {$45$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (2.05,-0.5549999999999999) {$77$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
+% \draw[black,line width=1pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (1.64,0.27) {$U_1=A_{10}+\sigma(A_{11})$};
+% \end{scope}
+% \begin{scope}[shift={(11.41,5.65)}]
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (0.41,-0.185) {$18$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (1.23,-0.185) {$38$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (0.41,-0.5549999999999999) {$8$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (1.23,-0.5549999999999999) {$16$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
+% \draw[black,line width=1pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (1.64,0.27) {$U_0=A_{00}+\sigma(A_{01})$};
+% \end{scope}
+% \draw[flow] (4.35,4.91)--node[right,font=\small]{$\rho$: left by one slot} (4.35,4.36);
+% \begin{scope}[shift={(2.71,4.12)}]
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (0.41,-0.185) {$25$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (1.23,-0.185) {$45$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (0.41,-0.5549999999999999) {$45$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (1.23,-0.5549999999999999) {$77$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
+% \draw[black,line width=1pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+% \end{scope}
+% \node[plus] (finalsum) at (8.75,2.86) {$+$};
+% \draw[flow] (4.35,3.38)--(4.35,2.86)--(finalsum.west);
+% \draw[flow] (13.05,4.91)--(13.05,2.86)--(finalsum.east);
+% \draw[flow] (finalsum.south)--(8.75,2.47);
+% \begin{scope}[shift={(7.11,1.95)}]
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,0.0) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (0.41,-0.185) {$43$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,0.0) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (1.23,-0.185) {$83$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,0.0) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,0.0) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (0.41,-0.5549999999999999) {$53$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (0.82,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (1.23,-0.5549999999999999) {$93$};
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (1.64,-0.37) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline!60,fill=white,line width=.3pt] (2.46,-0.37) rectangle ++(0.82,-0.37);
+% \draw[draw=OWline,line width=.65pt] (0,-0.37)--(3.28,-0.37);
+% \draw[black,line width=1pt] (0.0,-0.37) rectangle ++(0.82,-0.37);
+% \node[font=\small] at (1.64,0.27) {$C_1^*=U_0+\rho(U_1)$};
+% \end{scope}
+% \node[align=center,font=\small] at (4.1,1.58) {\textbf{Packed output slots}\\$\begin{array}{cccc}d_2&d_6&0&0\\d_3&d_7&0&0\end{array}$};
+% \node[font=\small] at (13.56,1.58) {$d_i=2z_i+3z_{i+1}+5z_{i+2}$};
+% \node[font=\small] at (8.75,0.65) {Outlined query $y_3$: $2\cdot4+3\cdot5+5\cdot6=53$, in row 1, slot 0.};
+% \node[font=\scriptsize] at (8.75,0.16) {Blank cells are zero. Each small grid has two native rows of four slots.};
+% \end{tikzpicture}
+% \caption{Homomorphic evaluation of $\widetilde M_1$ from \Cref{fig:matrix-layout} using four plaintext--ciphertext
+% multiplications. Two row swaps $\sigma$ align cross-row sums, and one left column rotation $\rho$ of both rows aligns the shifted products. The grids show plaintext slot values for illustration. The outline tracks $y_3$, whose result $53$ appears in the lower row's first slot.}
+% \label{fig:matrix-he}
+% \end{figure*}
 
-\paragrap{Multiplying and accumulating}
-For each offset $r$ and mask type $c$, the sender skips zero masks
-and uses $\mathsf{CtxtAdd}$ to form the ciphertext
-\begin{equation}
- A_{r,c}=\sum_t \mathsf{PlainMult}(C_t,E_{t,r,c}).
- \label{eq:outputwrap-accumulators}
-\end{equation}
-For the main diagonal ($r=0$), each product already occupies the
-correct slot within its row. The products in $A_{0,1}$ still need
-to exchange rows. Let $\sigma$ denote the BGV row swap, which
-exchanges the upper and lower rows at every slot position. The
-main-diagonal contribution is then $A_{0,0}+\sigma(A_{0,1})$.
+% \paragrap{Multiplying and accumulating}
+% For each offset $r$ and mask type $c$, the sender skips zero masks
+% and uses $\mathsf{CtxtAdd}$ to form the ciphertext
+% \begin{equation}
+%  A_{r,c}=\sum_t \mathsf{PlainMult}(C_t,E_{t,r,c}).
+%  \label{eq:outputwrap-accumulators}
+% \end{equation}
+% For the main diagonal ($r=0$), each product already occupies the
+% correct slot within its row. The products in $A_{0,1}$ still need
+% to exchange rows. Let $\sigma$ denote the BGV row swap, which
+% exchanges the upper and lower rows at every slot position. The
+% main-diagonal contribution is then $A_{0,0}+\sigma(A_{0,1})$.
 
-\paragrap{Optimized homomorphic operations for the shifted diagonal}
-For $r=1$, products lie one slot to the right of their intended
-outputs. The sender aligns their rows by forming $A_{1,0}+\sigma(A_{1,1})$
-and applies a single column rotation $\rho$ to shift this sum one
-slot to the left in both BGV rows. For a layer with offsets $0$ and $1$,
-adding the main-diagonal sum gives
-\begin{equation}
- C_\mu^*=A_{0,0}+\sigma(A_{0,1})
-         +\rho\!\left(A_{1,0}+\sigma(A_{1,1})\right).
- \label{eq:outputwrap-four}
-\end{equation}
-For $y_3$, the term $2P_3[0]=8$ is already in slot~$0$ of the
-lower row. Both remaining terms use inputs from slot~$1$ of $C_0$.
-The product $3P_0[1]=15$ comes from the upper row and enters
-$A_{1,1}$, so $\sigma$ moves it to the lower row. The product
-$5P_1[1]=30$ is already in the lower row and enters $A_{1,0}$.
-One left rotation brings their sum, $45$, to slot~$0$. Adding $8$
-gives the decoded value $53$ in the outlined slot of \Cref{fig:matrix-he}.
-Across the whole layer, the figure uses four plaintext--ciphertext
-multiplications, two row swaps, and one column rotation.
+% \paragrap{Optimized homomorphic operations for the shifted diagonal}
+% For $r=1$, products lie one slot to the right of their intended
+% outputs. The sender aligns their rows by forming $A_{1,0}+\sigma(A_{1,1})$
+% and applies a single column rotation $\rho$ to shift this sum one
+% slot to the left in both BGV rows. For a layer with offsets $0$ and $1$,
+% adding the main-diagonal sum gives
+% \begin{equation}
+%  C_\mu^*=A_{0,0}+\sigma(A_{0,1})
+%          +\rho\!\left(A_{1,0}+\sigma(A_{1,1})\right).
+%  \label{eq:outputwrap-four}
+% \end{equation}
+% ---- numeric example (N=8) commented out on 2026-12-13 at the request of the user; kept for reference ----
+% For $y_3$, the term $2P_3[0]=8$ is already in slot~$0$ of the
+% lower row. Both remaining terms use inputs from slot~$1$ of $C_0$.
+% The product $3P_0[1]=15$ comes from the upper row and enters
+% $A_{1,1}$, so $\sigma$ moves it to the lower row. The product
+% $5P_1[1]=30$ is already in the lower row and enters $A_{1,0}$.
+% One left rotation brings their sum, $45$, to slot~$0$. Adding $8$
+% gives the decoded value $53$ in the outlined slot of \Cref{fig:matrix-he}.
+% Across the whole layer, the figure uses four plaintext--ciphertext
+% multiplications, two row swaps, and one column rotation.
 
-Wider bands and the displaced overflow queries of \Cref{subsec:sequencing}
-can introduce additional offsets. For each occupied offset $r$,
-the sender aligns the rows and rotates the sum $r$ slots to the left,
-giving
-\begin{equation}
- C_\mu^*=\sum_r \rho^r\!\left(A_{r,0}+\sigma(A_{r,1})\right).
- \label{eq:outputwrap-general}
-\end{equation}
-Each coefficient thus multiplies its designated input and contributes
-to the output row and slot assigned to its query, so $C_\mu^*$ encrypts
-$M^{(\mu)}\mathbf p$. Empty sums require no rotation. The sender can
-implement every $\rho^r$ using the one-slot rotation key, so the keys
-for $\rho$ and $\sigma$ suffice for every layer. All rotations follow
-$\mathsf{PlainMult}$, so the decoding masks do not amplify their
-key-switching errors.
-\magenta{HELiKs~\cite{BK23} orders the multiplications and the rotations in the same way for these two reasons.}
+% Wider bands and the displaced overflow queries of \Cref{subsec:sequencing}
+% can introduce additional offsets. For each occupied offset $r$,
+% the sender aligns the rows and rotates the sum $r$ slots to the left,
+% giving
+% \begin{equation}
+%  C_\mu^*=\sum_r \rho^r\!\left(A_{r,0}+\sigma(A_{r,1})\right).
+%  \label{eq:outputwrap-general}
+% \end{equation}
+% Each coefficient thus multiplies its designated input and contributes
+% to the output row and slot assigned to its query, so $C_\mu^*$ encrypts
+% $\widetilde M_\mu\mathbf p$\magenta{, and the slot $\phi(i)$ holds $\mathsf{Decode}(k_i,\mathbf p)$. This is \eqref{eq:matvec-wide} for $M=\widetilde M_\mu$ with $\vec d_{t,r,c}=E_{t,r,c}$.} Empty sums require no rotation. The sender can
+% implement every $\rho^r$ using the one-slot rotation key, so the keys
+% for $\rho$ and $\sigma$ suffice for every layer. All rotations follow
+% $\mathsf{PlainMult}$, so the decoding masks do not amplify their
+% key-switching errors.
+% \magenta{HELiKs~\cite{BK23} orders the multiplications and the rotations in the same way for these two reasons.}
 
 % \paragrap{Optimization with full-field random bands}
 % In the construction, we sample band
