@@ -1,5 +1,7 @@
 // Adapted from the GMW implementation in https://github.com/ladnir/volepsi.
 #include "SilentTripleGen.h"
+#include <cstdlib>
+#include <cstring>
 #include "cryptoTools/Network/IOService.h"
 #include "cryptoTools/Network/Session.h"
 
@@ -9,6 +11,18 @@
 #include "libOTe/TwoChooseOne/Iknp/IknpOtExtSender.h"
 
 using namespace oc;
+
+namespace
+{
+	// Benchmark hook: the environment variable KKLS_MULTTYPE=Tungsten selects
+	// the Tungsten code for silent OT. Any other value keeps the libOTe default.
+	MultType benchMultType()
+	{
+		const char* s = std::getenv("KKLS_MULTTYPE");
+		if (s && std::strcmp(s, "Tungsten") == 0) return MultType::Tungsten;
+		return DefaultMultType;
+	}
+}
 
 namespace volePSI
 {
@@ -40,12 +54,12 @@ namespace volePSI
 		u64 voleCount = 0;
 		for (u64 i = 0; i < mSenderOT.size(); i++)
 		{
-			mSenderOT[i].configure(mBatchSize, 2, numThreads, sectype, noise);
+			mSenderOT[i].configure(mBatchSize, 2, numThreads, sectype, noise, benchMultType());
 			voleCount = mSenderOT[i].baseCount().mBaseVoleCount;
 		}
 		for (u64 i = 0; i < mRecverOT.size(); i++)
 		{
-			mRecverOT[i].configure(mBatchSize, 2, numThreads, sectype, noise);
+			mRecverOT[i].configure(mBatchSize, 2, numThreads, sectype, noise, benchMultType());
 			voleCount = mRecverOT[i].baseCount().mBaseVoleCount;
 		}
 

@@ -27,7 +27,7 @@ rows_a = [(0, 2), (2, 1)]                                # (starting block, posi
 rows_b = [(2, 0), (2, 1), (2, 2), (2, 3)]
 assert all(t * B + g <= M - W for g, t in rows_a)
 START = '#e3262b'; BAND = '#4f93d6'; WRAP = '#b5d0ee'; EDGE = '#5d6b7a'; TXT = '#333333'; GRID = '#c5cdd5'; CELL = '#e9edf1'; DIAG = '#8f9aa6'
-plt.rcParams.update({'font.family': 'DejaVu Sans', 'font.size': 6})
+import libfont; libfont.use(7.0)
 
 U = 7.0                                                  # one cell in points
 XMAX, YMAX = 34.4, 13.0

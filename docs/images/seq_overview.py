@@ -30,7 +30,7 @@ starts = sorted(g * H + t for g, t in rows)
 
 START = '#e3262b'; BAND = '#3f7fc4'; DOT = '#4a5866'; EDGE = '#5d6b7a'; TXT = '#333333'
 DIAG = '#d9b45a'; GRID = '#c5cdd5'; BALL = '#c9d3dc'; ST1 = '#e9edf1'; ST2 = '#f6f8fa'; OCC = '#fbedc2'
-plt.rcParams.update({'font.family': 'DejaVu Sans', 'font.size': 6.5})
+import libfont; libfont.use(7.5)
 
 
 def band(g, t):

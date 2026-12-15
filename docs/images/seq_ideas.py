@@ -23,7 +23,7 @@ assert all(t * B + g <= M - W for g, t in rows)
 
 START = '#e3262b'; BAND = '#3f7fc4'; WRAP = '#b5d0ee'; MOVED = '#e08a1e'; ACC = '#b5581a'; EDGE = '#5d6b7a'; TXT = '#333333'
 DIAG = '#d9b45a'; OCC = '#fbedc2'; GRID = '#c5cdd5'; BALL = '#c9d3dc'; ST1 = '#e9edf1'; ST2 = '#f6f8fa'; WIN = '#e4e4e0'; WINE = '#2f3b47'; OVF = '#f6dcc4'
-plt.rcParams.update({'font.family': 'DejaVu Sans', 'font.size': 6.5})
+import libfont; libfont.use(7.5)
 
 
 def band(g, t):
@@ -99,7 +99,7 @@ def text(x, y, s, **kw):
 order = sorted(range(len(rows)), key=lambda k: rows[k][0] * H + rows[k][1])          # rows in increasing order of their starting positions
 Y_IN = Y_TOP - len(rows)
 matrix(X_IN, Y_IN, len(rows), [(i, rows[k], False) for i, k in enumerate(order)], rowstep=1)
-text(X_IN + M / 2, Y_TOP + 5.2, r'RSB matrix $\widehat{M}$', fontweight='bold')
+text(X_IN + M / 2, Y_TOP + 5.2, r'RSB matrix $\boldsymbol{M}$', fontweight='bold')
 text(X_IN + M / 2, Y_TOP + 3.0, r'$n=12$, $m=24$, $H=4$, $w=3$')
 for g in range(B):
     text(X_IN + g * H + H / 2, Y_TOP + 0.9, str(g), fontsize=5)
