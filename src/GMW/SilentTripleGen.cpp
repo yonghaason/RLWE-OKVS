@@ -14,11 +14,11 @@ using namespace oc;
 
 namespace
 {
-	// Benchmark hook: the environment variable KKLS_MULTTYPE=Tungsten selects
+	// Benchmark hook: the environment variable SSPMT_MULTTYPE=Tungsten selects
 	// the Tungsten code for silent OT. Any other value keeps the libOTe default.
 	MultType benchMultType()
 	{
-		const char* s = std::getenv("KKLS_MULTTYPE");
+		const char* s = std::getenv("SSPMT_MULTTYPE");
 		if (s && std::strcmp(s, "Tungsten") == 0) return MultType::Tungsten;
 		return DefaultMultType;
 	}
