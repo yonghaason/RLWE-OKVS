@@ -5,6 +5,12 @@ RLWE-batched homomorphic OKVS decoding, together with four private set
 operations derived from it. The decoder uses half-polynomial row spacing
 (`H = N/2`), integrated sequencing, and output-wrap rotations.
 
+### Getting the source
+
+This anonymized repository does not support `git clone`. Download the
+repository archive from the landing page and extract it. No submodules are
+needed: the build script below fetches the dependencies at pinned versions.
+
 ### Build
 
 Build from the repository root on Linux x86-64 with AVX-512F/DQ/VL, a C++20
