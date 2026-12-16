@@ -44,13 +44,11 @@ python3 run.py --protocol psu --logn 20 --role receiver
 - `--logn` accepts 16, 18, 20, or 22. Add `--params-only` to print the
   effective parameters, including the number of output ciphertexts
   (`public_outputs`), without opening a connection.
-- PSI-Threshold runs with intersection size and threshold `n/2`.
 - `--address` defaults to `127.0.0.1:12121`. On two machines, pass the
   sender's reachable address and port to both processes.
 - The paper runs both parties on one machine and shapes the loopback
   traffic with the Linux `tc` command: 10 Gbps with 0.1 ms latency, and
-  1 Gbps, 100 Mbps, and 10 Mbps with 80 ms latency. Configure the link in
-  the same way before running to reproduce these settings.
+  1 Gbps, 100 Mbps, and 10 Mbps with 80 ms latency.
 
 Each endpoint prints its offline and online timings and communication
 counters. Add the bytes sent by the two endpoints to obtain the total application-level traffic.
