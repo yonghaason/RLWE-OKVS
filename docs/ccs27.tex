@@ -451,6 +451,7 @@ It remains to address the second issue, namely collisions between band starting 
 
 We propose a different method that uses the RSB matrix structure. Observe that a row with starting position $c$ can be placed at row $c \bmod N$ of an $N \times m$ matrix, and its band still lies on the main diagonals of the $N \times N$ blocks. We therefore pack the rows into $N \times m$ matrices according to their starting positions {\em modulo $N$}, so that only the rows with the same starting position modulo $N$ go to different matrices, as in \Cref{fig:seq-overview}(b).
 However, each such matrix may contain rows that start in every block. \Cref{subsec:sequencing} therefore refines the arrangement so that each matrix involves only a few blocks, and the resulting procedure has only a constant-factor computational overhead compared to the ideally diagonalizable case that involves only one $m\times m$ matrix--vector product.
+We also prove that the sequencing fails with negligible probability for the chosen number of matrices.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Preliminaries}\label{sec:prelim}
