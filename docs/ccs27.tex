@@ -1329,7 +1329,7 @@ As \Cref{tab:sspmt-comparison} shows, the protocol of \cite{WCS+26} sends far mo
   \par\vspace{3pt}
   \begin{minipage}{\columnwidth}\scriptsize\raggedright
   $\ddagger$ DEL-leaky PSU.\\
-  $\dagger$ For \cite{PT26}, communication is shown as LAN / WAN.\\
+  $\dagger$ Communication on LAN / WAN.\\
   $\S$ Measured with 64-bit items, as in the original benchmark.\\
   -- Killed after running out of memory.
   \end{minipage}
@@ -1417,7 +1417,7 @@ Among the previous DEL-free protocols, the ePSU of \cite{HWY+26}-Low has the low
 \section{Conclusion}
 We clarified the ssPMT definitions in the PSO literature and identified circuit-PSI, which we call the relaxed ssPMT, as their basic form. We then presented a relaxed ssPMT protocol that decodes the RSB-OKVS homomorphically under RLWE-based encryption. To the best of our knowledge, it is the first ssPMT outside the circuit-PSI framework that is faster than circuit-PSI in the balanced set size setting.
 
-Aside from the technical contents, we would like to remark that the most efficient recent ssPMT consists of circuit-PSI followed by a P\&S. However, the recent works do not clearly mention this relation and do not report a comparison with circuit-PSI. We therefore measured circuit-PSI with present-day components as a baseline, and our relaxed ssPMT improves on it as well.
+Aside from the technical contents, we would like to remark that the most efficient recent ssPMT consists of circuit-PSI followed by a P\&S. However, the recent works do not clearly mention this relation and do not report a comparison with circuit-PSI. We measured circuit-PSI with present-day components as a baseline, and our relaxed ssPMT improves on it as well.
 
 We leave as future work whether our relaxed ssPMT applies to further applications of the ssPMT and circuit-PSI, such as the multi-party PSU~\cite{LG23,DZBC25} and the operations on the payloads of both parties, such as the inner product~\cite{PSTY19,RS21}.
 
@@ -1451,7 +1451,7 @@ The authors clarify that most of the technical contents--protocol outline, the c
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%5
-\section{\texorpdfstring{Relation of Recent ssPMTs to Circuit-PSI}{Relation of Recent ssPMTs to Circuit-PSI}}\label{app:decomposition}
+\section{\texorpdfstring{Recent ssPMTs and Circuit-PSI}{Recent ssPMTs and Circuit-PSI}}\label{app:decomposition}
 \Cref{fig:cpsi-variants} lists the secret-shared membership tests in the PSO literature. Circuit-PSI~\cite{PSTY19,RS21,CGS22,RR22,BPSY23} hashes the two sets by cuckoo and simple hashing, runs an OPPRF on the bins, and tests equality on the resulting strings in secret-shared form.\footnote{Earlier circuit-PSI protocols~\cite{HEK12,PSWW18} compare the elements inside a generic circuit.} Several works build PSOs on these steps and a P\&S~\cite{GMR+21,CSSW24,KLS26}.
 
 The constructions of recent works~\cite{JSZG24,TBZ+25,HWY+26,WCS+26} also consist of the steps of circuit-PSI and one permutation. However, none of them clearly mentions its relation to circuit-PSI. Instead, they present the construction by grouping the steps into primitives under new names, namely bECRG~\cite{JSZG24}, pECRG, pMCRG, nECRG, and pnMCRG~\cite{TBZ+25}, ssPMT-low~\cite{HWY+26}, and pSEQT and pbssPMT~\cite{WCS+26}. In particular, the ssPMT-low of \cite{HWY+26} permutes the output bits of the equality test, as \cite{CSSW24} already does, and differs from \cite{CSSW24} in that the permuted bits stay secret-shared.
@@ -1526,7 +1526,7 @@ For further details, see~\cite{CSSW24}.
 
 \begin{table}[htbp]
   \centering
-  \caption{Costs that PSI-Cardinality, PSI-Sum, and PSI-Threshold add to our relaxed ssPMT. For PSI-Threshold, $|X\cap Y|=t=n/2$.}
+  \caption{Costs that PSI-Cardinality, PSI-Sum, and PSI-Threshold add to our relaxed ssPMT.}
   \label{tab:pso-comparison}
   \footnotesize
   \setlength{\tabcolsep}{4pt}
