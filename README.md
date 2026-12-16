@@ -1,4 +1,4 @@
-# RLWE-OKVS-rotation
+# ssPMT from Ring-LWE
 
 An implementation of secret-shared private membership testing (ssPMT) using
 RLWE-batched homomorphic OKVS decoding, together with four private set
