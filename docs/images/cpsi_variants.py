@@ -22,7 +22,7 @@ ROWS = [
      [(0, 2, 0, "circuit-PSI [RR22]", 0)]),
     ("[KLS26]", [("hash", "", 0, 1), ("opprf", "", 0, 1), ("eq", "", 0, 1), ("permd", "", 0, 1)],
      [(0, 2, 0, "circuit-PSI (black box)", 0)]),
-    ("H", "Same core as circuit-PSI, but presented under new names without a clear mention of the relation to circuit-PSI"),
+    ("H", "Same core as circuit-PSI, but presented without a clear mention of the relation to circuit-PSI"),
     ("[JSZG24]", [("hash", "", 0, 1), ("opprf", "", 0, 1), ("eq", "", 0, 1),
                   ("perm", "network-based", 0, 1)],
      [(2, 2, 0, "bECRG (+ OT)", 1)]),

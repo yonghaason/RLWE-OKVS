@@ -252,10 +252,10 @@
 \begin{abstract}
 In a secret-shared private membership test (ssPMT), a party holding a set $X$ and a party holding a set $Y$ obtain XOR shares of the membership bit of each element of $X$ in $Y$, and it serves as a main building block of recent leakage-free private set operations (PSOs). Most existing ssPMT constructions follow the cuckoo-hashing-based framework (also known as circuit-PSI), or come at the cost of a generic two-party computation or of a higher communication.
 
-In this work, we present a new framework for ssPMT that combines OKVS with RLWE-based homomorphic encryption, and build PSO protocols on it. To the best of our knowledge, it is the first ssPMT outside the circuit-PSI framework that is faster than circuit-PSI in the balanced set size setting.
+In this work, we present a new framework for ssPMT that combines OKVS with RLWE-based homomorphic encryption, and build PSO protocols on it. To the best of our knowledge, it is the first ssPMT outside the circuit-PSI framework that is faster than circuit-PSI in the balanced set size setting, except on very slow networks (10\,Mbps).
 The starting point is the OKVS-based framework of Zhang et al.~(USENIX Security~2023), whose direct adaptation to RLWE is obstructed by the batching structure of RLWE encryption. To address this, we co-design a batching-friendly variant of OKVS and a SIMD-aware homomorphic decoding procedure tailored to its structure, requiring minimal, lightweight homomorphic operations.
 
-For sets of size $n=2^{20}$ on a 10\,Gbps network, our ssPMT is $2.15\times$ faster than the cuckoo-hashing-based approach at $1.24\times$ the communication. Compared with the low-communication ssPMT of Hao et al.~(USENIX Security~2026), it is $2.71\times$ faster at $1.16\times$ the communication.
+For sets of size $n=2^{20}$ on a 10\,Gbps network, our ssPMT is $2.15\times$ faster than the cuckoo-hashing-based approach at $1.18\times$ the communication. Compared with the low-communication ssPMT of Hao et al.~(USENIX Security~2026), it is $2.71\times$ faster at $1.10\times$ the communication.
 \end{abstract}
 
 %%
@@ -321,7 +321,7 @@ For sets of size $n=2^{20}$ on a 10\,Gbps network, our ssPMT is $2.15\times$ fas
 \section{Introduction} \label{sec:introduction}
 A secret-shared private membership test (ssPMT)~\cite{LG23} is a two-party protocol between a party holding a set $X$ and a party holding a set $Y$. For each element $x$ of $X$, the two parties obtain XOR shares of the membership bit \(\mathbf{1}(x\in Y)\), and neither party learns the bit itself.
 
-The ssPMT is a main building block of private set operations (PSOs), which allow two parties to compute set-theoretic functionalities on their private inputs without revealing additional information beyond the prescribed output; representative examples are private set union (PSU) and functions of the private set intersection (PSI) such as its cardinality (PSI-Cardinality), a sum over associated values (PSI-Sum), and a threshold test on its size (PSI-Threshold)~\cite{LG23,DZBC25,WCS+26,HWY+26}. In contrast, a membership test that reveals the bits to one party lets this party learn at least the intersection cardinality before the protocol terminates, which is called \emph{during-execution leakage} (DEL)~\cite{JSZG24}.
+The ssPMT is a main building block of private set operations (PSOs), which allow two parties to compute set-theoretic functionalities on their private inputs without revealing additional information beyond the prescribed output; representative examples are private set union (PSU) and functions of the private set intersection (PSI) such as its cardinality (PSI-Cardinality), a sum over associated values (PSI-Sum), and a threshold test on its size (PSI-Threshold)~\cite{LG23,DZBC25,WCS+26,HWY+26}. In contrast, a membership test that reveals the bits to one party lets this party learn at least the intersection cardinality before the protocol terminates, which is called \emph{during-execution leakage} (DEL)~\cite{JSZG24}.\footnote{\cite{PGT26} argued that enhanced PSU and standard PSU are equivalent in the semi-honest setting, but \cite[Appendix~B]{JSZG24} subsequently rebutted this equivalence claim. The same rebuttal applies to the argument of \cite{PT26}.}
 For example, an advertiser and a publisher run PSI-Sum to compute the total amount spent by the users who saw an advertisement, without identifying these users~\cite{IKN+20}. Similarly, two organizations run PSU to merge their IP blacklists without revealing which addresses they have in common~\cite{HLS+16,LV04}.
 
 The mainstream line of ssPMT constructions~\cite{DZBC25,WCS+26,HWY+26} follows the circuit-PSI protocol~\cite{PSTY19}, where the parties first hash their sets into bins with cuckoo hashing, and then compare the contents of each bin in secret-shared form by an oblivious programmable PRF (OPPRF)~\cite{KMP+17} and an equality test.
@@ -331,7 +331,7 @@ The other line of ssPMT constructions uses an OKVS directly. More precisely, one
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Our Contributions}
-In this work, we present a new ssPMT construction with OKVS and RLWE-based homomorphic encryption. RLWE-based homomorphic encryption has mainly been used for PSI and circuit-PSI in the unbalanced setting~\cite{CLR17,CHLR18,CMdG+21,SJ23,PEPSI24}. To the best of our knowledge, our construction is the first ssPMT outside the circuit-PSI framework that is faster than circuit-PSI in the balanced set size setting.
+In this work, we present a new ssPMT construction with OKVS and RLWE-based homomorphic encryption. RLWE-based homomorphic encryption has mainly been used for PSI and circuit-PSI in the unbalanced setting~\cite{CLR17,CHLR18,CMdG+21,SJ23,PEPSI24}. To the best of our knowledge, our construction is the first ssPMT outside the circuit-PSI framework that is faster than circuit-PSI in the balanced set size setting, except on very slow networks (10\,Mbps).
 
 \paragrap{Technical core: Homomorphic OKVS decoding}
 Our construction builds on the framework of Zhang et al.~\cite{ZCL+23}, which decodes an OKVS over ElGamal-encrypted state, and replaces its heavy elliptic-curve core with a much lighter one based on ring learning with errors (RLWE).
@@ -339,7 +339,7 @@ However, replacing the encryption scheme alone does not suffice, because RLWE-ba
 
 \paragrap{Implementation and Performance}
 We implement our ssPMT and the resulting PSO protocols, and evaluate them for set sizes $2^{16}$--$2^{22}$ over networks ranging from 10~Gbps to 10~Mbps.
-At $n=2^{20}$ on the 10~Gbps network, our ssPMT takes $8.07$~s and sends $116.72$~MB, whereas the OPPRF and the equality test of circuit-PSI take $17.37$~s and send $94.06$~MB in the implementation of \cite{HWY+26}. Our ssPMT is therefore $2.15\times$ faster at $1.24\times$ the communication. Compared with \cite{HWY+26}-Low, which takes $21.85$~s and sends $100.93$~MB, our ssPMT is $2.71\times$ faster at $1.16\times$ the communication. Adding a permutation on top of our ssPMT gives a PSU protocol. Compared with the ePSU of \cite{HWY+26}, which sends the fewest bytes among the previous PSU protocols without leakage, our PSU is $2.06\times$ faster on the 10~Gbps network at $1.20\times$ the communication.
+At $n=2^{20}$ on the 10~Gbps network, our ssPMT takes $8.07$~s and sends $116.72$~MB, whereas the OPPRF and the equality test of circuit-PSI take $17.37$~s and send $98.63$~MB in the implementation of \cite{HWY+26}. Our ssPMT is therefore $2.15\times$ faster at $1.18\times$ the communication. Compared with \cite{HWY+26}-Low, which takes $21.85$~s and sends $105.83$~MB, our ssPMT is $2.71\times$ faster at $1.10\times$ the communication. Adding a permutation on top of our ssPMT gives a PSU protocol. Compared with the ePSU of \cite{HWY+26}, which sends the fewest bytes among the previous PSU protocols without leakage, our PSU is $2.06\times$ faster on the 10~Gbps network at $1.15\times$ the communication.
 
 \paragrap{Remark: On the relation to circuit-PSI}
 Apart from the technical side, we found that recent PSO works do not clearly state how their ssPMTs relate to circuit-PSI.\footnote{The meta-review of~\cite[Appendix~C]{WCS+26} notes the same point for that work.} For example, \cite{WCS+26} build their PSO framework on an ssPMT that outputs the shares under a secret permutation, although the circuit-PSI works~\cite{PSTY19,RS21,HMS21} already show that most PSOs need no permutation.
@@ -499,11 +499,11 @@ that the encoding be uniformly distributed whenever the encoded value vector is 
 not rely on these properties.
 
 \paragrap{Random-band OKVS Construction}
-State-of-the-art OKVSs~\cite{RR22,BPSY23} are based on solving sparse linear system, and this paper exclusively considers the random-band (RB) matrix based construction~\cite{BPSY23}. In \cite{BPSY23}, let ${\sf H}_1: \mathcal{K}\rightarrow [m-w+1]$ and ${\sf H}_2: \mathcal{K} \rightarrow \{0,1\}^w$ for appropriate $w \ll m$ be two random functions; the range of ${\sf H}_1$ ensures that every band fits within the $m$ columns. Each key $k\in \mathcal{K}$ is mapped into a sparse vector in $\F^m$ that has only $w$ nonzero components $\mathsf{H}_2(k)$ starting at $\mathsf{H}_1(k)$; this map is written as ${\sf row}: \mathcal{K} \rightarrow \F^m$. The {\sf Encode} and {\sf Decode} algorithms with ${\sf row}$ map are as follows:
+State-of-the-art OKVSs~\cite{RR22,BPSY23} are based on solving sparse linear system, and this paper exclusively considers the random-band (RB) matrix based construction~\cite{BPSY23}. Let ${\sf H}_1: \mathcal{K}\rightarrow [m-w+1]$ and ${\sf H}_2: \mathcal{K} \rightarrow \F^w$ for appropriate $w \ll m$ be two random functions; the range of ${\sf H}_1$ ensures that every band fits within the $m$ columns. Each key $k\in \mathcal{K}$ is mapped into a sparse vector in $\F^m$ that has only $w$ nonzero components $\mathsf{H}_2(k)$ starting at $\mathsf{H}_1(k)$; this map is written as ${\sf row}: \mathcal{K} \rightarrow \F^m$. The {\sf Encode} and {\sf Decode} algorithms with ${\sf row}$ map are as follows:
 \begin{itemize}
 \item {\sf Encode}($\{(k_i,v_i)\}_{i\in [n]}$): Solve the linear system $\Mrb\cdot \vec p = (v_1, \cdots, v_n)^{\sf T}$ where $\Mrb = [{\sf row}(k_1), \cdots, {\sf row}(k_n)]^{\sf T} \in \F^{n\times m}$, and output the solution $\vec p \in \F^m$. The random-band structure of $\Mrb$ allows solving this linear system in $O(nw)$ time.
 \item {\sf Decode}($k, \vec p$): Output $\langle {\sf row}(k), \vec p \rangle$ over $\F$. The random-band structure reduces this inner product to 
-$ \sum_{i=1}^w u_i \cdot p_{{\sf H}_1(k) + i - 1} $ where $\vec u = {\sf H}_2(k)$, which takes $O(w)$ time.
+$ \sum_{i\in[w]} u_i \cdot p_{{\sf H}_1(k) + i} $ where $\vec u = {\sf H}_2(k)$, which takes $O(w)$ time.
 \end{itemize}
 For an input size $n$ and expansion ratio $\varepsilon$ of $m\approx(1+\varepsilon)n$, the band width $w$ is chosen so that the induced RB matrix $\Mrb\in\F^{n\times m}$ has full rank with probability at least \(1-2^{-\lambda}\), where $\lambda = 40$ is a statistical security parameter. This implies the encoding failure probability less than $2^{-\lambda}$.
 The details of the $(\varepsilon,w)$ parameter-selection methodology of~\cite{BPSY23} can be found in \Cref{sec:OKVS experiment}.
@@ -619,7 +619,7 @@ A high-level notion of ssPMT is as follows: the sender holds a set $X=\{x_1,\dot
 At first glance, the sender-known placement (c) may seem inferior to (a) and (b), because its definition is more involved and its output contains redundant positions. However, (c) is in fact the most basic of these notions, because one additional P\&S of the shares turns any protocol for (c) into one for (a) or (b), with $\phi^{-1}$ as the permutation for (a) and a random permutation for (b). %
 Moreover, although \cite{WCS+26} build their general PSO framework on the secret permutation (b), several circuit-PSI works~\cite{PSTY19,RS21,HMS21} already show that most PSOs can be performed directly on (c), and only PSU requires an additional P\&S of the membership shares~\cite{CSSW24,KLS26}.
 
-In practice, the currently most efficient construction of (a) is exactly (c) followed by one P\&S~\cite{HWY+26}. That work also gives a direct way to achieve (a) without going through (c), which is presented as the faster of the two variants. However, our measurements in \Cref{sec:performance} show that this is not the case for $n\ge 2^{18}$ when properly evaluated.
+In practice, the currently most efficient construction of (a) is exactly (c) followed by one P\&S~\cite{HWY+26}. That work also gives a direct way to achieve (a) without going through (c), which is presented as the faster of the two variants. However, \Cref{subsec:experimental comparison} shows that this is not the case for $n\ge 2^{18}$ under the default setting of the silent OT library.
 
 
 Accordingly, we will consider (c) as the basic form of ssPMT for PSOs and give its formal definition in \Cref{fig:F-sspmt}; our main protocol also realizes this functionality. Regarding the name, we suggest using a new term \emph{relaxed ssPMT} instead of the existing term \emph{circuit-PSI}, because the latter occasionally means only the cuckoo-hashing-based constructions, whereas the new term also covers ours and indicates the relation to the ssPMT more clearly. \Cref{fig:protocol-building-blocks} shows how the PSOs are obtained from the relaxed ssPMT, and \Cref{sec:pso-ops} gives the details.
@@ -754,7 +754,7 @@ RSB matrix generation and OKVS encoding can reuse the existing methods for RB ma
 \begin{algorithmic}[1]
 \Input Keys $(k_i)_{i\in[n]}$ and spacing $H$
 \Output RSB matrix $\mat M$ and starting columns $(c_i)_{i\in[n]}$ of its rows
-\State Generate the unpermuted RB matrix $\Mrb$ for $(k_i)_{i\in[n]}$, with band starts $a_i=\mathsf H_1(k_i)-1$
+\State Generate the unpermuted RB matrix $\Mrb$ for $(k_i)_{i\in[n]}$, with band starts $a_i=\mathsf H_1(k_i)$
 \State \Return $\mat M=\Mrb\mat C_H$ and $(c_i)_{i\in[n]}$ with $c_i=\pi_H(a_i)$
 \end{algorithmic}}
 \end{algorithm}
@@ -936,10 +936,10 @@ A BGV ciphertext has two rows of $H$ slots. The sender therefore computes two la
 \end{algorithm}
 
 \begin{proposition}[Homomorphic decoding]\label{prop:homdecode}
-Suppose that the sequencing does not fail. On input ciphertexts that encrypt $\vec p$, \Cref{alg:homdecode} outputs $T=(L_{\rm win}+L_{\rm ov})/2$ ciphertexts whose $NT$ slots hold $\mathsf{Decode}(k_i,\vec p)$ at position $\phi(i)$ for every $i\in[n]$ and zero at every other position. The sender computes each windowed layer with $O(w+\zeta)$ slot-wise multiplications and $O(1)$ rotations, and it uses at most $nw$ multiplications over all layers.
+Suppose that the sequencing does not fail. On input ciphertexts that encrypt $\vec p$, \Cref{alg:homdecode} outputs $T=(L_{\rm win}+L_{\rm ov})/2$ ciphertexts whose $NT$ slots hold $\mathsf{Decode}(k_i,\vec p)$ at position $\phi(i)$ for every $i\in[n]$ and zero at every other position. The sender computes each windowed layer with $O(w+\zeta)$ slot-wise multiplications and $O(1)$ rotations.
 \end{proposition}
 \begin{proof}
-The sequencing places row $i$ of $\mat M$ at row $\phi(i)$ of the layers, so the slot at position $\phi(i)$ holds the product of this row and $\vec p$, which is $\mathsf{Decode}(k_i,\vec p)$, and a free row of a layer gives zero. A windowed layer involves at most $w+\zeta-1$ blocks, so the sender computes it with $O(w+\zeta)$ slot-wise multiplications and one rotation.\footnote{An overflow layer has no window, so it may involve all $b$ blocks, and it requires up to $D$ rotations because a ball may move up to $D$ bins away. However, the overflow layers are few.} The number of multiplications over all layers is at most $nw$, since each multiplication uses a nonzero diagonal and each of the at most $nw$ band entries belongs to exactly one diagonal. The pairing of two layers adds only the row swaps of \Cref{app:diagonal}, which are $O(1)$ rotations for each layer.
+The sequencing places row $i$ of $\mat M$ at row $\phi(i)$ of the layers, so the slot at position $\phi(i)$ holds the product of this row and $\vec p$, which is $\mathsf{Decode}(k_i,\vec p)$, and a free row of a layer gives zero. A windowed layer involves at most $w+\zeta-1$ blocks, so the sender computes it with $O(w+\zeta)$ slot-wise multiplications and one rotation.\footnote{An overflow layer has no window, so it may involve all $b$ blocks, and it requires up to $D$ rotations because a ball may move up to $D$ bins away. However, the overflow layers are few.} The pairing of two layers adds only the row swaps of \Cref{app:diagonal}, which are $O(1)$ rotations for each layer.
 \end{proof}
 
 \par
@@ -1039,7 +1039,7 @@ noise includes a sufficient flooding margin. Following the smudging argument of 
 \paragrap{Correctness}
 The receiver samples the indicator $\mathsf{IS}$ uniformly from
 $\mathbb Z_p^\ast=\mathbb Z_p\setminus\{0\}$. A nonmember $x\notin Y$ may decode to $\mathsf{IS}$ by chance, so the plaintext modulus $p$ must be large enough to control false matches.
-Under the random-oracle model of \Cref{sec:prelim}, the probability of such a match is at most $1/p$ for each nonmember item. Since unused slots decode to zero, a union bound over the $n_x$ items of $X$ gives $\Pr[\text{false match}] \leq n_x/p$.
+The probability of such a match is at most $1/p$ for each nonmember item. Since unused slots decode to zero, a union bound over the $n_x$ items of $X$ gives $\Pr[\text{false match}] \leq n_x/p$.
 Thus, a plaintext modulus $p$ with $\log_2 p\geq\lambda+\lceil\log_2 n_x\rceil$ bounds the false-match probability by $2^{-\lambda}$.
 Besides a false match, the protocol gives a wrong output only if the OKVS encoding or the sequencing fails, which happens with probability at most $2^{-\lambda}+2^{-\lambda_{\rm seq}}$ by the parameters of \Cref{subsec:RSB parameter choice} and \Cref{lem:fixedT}. The parameters are chosen so that the returned ciphertexts decrypt correctly, as shown in \Cref{app:noise}.
 
@@ -1052,7 +1052,7 @@ The following theorem states the security of the protocol informally, and its fu
 \label{thm:wrap-security}
 The protocol of \Cref{fig:our-sspmt-protocol} securely realizes
 \Cref{fig:F-sspmt}, with the placement map $\phi$ of \Cref{def:placement} as the placement rule $\mathsf{Reorder}$, against semi-honest adversaries assuming IND-CPA
-security and circuit privacy of the underlying RLWE encryption.
+security of the underlying RLWE encryption and circuit privacy of the return procedure.
 \end{theorem}
 
 \begin{proof}[Proof sketch]
@@ -1069,7 +1069,7 @@ In this section, we evaluate our relaxed ssPMT protocol, which is the main build
 Our relaxed ssPMT protocol involves several parameters. We explain the concrete choices, considering the correctness and security constraints of \Cref{sec:protocol}, along with the OKVS expansion ratio $\varepsilon$, the band width $w$, and the window size $\zeta$.
 
 \paragrap{HE parameters}
-All our instances use RLWE ring dimension by $N=2^{13}$. We target a nonmember false-match probability of at most $2^{-40}$ across the $n_x$ items of $X$, for which we choose $\log_2 p\geq\lambda+\lceil\log_2 n_x\rceil$. \Cref{tab:rsb_params} lists the plaintext and ciphertext modulus sizes. The evaluation modulus $q$ must support one slot-wise plaintext multiplication, the additions, and the rotations applied to their sums. As observed in~\cite{BK23}, since the rotations follow the multiplications, the decoding masks do not amplify their key-switching errors.
+All our instances use the RLWE ring dimension $N=2^{13}$. We target a nonmember false-match probability of at most $2^{-40}$ across the $n_x$ items of $X$, for which we choose $\log_2 p\geq\lambda+\lceil\log_2 n_x\rceil$. \Cref{tab:rsb_params} lists the plaintext and ciphertext modulus sizes. The evaluation modulus $q$ must support one slot-wise plaintext multiplication, the additions, and the rotations applied to their sums. As observed in~\cite{BK23}, since the rotations follow the multiplications, the decoding masks do not amplify their key-switching errors.
 We use two standard optimizations for the ciphertext sizes. The receiver encrypts under the secret key and replaces one of the two ring elements of each fresh ciphertext by a short seed, which roughly halves its size. The sender switches the returned ciphertexts to a smaller modulus $q'$.
 \Cref{app:noise} shows that the return modulus $q'$ allows decryption after flooding and modulus switching. Finally, we choose the ring dimension $N$ to meet the target RLWE security level of 128 bits for the full modulus, which includes the special prime used for key switching~\cite{HEStandard}.
 
@@ -1081,7 +1081,7 @@ Increasing $\varepsilon$ lengthens the encoding and can allow a narrower band. T
 The parameters in \Cref{tab:rsb_params} are balancing choices from internal experiments.
 
 \paragrap{Choice of the window size $\zeta$}
-A larger window size $\zeta$ decreases the number $T$ of output ciphertexts, but increases the multiplications for each windowed ciphertext, which reads up to $w+\zeta-1$ blocks. We choose the $\zeta$ that minimizes the running time.\footnote{For the asymptotic analysis below, we restrict the choice to $\zeta \ge \min(\lambda, b)$; the restriction changes the running time by less than $1\%$.}
+A larger window size $\zeta$ decreases the number $T$ of output ciphertexts, but increases the multiplications for each windowed ciphertext, which reads up to $w+\zeta-1$ blocks. We choose the $\zeta$ that minimizes the running time.
 
 \begin{table}[htbp]
     \centering
@@ -1154,12 +1154,12 @@ A larger window size $\zeta$ decreases the number $T$ of output ciphertexts, but
 \paragrap{Asymptotic cost analysis}
 Let $m=\Theta(n)$. The protocol of \Cref{fig:protocol-wrap} transmits $m/N$ ciphertexts for the encrypted encoding and returns $T$ ciphertexts, and the setup transmits one public key and two evaluation keys. By \Cref{lem:fixedT}, $T=O(n/N+\lambda_{\rm seq}+\log N)$, so the protocol transmits $O(n/N+\lambda_{\rm seq}+\log N)$ ciphertexts and performs $NT=O(n+N(\lambda_{\rm seq}+\log N))$ equality tests.
 
-For computation, \Cref{prop:homdecode} bounds the number of plaintext--ciphertext multiplications by $nw$ over all layers. Consequently, the ciphertext-level work, the number of transmitted ciphertexts, and the number of equality tests are all $O(n)$ for fixed $N$ and bounded $w$, regardless of the window size $\zeta$. At the bit level, each equality test compares $\lceil\log_2 p\rceil$-bit residues, while the sizes of the input and return ciphertexts depend on $\log_2 q$ and $\log_2 q'$, respectively.
+For computation, \Cref{prop:homdecode} gives $O(w+\zeta)$ plaintext--ciphertext multiplications for each windowed layer. With the parameters of \Cref{tab:rsb_params}, the number $2T$ of layers is at most $3n/N$, so the sender performs $O((n/N)(w+\zeta))$ multiplications, each on a ciphertext of $N$ slots. For example, this number is about $18{,}000$ for $n=2^{20}$, as \Cref{tab:ideas} shows. Note that \Cref{lem:fixedT} proves the bound on $T$ with overflow layers only, whereas the values of $T$ in \Cref{tab:rsb_params} follow from the numerical bound of \Cref{lem:twotier}. At the bit level, each equality test compares $\lceil\log_2 p\rceil$-bit residues, while the sizes of the input and return ciphertexts depend on $\log_2 q$ and $\log_2 q'$, respectively.
 
 %%%%%%%%%%%%%%%%%%%%%%%%6.2%%%%%%%%%%%%%%%%
 \subsection{Experimental Comparison}\label{subsec:experimental comparison}
 This section provides a concrete performance evaluation and comparison with recent PSU and RPMT/ssPMT protocols. 
-\Cref{tab:sspmt-comparison,tab:psu-comparison} compare the membership tests and end-to-end PSU, respectively. \Cref{tab:pso-comparison} in \Cref{sec:pso-ops} reports the other end-to-end PSO measurements. Note that all numbers in this section are obtained from running the public implementations on our machine. The tables report only state-of-the-art protocols. In particular, our starting point \cite{ZCL+23} is excluded, because the later protocols~\cite{CZZ+24,HWY+26} report better performance than it.
+\Cref{tab:sspmt-comparison,tab:psu-comparison} compare the membership tests and end-to-end PSU, respectively. \Cref{tab:pso-comparison} in \Cref{sec:pso-ops} reports the costs of the other PSOs. Note that all numbers in this section are obtained from running the public implementations on our machine. The tables report only state-of-the-art protocols. In particular, our starting point \cite{ZCL+23} is excluded, because the later protocols~\cite{CZZ+24,HWY+26} report better performance than it.
 
 
 \paragrap{Experiment environments}
@@ -1178,7 +1178,7 @@ In the literature on PSOs, the costs are often reported separately for an offlin
 \paragrap{An issue in the implementation of \cite{HWY+26}}
 Recall from \Cref{subsec:blocks} that the ssPEQT is typically realized with the GMW protocol and that its triples are generated with silent OT. Silent OT relies on a linear code, and the default code of \texttt{libOTe} is the block-accumulate code. However, we found that the implementation of \cite{HWY+26}, the state of the art among the previous protocols without leakage, replaces this code with another code named Tungsten, without any mention in the paper.
 This code change from block-accumulate to Tungsten improves their performance considerably: measured on our machine for $n = 2^{20}$, \cite{HWY+26}-Fast and \cite{HWY+26}-Low take $9.71$\,s and $13.85$\,s with Tungsten, and $31.83$\,s and $21.85$\,s with the block-accumulate code.
-However, the security of Tungsten has not been established: to the best of our knowledge, no publication analyses this code, and \texttt{libOTe} itself marks it as experimental. This could be a concrete security issue. Another linear code named Silver~\cite{CRR21} was proposed as an extremely efficient code with a conjectured minimum distance, but \cite{RRT23} later showed that this conjecture is false and gave concretely efficient attacks on it.
+However, the security of Tungsten has not been established: to the best of our knowledge, no publication analyses this code, and \texttt{libOTe} itself marks it as experimental. Indeed, another linear code named Silver~\cite{CRR21} was proposed as an extremely efficient code with a conjectured minimum distance, but \cite{RRT23} later showed that this conjecture is false and gave concretely efficient attacks on it.
 
 We therefore regard the block-accumulate code as the appropriate choice, and we use it in both our implementation and that of \cite{HWY+26}. Note that our advantage over \cite{HWY+26} does not depend on this choice: with Tungsten, our protocol takes $6.45$\,s, which is still faster than both variants of \cite{HWY+26}.
 
@@ -1203,8 +1203,8 @@ We therefore regard the block-accumulate code as the appropriate choice, and we 
     \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
       & \cite{WCS+26} & 246.35 & 2.83 & 13.66 & 30.08 & 206.93 \\
       & \cite{HWY+26}-Fast & 24.05 & \SECOND{1.38} & \SECOND{3.40} & 4.13 & 18.69 \\
-      & \cite{HWY+26}-Low & \SECOND{6.60} & 1.78 & 4.35 & 4.58 & \SECOND{8.20} \\
-      & Circuit-PSI$^{\star}$ & \BEST{6.17} & 1.50 & 3.75 & \SECOND{3.99} & \BEST{7.44} \\
+      & \cite{HWY+26}-Low & \SECOND{6.92} & 1.78 & 4.35 & 4.58 & \SECOND{8.20} \\
+      & Circuit-PSI$^{\star}$ & \BEST{6.47} & 1.50 & 3.75 & \SECOND{3.99} & \BEST{7.44} \\
       & \textbf{Ours} & 10.24 & \BEST{0.59} & \BEST{2.21} & \BEST{2.62} & 9.36 \\
     \midrule
     \multirow{6}{*}{$2^{18}$}
@@ -1212,8 +1212,8 @@ We therefore regard the block-accumulate code as the appropriate choice, and we 
     \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
       & \cite{WCS+26} & 981.18 & 11.18 & 40.64 & 108.67 & 807.13 \\
       & \cite{HWY+26}-Fast & 95.31 & 7.80 & 12.02 & 15.18 & 71.25 \\
-      & \cite{HWY+26}-Low & \SECOND{25.10} & 5.55 & 9.62 & 10.48 & \SECOND{25.22} \\
-      & Circuit-PSI$^{\star}$ & \BEST{23.48} & \SECOND{4.47} & \SECOND{8.03} & \SECOND{8.94} & \BEST{23.15} \\
+      & \cite{HWY+26}-Low & \SECOND{26.32} & 5.55 & 9.62 & 10.48 & \SECOND{25.22} \\
+      & Circuit-PSI$^{\star}$ & \BEST{24.62} & \SECOND{4.47} & \SECOND{8.03} & \SECOND{8.94} & \BEST{23.15} \\
       & \textbf{Ours} & 31.60 & \BEST{2.01} & \BEST{4.22} & \BEST{5.76} & 27.08 \\
     \midrule
     \multirow{6}{*}{$2^{20}$}
@@ -1221,8 +1221,8 @@ We therefore regard the block-accumulate code as the appropriate choice, and we 
     \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
       & \cite{WCS+26} & 3920.46 & 45.02 & 150.65 & 400.80 & 3217.59 \\
       & \cite{HWY+26}-Fast & 380.86 & 31.83 & 39.83 & 52.90 & 289.00 \\
-      & \cite{HWY+26}-Low & \SECOND{100.93} & 21.85 & 27.85 & 32.29 & 97.99 \\
-      & Circuit-PSI$^{\star}$ & \BEST{94.06} & \SECOND{17.37} & \SECOND{22.34} & \SECOND{26.59} & \BEST{90.09} \\
+      & \cite{HWY+26}-Low & \SECOND{105.83} & 21.85 & 27.85 & 32.29 & 97.99 \\
+      & Circuit-PSI$^{\star}$ & \BEST{98.63} & \SECOND{17.37} & \SECOND{22.34} & \SECOND{26.59} & \BEST{90.09} \\
       & \textbf{Ours} & 116.72 & \BEST{8.07} & \BEST{10.97} & \BEST{16.50} & \SECOND{96.88} \\
     \midrule
     \multirow{6}{*}{$2^{22}$}
@@ -1230,8 +1230,8 @@ We therefore regard the block-accumulate code as the appropriate choice, and we 
     \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
       & \cite{WCS+26} & 15677.34 & 179.12 & 594.24 & 1577.23 & 13077.83 \\
       & \cite{HWY+26}-Fast & -- & -- & -- & -- & -- \\
-      & \cite{HWY+26}-Low & \SECOND{411.53} & 91.01 & 103.79 & 123.75 & \SECOND{393.44} \\
-      & Circuit-PSI$^{\star}$ & \BEST{381.59} & \SECOND{70.98} & \SECOND{82.46} & \SECOND{100.91} & \BEST{349.98} \\
+      & \cite{HWY+26}-Low & \SECOND{431.52} & 91.01 & 103.79 & 123.75 & \SECOND{393.44} \\
+      & Circuit-PSI$^{\star}$ & \BEST{400.13} & \SECOND{70.98} & \SECOND{82.46} & \SECOND{100.91} & \BEST{349.98} \\
       & \textbf{Ours} & 500.59 & \BEST{35.25} & \BEST{43.41} & \BEST{65.13} & 396.62 \\
     \bottomrule
   \end{tabular}%
@@ -1252,12 +1252,12 @@ As a DEL-leaky baseline, the state-of-the-art RPMT of~\cite{CZZ+24} communicates
 
 Compared with the DEL-free pbssPMT of~\cite{WCS+26}, our protocol is faster in all 16 comparisons. Across the four set sizes, its LAN speedup ranges from $4.80\times$ to $5.58\times$, and the protocol of~\cite{WCS+26} sends $24.06 \times$ to $33.59 \times$ as many bytes. At $n=2^{20}$, our protocol sends $116.72$\,MB and takes $8.07$\,s on LAN.
 However, this gap comes from its ssPEQT realization and not from its construction (see \Cref{rem:wcs-eq} below).
-Between the two ssPMTs of \cite{HWY+26}, \cite{HWY+26}-Low sends fewer bytes at every set size and is faster for $n\ge 2^{18}$. Compared with \cite{HWY+26}-Low, our relaxed ssPMT is $2.58\times$ to $3.02\times$ faster on LAN and sends $1.16\times$ to $1.55\times$ as many bytes. At 10\,Mbps, the running times of the two protocols differ by at most $14\%$.
+Between the two ssPMTs of \cite{HWY+26}, \cite{HWY+26}-Low sends fewer bytes at every set size and is faster for $n\ge 2^{18}$. Compared with \cite{HWY+26}-Low, our relaxed ssPMT is $2.58\times$ to $3.02\times$ faster on LAN and sends $1.10\times$ to $1.48\times$ as many bytes. At 10\,Mbps, the running times of the two protocols differ by at most $14\%$.
 
-Most importantly, a strong baseline already existed before the recent ssPMTs. As \Cref{fig:cpsi-variants} shows, \cite{HWY+26}-Low in fact consists of circuit-PSI with present-day components and a P\&S. However, neither \cite{HWY+26} nor \cite{WCS+26} reports a comparison with circuit-PSI. We therefore also measure circuit-PSI as the OPPRF and ssPEQT stages of \cite{HWY+26}-Low, which amount to this variant without its P\&S. At $n=2^{20}$ on LAN, these two stages take $17.37$~s and send $94.06$~MB. Our relaxed ssPMT is $2.15\times$ faster at $1.24\times$ the communication, so it improves on this baseline as well.
+Most importantly, a strong baseline already existed before the recent ssPMTs. As \Cref{fig:cpsi-variants} shows, \cite{HWY+26}-Low in fact consists of circuit-PSI with present-day components and a P\&S. However, neither \cite{HWY+26} nor \cite{WCS+26} reports a comparison with circuit-PSI. We therefore also measure circuit-PSI as the OPPRF and ssPEQT stages of \cite{HWY+26}-Low, which amount to this variant without its P\&S. At $n=2^{20}$ on LAN, these two stages take $17.37$~s and send $98.63$~MB. Our relaxed ssPMT is $2.15\times$ faster at $1.18\times$ the communication, so it improves on this baseline as well.
 
 \begin{remark}[Communication of \cite{WCS+26}]\label{rem:wcs-eq}
-As \Cref{tab:sspmt-comparison} shows, the protocol of \cite{WCS+26} sends far more bytes than the other protocols. However, this cost comes from its ssPEQT realization, which does not use the GMW protocol and silent OT, and not from its construction. More precisely, it uses the two-party equality test of \cite{LKZ+25}, and we found that its implementation generates the OTs for this test with the IKNP OT extension~\cite{IKNP03} and not with silent OT. Its offline phase therefore accounts for most of its communication. With the GMW protocol and silent OT, the protocol of \cite{WCS+26} consists of the same steps as \cite{HWY+26}-Low (see also \Cref{fig:cpsi-variants}), which sends $100.93$\,MB at $n=2^{20}$, whereas the protocol of \cite{WCS+26} sends $3920.46$\,MB.
+As \Cref{tab:sspmt-comparison} shows, the protocol of \cite{WCS+26} sends far more bytes than the other protocols. However, this cost comes from its ssPEQT realization, which does not use the GMW protocol and silent OT, and not from its construction. More precisely, it uses the two-party equality test of \cite{LKZ+25}, and we found that its implementation generates the OTs for this test with the IKNP OT extension~\cite{IKNP03} and not with silent OT. Its offline phase therefore accounts for most of its communication. With the GMW protocol and silent OT, the protocol of \cite{WCS+26} consists of the same steps as \cite{HWY+26}-Low (see also \Cref{fig:cpsi-variants}), which sends $105.83$\,MB at $n=2^{20}$, whereas the protocol of \cite{WCS+26} sends $3920.46$\,MB.
 \end{remark}
 
 
@@ -1286,7 +1286,7 @@ As \Cref{tab:sspmt-comparison} shows, the protocol of \cite{WCS+26} sends far mo
       & \cite{JSZG24} & 144.10 & 1.60 & 31.41 & 52.82 & 120.00 \\
       & \cite{WCS+26} & 249.05 & 2.80 & 14.30 & 30.24 & 206.47 \\
       & \cite{HWY+26}-Fast & 25.19 & \SECOND{1.42} & \SECOND{3.78} & \SECOND{4.57} & 19.97 \\
-      & \cite{HWY+26}-Low & \BEST{7.68} & 1.84 & 4.76 & 5.07 & \BEST{9.62} \\
+      & \cite{HWY+26}-Low & \BEST{8.06} & 1.84 & 4.76 & 5.07 & \BEST{9.62} \\
       & \textbf{Ours} & \SECOND{11.91} & \BEST{0.87} & \BEST{2.07} & \BEST{2.73} & \SECOND{10.13} \\
     \midrule
     \multirow{8}{*}{$2^{18}$}
@@ -1297,7 +1297,7 @@ As \Cref{tab:sspmt-comparison} shows, the protocol of \cite{WCS+26} sends far mo
       & \cite{JSZG24} & 605.79 & \SECOND{5.47} & 37.27 & 68.42 & 501.62 \\
       & \cite{WCS+26} & 991.60 & 11.24 & 41.29 & 104.03 & 818.09 \\
       & \cite{HWY+26}-Fast & 99.66 & 7.87 & 12.65 & 15.83 & 75.24 \\
-      & \cite{HWY+26}-Low & \BEST{29.24} & 5.75 & \SECOND{10.33} & \SECOND{11.36} & \SECOND{29.82} \\
+      & \cite{HWY+26}-Low & \BEST{30.66} & 5.75 & \SECOND{10.33} & \SECOND{11.36} & \SECOND{29.82} \\
       & \textbf{Ours} & \SECOND{37.77} & \BEST{2.73} & \BEST{4.10} & \BEST{6.06} & \BEST{29.29} \\
     \midrule
     \multirow{8}{*}{$2^{20}$}
@@ -1308,7 +1308,7 @@ As \Cref{tab:sspmt-comparison} shows, the protocol of \cite{WCS+26} sends far mo
       & \cite{JSZG24} & 2548.53 & 24.55 & 84.10 & 264.74 & 2203.63 \\
       & \cite{WCS+26} & 3961.71 & 45.11 & 152.43 & 400.96 & 3254.43 \\
       & \cite{HWY+26}-Fast & 398.00 & 31.80 & 41.03 & 54.91 & 301.32 \\
-      & \cite{HWY+26}-Low & \BEST{117.27} & \SECOND{22.36} & \SECOND{29.26} & \SECOND{34.79} & \SECOND{115.80} \\
+      & \cite{HWY+26}-Low & \BEST{122.96} & \SECOND{22.36} & \SECOND{29.26} & \SECOND{34.79} & \SECOND{115.80} \\
       & \textbf{Ours} & \SECOND{141.00} & \BEST{10.83} & \BEST{12.98} & \BEST{19.53} & \BEST{106.06} \\
     \midrule
     \multirow{8}{*}{$2^{22}$}
@@ -1319,7 +1319,7 @@ As \Cref{tab:sspmt-comparison} shows, the protocol of \cite{WCS+26} sends far mo
       & \cite{JSZG24} & 10700.40 & 119.81 & 330.36 & 942.31 & 5453.89 \\
       & \cite{WCS+26} & 15841.91 & 179.52 & 599.79 & 1594.22 & 13213.29 \\
       & \cite{HWY+26}-Fast & -- & -- & -- & -- & -- \\
-      & \cite{HWY+26}-Low & \BEST{476.63} & \SECOND{91.56} & \SECOND{107.83} & \SECOND{131.13} & \SECOND{454.45} \\
+      & \cite{HWY+26}-Low & \BEST{499.78} & \SECOND{91.56} & \SECOND{107.83} & \SECOND{131.13} & \SECOND{454.45} \\
       & \textbf{Ours} & \SECOND{599.14} & \BEST{47.32} & \BEST{54.99} & \BEST{82.63} & \BEST{452.74} \\
     \bottomrule
   \end{tabular}%
@@ -1334,12 +1334,12 @@ As \Cref{tab:sspmt-comparison} shows, the protocol of \cite{WCS+26} sends far mo
 \end{table}
 
 \paragrap{Comparison of PSU} 
-\Cref{tab:psu-comparison} compares our protocol with recent PSU constructions, including DEL-leaky protocols~\cite{CZZ+24,PT26} and DEL-free protocols~\cite{JSZG24,TBZ+25,WCS+26}.
+\Cref{tab:psu-comparison} compares our protocol with recent PSU constructions, including DEL-leaky protocols~\cite{CZZ+24,PT26} and DEL-free protocols~\cite{JSZG24,TBZ+25,WCS+26}. We do not measure the DEL-leaky PSU of \cite{CSSW24}, because with present-day components its construction is essentially the same as that of \cite{HWY+26}-Low, as \Cref{fig:cpsi-variants} shows.
 
-Although \cite{PT26} suffers from DEL, it is noteworthy because it achieves by far the lowest raw runtime in all LAN experiments. However, it has a downside in performance: $O(\log n)$ rounds and heavy communication. Since our protocol (and \cite{CZZ+24}) is constant-round with relatively light communication, ours or \cite{CZZ+24} becomes faster once the bandwidth drops to around $100$ Mbps. 
-Furthermore, \cite{PT26} has two further downsides that the tables do not show.\footnote{This stems from its completely different approach than the PMT paradigm that most works (including ours) follow.} First, its cost is directly proportional to the input item length, whereas the PMT-based protocols depend far less on it: for PSU on $256$-bit items (e.g. SHA outputs) with $n = 2^{20}$, \cite{PT26} requires $1338$ MB, whereas ours only requires $277$ MB. Second, its output is inherently two-sided: both parties learn the result simultaneously, whereas the PMT-based protocols can reveal it selectively to one party. %We think both drawbacks can adversely affect practical use cases, which offsets the computational strength of \cite{PT26}.
+Although \cite{PT26} suffers from DEL, it is noteworthy because it achieves by far the lowest raw runtime in all LAN experiments. However, it has a downside in performance: $O(\log n)$ rounds and heavy communication. Since our protocol (and \cite{CZZ+24}) is constant-round with relatively light communication, ours becomes faster at $1$ Gbps and \cite{CZZ+24} at $10$ Mbps. 
+Furthermore, \cite{PT26} has two further downsides that the tables do not show.\footnote{This stems from its completely different approach than the PMT paradigm that most works (including ours) follow.} First, its communication depends strongly on the input item length, whereas the PMT-based protocols depend far less on it. Second, its output is inherently two-sided: both parties learn the result simultaneously, whereas the PMT-based protocols can reveal it selectively to one party. %We think both drawbacks can adversely affect practical use cases, which offsets the computational strength of \cite{PT26}.
 
-Among the previous DEL-free protocols, the ePSU of \cite{HWY+26}-Low has the lowest communication at all four set sizes and the lowest LAN runtime for $n\ge 2^{20}$. Our protocol is the fastest in every measured setting except $n=2^{16}$ at 10\,Mbps, where \cite{HWY+26}-Low is faster. Compared with \cite{HWY+26}-Low, its LAN speedup ranges from $1.93\times$ to $2.11\times$, and it sends $1.20\times$ to $1.55\times$ as many bytes. Compared with \cite{JSZG24}, its LAN speedup ranges from $1.84\times$ to $2.53\times$, and \cite{JSZG24} sends $12.1\times$ to $18.1\times$ as many bytes.
+Among the previous DEL-free protocols, the ePSU of \cite{HWY+26}-Low has the lowest communication at all four set sizes and the lowest LAN runtime for $n\ge 2^{20}$. Our protocol is the fastest in every measured setting except at 10\,Mbps, where it is comparable to \cite{HWY+26}-Low. Compared with \cite{HWY+26}-Low, its LAN speedup ranges from $1.93\times$ to $2.11\times$, and it sends $1.15\times$ to $1.48\times$ as many bytes. Compared with \cite{JSZG24}, its LAN speedup ranges from $1.84\times$ to $2.53\times$, and \cite{JSZG24} sends $12.1\times$ to $18.1\times$ as many bytes.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
@@ -1385,7 +1385,7 @@ Among the previous DEL-free protocols, the ePSU of \cite{HWY+26}-Low has the low
           & 0.15
           & 37.79 \\
 
-          & $\mathsf{RSB\mbox{-}OKVS.HomDecode}^{\dagger}$
+          & $\mathsf{RSB\mbox{-}OKVS.HomDecode}$
           & 2.43
           & 38.55 \\
 
@@ -1413,9 +1413,7 @@ Among the previous DEL-free protocols, the ePSU of \cite{HWY+26}-Low has the low
 \FloatBarrier
 
 \section{Conclusion}
-We clarified the ssPMT definitions in the PSO literature and identified circuit-PSI, which we call the relaxed ssPMT, as their basic form. We then presented a relaxed ssPMT protocol that decodes the RSB-OKVS homomorphically under RLWE-based encryption. To the best of our knowledge, it is the first ssPMT outside the circuit-PSI framework that is faster than circuit-PSI in the balanced set size setting.
-
-Aside from the technical contents, we would like to remark that the most efficient recent ssPMT consists of circuit-PSI followed by a P\&S. However, the recent works do not clearly mention this relation and do not report a comparison with circuit-PSI. We measured circuit-PSI with present-day components as a baseline, and our relaxed ssPMT improves on it as well.
+We presented a protocol for the relaxed ssPMT, the base functionality for PSOs, that decodes the RSB-OKVS homomorphically under RLWE-based encryption. The RSB matrix spaces the band entries so that the sender decodes with slot-wise multiplications and a constant number of rotations. The sequencing then packs the decoded values of the sender into $O(n/N+\lambda_{\rm seq}+\log N)$ ciphertexts, with a proved bound on its failure probability. To the best of our knowledge, our protocol is the first ssPMT outside the circuit-PSI framework that is faster than circuit-PSI in the balanced set size setting, except on very slow networks (10\,Mbps). From this relaxed ssPMT, we also obtained a PSU protocol with one P\&S, and PSI-Cardinality, PSI-Sum, and PSI-Threshold without any permutation.
 
 We leave as future work whether our relaxed ssPMT applies to further applications of the ssPMT and circuit-PSI, such as the multi-party PSU~\cite{LG23,DZBC25} and the operations on the payloads of both parties, such as the inner product~\cite{PSTY19,RS21}.
 
@@ -1524,34 +1522,36 @@ For further details, see~\cite{CSSW24}.
 
 \begin{table}[htbp]
   \centering
-  \caption{Costs that PSI-Cardinality, PSI-Sum, and PSI-Threshold add to our relaxed ssPMT.}
+  \caption{Costs of PSI-Cardinality, PSI-Sum, and PSI-Threshold from our relaxed ssPMT. Each cell shows the total cost / the added cost, where the total is the cost of our relaxed ssPMT in \Cref{tab:sspmt-comparison} plus the added cost.}
   \label{tab:pso-comparison}
   \footnotesize
   \setlength{\tabcolsep}{4pt}
   \renewcommand{\arraystretch}{1.1}
+  \resizebox{\columnwidth}{!}{%
   \begin{tabular}{cc c cccc}
     \toprule
     \multirow{2}{*}{\makecell{Set\\Size}} & \multirow{2}{*}{Operation} & \multirow{2}{*}{\makecell{Comm.\\(MB)}} & \multicolumn{4}{c}{Runtime (s)} \\
     \cmidrule(lr){4-7}
     & & & 10Gbps & 1Gbps & 100Mbps & 10Mbps \\
     \midrule
-    \multirow{3}{*}{$2^{16}$} & PSI-Card & 0.48 & 0.01 & 0.33 & 0.37 & 0.73 \\
-     & PSI-Sum & 0.48 & 0.01 & 0.34 & 0.37 & 0.73 \\
-     & PSI-Threshold & 0.64 & 0.02 & 0.82 & 0.85 & 1.38 \\
+    \multirow{3}{*}{$2^{16}$} & PSI-Card & 10.72 / 0.48 & 0.60 / 0.01 & 2.54 / 0.33 & 2.99 / 0.37 & 10.09 / 0.73 \\
+     & PSI-Sum & 10.72 / 0.48 & 0.60 / 0.01 & 2.55 / 0.34 & 2.99 / 0.37 & 10.09 / 0.73 \\
+     & PSI-Threshold & 10.88 / 0.64 & 0.61 / 0.02 & 3.03 / 0.82 & 3.47 / 0.85 & 10.74 / 1.38 \\
     \midrule
-    \multirow{3}{*}{$2^{18}$} & PSI-Card & 1.44 & 0.04 & 0.37 & 0.47 & 1.61 \\
-     & PSI-Sum & 1.44 & 0.04 & 0.37 & 0.47 & 1.61 \\
-     & PSI-Threshold & 1.59 & 0.05 & 0.85 & 0.95 & 2.14 \\
+    \multirow{3}{*}{$2^{18}$} & PSI-Card & 33.04 / 1.44 & 2.05 / 0.04 & 4.59 / 0.37 & 6.23 / 0.47 & 28.69 / 1.61 \\
+     & PSI-Sum & 33.04 / 1.44 & 2.05 / 0.04 & 4.59 / 0.37 & 6.23 / 0.47 & 28.69 / 1.61 \\
+     & PSI-Threshold & 33.19 / 1.59 & 2.06 / 0.05 & 5.07 / 0.85 & 6.71 / 0.95 & 29.22 / 2.14 \\
     \midrule
-    \multirow{3}{*}{$2^{20}$} & PSI-Card & 5.06 & 0.14 & 0.64 & 0.95 & 4.75 \\
-     & PSI-Sum & 5.06 & 0.14 & 0.64 & 0.96 & 4.75 \\
-     & PSI-Threshold & 5.22 & 0.16 & 1.13 & 1.45 & 5.34 \\
+    \multirow{3}{*}{$2^{20}$} & PSI-Card & 121.78 / 5.06 & 8.21 / 0.14 & 11.61 / 0.64 & 17.45 / 0.95 & 101.63 / 4.75 \\
+     & PSI-Sum & 121.78 / 5.06 & 8.21 / 0.14 & 11.61 / 0.64 & 17.46 / 0.96 & 101.63 / 4.75 \\
+     & PSI-Threshold & 121.94 / 5.22 & 8.23 / 0.16 & 12.10 / 1.13 & 17.95 / 1.45 & 102.22 / 5.34 \\
     \midrule
-    \multirow{3}{*}{$2^{22}$} & PSI-Card & 19.37 & 0.58 & 1.45 & 2.57 & 17.09 \\
-     & PSI-Sum & 19.36 & 0.58 & 1.44 & 2.54 & 17.09 \\
-     & PSI-Threshold & 19.53 & 0.57 & 1.93 & 3.04 & 17.62 \\
+    \multirow{3}{*}{$2^{22}$} & PSI-Card & 519.96 / 19.37 & 35.83 / 0.58 & 44.86 / 1.45 & 67.70 / 2.57 & 413.71 / 17.09 \\
+     & PSI-Sum & 519.95 / 19.36 & 35.83 / 0.58 & 44.85 / 1.44 & 67.67 / 2.54 & 413.71 / 17.09 \\
+     & PSI-Threshold & 520.12 / 19.53 & 35.82 / 0.57 & 45.34 / 1.93 & 68.17 / 3.04 & 414.24 / 17.62 \\
     \bottomrule
-  \end{tabular}
+  \end{tabular}%
+  }
 \end{table}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -1623,7 +1623,7 @@ $\varepsilon$ & Fit line & $w$ for $\lambda = 40$ \\
  0.8 & $1.3341w - 15.3561$ & 42 \\
  0.9 & $1.5228w - 16.6124$ & 38 \\
  1.0 & $1.7285w - 17.4118$ & 34 \\
- 1.1 & $1.9032w - 19.0024$ & 31 \\
+ 1.1 & $1.9032w - 19.0024$ & 32 \\
  1.2 & $1.9764w - 19.0728$ & 30 \\
  1.3 & $1.9884w - 18.2284$ & 30 \\
  1.4 & $2.1426w - 16.9244$ & 27 \\
@@ -1973,7 +1973,7 @@ operation. The implementation first evaluates at modulus $q$, switches
 to the return modulus $q'$, and then adds a fresh encryption of the
 plaintext mask with independent noise flooding at $q'$.
 In this appendix, $p$ denotes the scalar plaintext modulus; for the
-CRT implementation it is the product $P$. Here, the CRT implementation is the one for $n=2^{22}$. SEAL restricts the plaintext modulus to $60$ bits, so we implement the $62$-bit plaintext modulus as the product $P$ of two $31$-bit primes.
+CRT implementation it is the product $P$. Here, the CRT implementation is the one for $n=2^{22}$. SEAL restricts the plaintext modulus to $60$ bits, so we patch SEAL to support the $62$-bit plaintext modulus $P$, which is the product of two $32$-bit primes.
 
 \paragrap{Fresh noise}
 All bounds concern coefficients in $R=\mathbb Z[X]/(X^N+1)$.
@@ -2133,20 +2133,7 @@ noise relation uses their product, and $q_{\rm sp}$ has $38$ bits
 for $n\le2^{20}$ and $20$ bits for $n=2^{22}$.
 
 \paragrap{Noise flooding and circuit privacy}
-Let $V$ denote the receiver's state and $E$ the complete residual
-error vector before flooding. For uniform flooding $Z$ independent of
-$(V,E)$, the smudging argument gives
-\[
- \Delta\bigl((V,E+Z),(V,Z)\bigr)
-%  \le \frac{NL'\beta_{\rm nf}}{2F}.
- \le \frac{NT\beta_{\rm nf}}{2F}.
-\]
-This follows by bounding the distance for a fixed shift by
-$\|E\|_1/(2F)$ and averaging over $(V,E)$.
-The theorem retains the circuit-privacy assumption for the complete
-return procedure, including rerandomization and this statistical
-smudging loss. The deployed parameters satisfy the sufficient decryption-correctness conditions in
-\eqref{eq:sspmt-support-before}--\eqref{eq:sspmt-support-after}.
+Following the smudging argument of~\cite{AJLA+12}, the flooding exponent $\ell_{\rm flood}$ is set $\lambda=40$ bits above the estimate $\lceil\log_2B_{\rm ref}\rceil$ of the noise before flooding.
 Circuit privacy of the complete return procedure is assumed in \Cref{thm:semi-honest-sspmt}.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
