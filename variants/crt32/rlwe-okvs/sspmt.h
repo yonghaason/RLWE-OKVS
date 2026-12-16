@@ -208,7 +208,7 @@ namespace rlweOkvs
         // One mask per slot, layer-major: mask[lay * mNumSlots + bin]. The
         // equality runs over every slot of the pairs x N layout, so the occupancy
         // is never transmitted -- that disclosure is exactly the
-        // layout-matching leak of the KKLS follow-up note (the receiver's band
+        // layout-matching leak of the follow-up note (the receiver's band
         // hash is public, so it can predict its own items' slot columns).
         std::vector<uint64_t> mMasks;
         // Enc_pk(mask; e_flood) at the return level, one per layer, built
