@@ -94,7 +94,7 @@
 \theoremstyle{remark}
 \newtheorem{remark}{Remark}
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\def\draft{0}
+\def\draft{1}
 \ifnum\draft=1
 \newcommand{\kwag}[1]{\textcolor{blue}{ $\langle \! \langle$ Kwag: ``#1" $\rangle \! \rangle$}}
 \newcommand{\son}[1]{\textcolor{magenta}{ $\langle \! \langle$ Son: ``#1" $\rangle \! \rangle$}}
@@ -122,7 +122,7 @@
 
 \newcommand{\red}[1]{{\color{red}#1}}
 \newcommand{\blue}[1]{{\color{blue}#1}}
-\newcommand{\magenta}[1]{{\color{magenta}#1}}
+\DeclareRobustCommand{\magenta}[1]{{\color{magenta}#1}}
 
 
 %%
@@ -715,6 +715,15 @@ All prior OKVS-related matrix proposals~\cite{PRTY20,GPR+21,RR22,BPSY23} come wi
 Our new variant \emph{random spaced band} (RSB) matrix is therefore defined as a fixed column permutation of an RB matrix~\cite{BPSY23},
 where the permutation facilitates diagonal packing for RLWE-based homomorphic evaluation while preserving the rank, decoding correctness, and encoding efficiency of the underlying RB-OKVS.
 
+\blue{In our SIMD-aware homomorphic decoding, even binary bands
+require plaintext--ciphertext multiplications.
+For the underlying RB matrix, we thus extend the range of
+$\mathsf{H}_2$ from $\{0,1\}^w$ to $\Z_p^w$ to allow for
+narrower bands (see \Cref{sec:OKVS experiment}).
+We model $\mathsf{H}_1$ and $\mathsf{H}_2$ as independent uniform random functions.}
+
+\kwag{$\mathsf{H}_2$가 $\Z_p^w$로 바뀌었다는 명시적인 언급이 없어서 Appendix G의 증명 과정에서 독립 균등한 $Z_p^w$를 가정하는 부분이 문제라고 지적하여 추가했습니다!}
+
 \paragrap{Definition of RSB matrix family}
 For a given spacing size $H$ and $b := m/H$, $H$-spacing idea distributes consecutive band entries
 across blocks of $H$ columns, starting with the following column remapping:
@@ -754,7 +763,7 @@ RSB matrix generation and OKVS encoding can reuse the existing methods for RB ma
 \begin{algorithmic}[1]
 \Input Keys $(k_i)_{i\in[n]}$ and spacing $H$
 \Output RSB matrix $\mat M$ and starting columns $(c_i)_{i\in[n]}$ of its rows
-\State Generate the unpermuted RB matrix $\Mrb$ for $(k_i)_{i\in[n]}$, with band starts $a_i=\mathsf H_1(k_i)-1$
+\State Generate the unpermuted RB matrix $\Mrb$ for $(k_i)_{i\in[n]}$, with band starts \blue{$a_i=\mathsf H_1(k_i)$ and coefficient vectors $\mathsf H_2(k_i)\in\Z_p^w$}
 \State \Return $\mat M=\Mrb\mat C_H$ and $(c_i)_{i\in[n]}$ with $c_i=\pi_H(a_i)$
 \end{algorithmic}}
 \end{algorithm}
@@ -1469,7 +1478,9 @@ Note that \cite{LG23} and the ssPMT-fast of \cite{HWY+26} test one element at a 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % \section{\texorpdfstring{\magenta{Private Set Operations from the Relaxed ssPMT}}{Private Set Operations from the Relaxed ssPMT}}\label{sec:pso-ops}
+% \section{Private Set Operations from Circuit-PSI}
 \section{\texorpdfstring{PSOs from the Relaxed ssPMT}{PSOs from the Relaxed ssPMT}}\label{sec:pso-ops}
+% \kwag{5.3 서브섹션 or 6장으로 빼기 고민}
 
 The relaxed ssPMT suffices for PSI-Cardinality, PSI-Sum, and PSI-Threshold, and only PSU requires an additional P\&S. \Cref{fig:protocol-building-blocks} shows how each operation is obtained from it, and how \cite{WCS+26} and \cite{HWY+26} arrange the same steps.
 Let \(\vec b_X\) and \(\vec b_Y\) denote the output shares of $\mathcal{F}_{\mathsf{rssPMT}}$, which satisfy \(\vec b_X\oplus\vec b_Y=\vec b\in\{0,1\}^{\ell_b}\), and let \(\phi\) denote the placement map known to the sender. Recall that $b_k=0$ for every position $k\notin\phi([n_x])$.
@@ -1493,7 +1504,9 @@ The sender sets $w_k=1$ for every $k$, so that $z=|X\cap Y|$. The sender sends $
 Assume that the sender holds a payload $d_i\in\Z_{2^\ell}$ for each $x_i\in X$. The sender sets $w_{\phi(i)}=d_i$ and $w_k=0$ for $k\notin\phi([n_x])$, so that $z=\sum_{x_i\in X\cap Y}d_i$. The sender sends $z_\sender$ to the receiver, and the receiver outputs $z_\sender+z_\receiver$.
 
 \paragrap{PSI-Threshold}
-The sender sets $w_k=1$ for every $k$. The parties keep the shares $z_\sender$ and $z_\receiver$ and evaluate a comparison circuit on them with a generic two-party computation, which reveals only $\mathbf{1}(|X\cap Y|>t)$ to the receiver.
+The sender sets $w_k=1$ for every $k$. The parties keep the shares $z_\sender$ and $z_\receiver$ and evaluate a comparison circuit on them with a generic two-party computation, which reveals only $\mathbf{1}(|X\cap Y|\mathrel{\blue{\geq}} t)$ to the receiver.
+
+\kwag{구현과 테스트에 맞춰 $>t$를 $\geq t$로 수정함.}
 
 \begin{remark}[{Permutation in the PSI-Cardinality of \cite{WCS+26}}]
 The PSI-Cardinality of \cite[Fig.~12]{WCS+26} sends the two possible values of the membership bit as the OT messages. The receiver thereby learns every membership bit, and this design requires the secret permutation of the pbssPMT. In contrast, the weighted sum with $w_k=1$ reveals only the sum and therefore requires no P\&S.
