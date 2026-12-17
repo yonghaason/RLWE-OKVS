@@ -47,6 +47,8 @@ struct ExactNoise {
     uint64_t maximum = 0;
     long double squareSum = 0;
     uint64_t coefficients = 0;
+    unsigned __int128 maximumPhase = 0;
+    unsigned __int128 phaseQ = 0;
 };
 
 // Exact BGV error in the centered-message convention. For ciphertexts with
@@ -81,6 +83,7 @@ ExactNoise exactNoise(const seal::Ciphertext& ciphertext,
         seal::util::inverse_ntt_negacyclic_harvey(target, data->small_ntt_tables()[j]);
     }
     ExactNoise result;
+    result.phaseQ = Q;
     for (size_t i = 0; i < N; ++i) {
         const uint64_t difference = seal::util::sub_uint_mod(
             phase[N + i], phase[i] % q1, moduli[1]);
@@ -88,6 +91,8 @@ ExactNoise exactNoise(const seal::Ciphertext& ciphertext,
         const unsigned __int128 unsignedPhase = phase[i] + static_cast<unsigned __int128>(q0) * multiple;
         const __int128 centeredPhase = unsignedPhase > Q / 2
             ? -static_cast<__int128>(Q - unsignedPhase) : static_cast<__int128>(unsignedPhase);
+        result.maximumPhase = std::max(result.maximumPhase, centeredPhase < 0
+            ? static_cast<unsigned __int128>(-centeredPhase) : static_cast<unsigned __int128>(centeredPhase));
         __int128 residue = centeredPhase % static_cast<__int128>(t);
         if (residue < 0) residue += t;
         const uint64_t expectedCoefficient = i < expected.coeff_count() ? expected[i] : 0;
@@ -111,12 +116,71 @@ ExactNoise exactNoise(const seal::Ciphertext& ciphertext,
     return result;
 }
 
+// BGV error of a ciphertext at any level, for an error below half of the
+// first prime. Modulo every prime q_j the error equals (phase - m) / t for
+// the centered message m. The value recovered from the first prime must
+// satisfy this relation modulo every other prime; a larger error or a wrong
+// plaintext fails that check.
+ExactNoise smallNoise(const seal::Ciphertext& ciphertext,
+                      const seal::SecretKey& secret,
+                      const seal::SEALContext& context,
+                      const seal::Plaintext& expected, uint64_t t) {
+    const auto data = context.get_context_data(ciphertext.parms_id());
+    const auto& moduli = data->parms().coeff_modulus();
+    const size_t N = data->parms().poly_modulus_degree(), L = moduli.size();
+    requireNoise(L >= 2 && ciphertext.size() == 2 && ciphertext.is_ntt_form(),
+                 "noise extractor requires a size-two BGV ciphertext with at least two primes");
+    requireNoise(!expected.is_ntt_form() && expected.coeff_count() <= N,
+                 "expected plaintext must be in coefficient form");
+    std::vector<uint64_t> phase(N * L), tInverse(L);
+    for (size_t j = 0; j < L; ++j) {
+        auto target = phase.data() + j * N;
+        seal::util::dyadic_product_coeffmod(ciphertext.data(1) + j * N,
+            secret.data().data() + j * N, N, moduli[j], target);
+        seal::util::add_poly_coeffmod(target, ciphertext.data(0) + j * N,
+            N, moduli[j], target);
+        seal::util::inverse_ntt_negacyclic_harvey(target, data->small_ntt_tables()[j]);
+        requireNoise(seal::util::try_invert_uint_mod(t % moduli[j].value(), moduli[j], tInverse[j]),
+                     "plaintext modulus is not invertible modulo a ciphertext prime");
+    }
+    ExactNoise result;
+    for (size_t i = 0; i < N; ++i) {
+        const uint64_t message = i < expected.coeff_count() ? expected[i] : 0;
+        const uint64_t corrected = static_cast<uint64_t>(
+            static_cast<unsigned __int128>(message) * ciphertext.correction_factor() % t);
+        const bool negative = corrected > t / 2;  // centered message is corrected - t
+        __int128 error = 0;
+        for (size_t j = 0; j < L; ++j) {
+            const auto& q = moduli[j];
+            uint64_t messageResidue = corrected % q.value();
+            if (negative) messageResidue = seal::util::sub_uint_mod(messageResidue, t % q.value(), q);
+            const uint64_t value = seal::util::multiply_uint_mod(
+                seal::util::sub_uint_mod(phase[j * N + i], messageResidue, q), tInverse[j], q);
+            if (j == 0) {
+                error = value > q.value() / 2 ? -static_cast<__int128>(q.value() - value)
+                                              : static_cast<__int128>(value);
+            } else {
+                __int128 residue = error % static_cast<__int128>(q.value());
+                if (residue < 0) residue += q.value();
+                requireNoise(static_cast<uint64_t>(residue) == value,
+                             "BGV error exceeds half of the first prime or the plaintext is wrong");
+            }
+        }
+        const uint64_t absolute = static_cast<uint64_t>(error < 0 ? -error : error);
+        result.maximum = std::max(result.maximum, absolute);
+        result.squareSum += static_cast<long double>(absolute) * absolute;
+        ++result.coefficients;
+    }
+    return result;
+}
+
 struct TrialResult {
     uint64_t preMax = 0, maskMax = 0, postMax = 0, checkedSlots = 0;
     uint64_t mainPreMax = 0, ovfPreMax = 0;
     uint32_t ovfMaxRotations = 0;
     int preBudget = std::numeric_limits<int>::max();
     int postBudget = std::numeric_limits<int>::max();
+    unsigned __int128 postMaximumPhase = 0, phaseQ = 0;
 };
 }
 
@@ -238,7 +302,8 @@ struct NoiseProfileTestAccess {
         for (const auto& terms : sender.mDecodeTerms) {
             std::fill(contributions.begin(), contributions.end(), 0);
             for (const auto& term : terms)
-                contributions[term.inputPair] += uint32_t(bool(term.direct)) + uint32_t(bool(term.cross));
+                contributions[term.inputPair] += uint32_t(term.direct || term.directRaw) +
+                                                 uint32_t(term.cross || term.crossRaw);
             uint64_t effective = 0, distinct = 0;
             for (const auto count : contributions) {
                 maxInputContributions = std::max<uint64_t>(maxInputContributions, count);
@@ -248,12 +313,26 @@ struct NoiseProfileTestAccess {
             maxEffectiveDiagonals = std::max(maxEffectiveDiagonals, effective);
             maxDistinctInputs = std::max(maxDistinctInputs, distinct);
         }
-        std::vector<seal::Ciphertext> outputs;
+        // The computation noise is measured at the level where the sender
+        // floods. When that level is above the return level, a diagnostic
+        // pass stops the decode there; the pass that follows is the
+        // unmodified one and yields the returned ciphertexts.
+        std::vector<seal::Ciphertext> outputs, floodLevelOutputs;
+        const bool floodAboveReturn = sender.mFloodParms != sender.mReturnParms;
+        if (floodAboveReturn) {
+            const auto returnParms = sender.mReturnParms;
+            sender.mReturnParms = sender.mFloodParms;
+            sender.encrypted_decode(inputs, floodLevelOutputs, 0, sender.mNumLayers);
+            sender.mReturnParms = returnParms;
+            sender.mRowRotations = sender.mColumnSwaps = 0;
+            sender.mDirectMults = sender.mCrossMults = 0;
+        }
         sender.encrypted_decode(inputs, outputs, 0, sender.mNumLayers);
         requireNoise(outputs.size() == sender.mLayerBudget, "wrong public ciphertext count");
 
         TrialResult result;
-        std::vector<uint64_t> decoded;
+        std::vector<uint64_t> decoded, packedCoeffs;
+        std::string packedOutput;
         seal::Plaintext expectedPlain;
         for (uint32_t layer = 0; layer < sender.mNumLayers; ++layer) {
             for (uint32_t slot = 0; slot < sender.mNumSlots; ++slot) {
@@ -262,9 +341,9 @@ struct NoiseProfileTestAccess {
             }
             sender.mBatchEncoder->encode(slots, expectedPlain);
             if (!sender.mLayerIsPadding[layer]) {
-                auto computation = outputs[layer];
+                auto computation = floodAboveReturn ? floodLevelOutputs[layer] : outputs[layer];
                 sender.mEvaluator->sub_inplace(computation, sender.mFloodedMasks[layer]);
-                const auto measured = exactNoise(computation, secret, *sender.mContext, expectedPlain);
+                const auto measured = smallNoise(computation, secret, *sender.mContext, expectedPlain, t);
                 result.preMax = std::max(result.preMax, measured.maximum);
                 const bool isOverflow = sender.mOverflowLayers &&
                     layer >= sender.mNumLayers - sender.mOverflowLayers;
@@ -284,27 +363,46 @@ struct NoiseProfileTestAccess {
             const auto post = exactNoise(outputs[layer], secret, *sender.mContext, expectedPlain);
             result.postMax = std::max(result.postMax, post.maximum);
             result.postBudget = std::min(result.postBudget, decryptor.invariant_noise_budget(outputs[layer]));
+            result.postMaximumPhase = std::max(result.postMaximumPhase, post.maximumPhase);
+            result.phaseQ = post.phaseQ;
             decryptor.decrypt(outputs[layer], plaintext);
             sender.mBatchEncoder->decode(plaintext, decoded);
             requireNoise(decoded == slots, "decrypted physical slots disagree with full-field oracle");
+            // The transmitted form: rescaled to 72 bits and decrypted by the
+            // receiver's codec.
+            packedOutput.clear();
+            sender.mReturnCodec.pack(outputs[layer], packedOutput);
+            sender.mReturnCodec.decrypt(packedOutput.data(), secret.data().data(), packedCoeffs);
+            plaintext.parms_id() = seal::parms_id_zero;
+            plaintext.resize(sender.mNumSlots);
+            std::copy_n(packedCoeffs.data(), sender.mNumSlots, plaintext.data());
+            sender.mBatchEncoder->decode(plaintext, decoded);
+            requireNoise(decoded == slots, "packed output disagrees with full-field oracle");
             result.checkedSlots += slots.size();
 
             // Sample the actual public encrypt_zero operation separately,
             // without adding flooding. These fresh mask noises are calibration
             // samples, not the masks subtracted from the production outputs.
             seal::Ciphertext maskSample;
-            sender.mEncryptor->encrypt_zero(sender.mReturnParms, maskSample);
-            maskSample.correction_factor() = sender.mReturnCorrectionFactor;
+            sender.mEncryptor->encrypt_zero(sender.mFloodParms, maskSample);
+            maskSample.correction_factor() = sender.mFloodCorrectionFactor;
             seal::Plaintext zero;
-            const auto mask = exactNoise(maskSample, secret, *sender.mContext, zero);
+            const auto mask = smallNoise(maskSample, secret, *sender.mContext, zero, t);
             result.maskMax = std::max(result.maskMax, mask.maximum);
         }
-        requireNoise(result.preBudget > 0 && result.postBudget > 0, "noise budget exhausted");
+        // The flooded outputs use the return modulus up to less than one bit,
+        // so the integer budget of the library can be zero with positive
+        // fractional headroom. The exact criterion is the centered phase
+        // below Q/2, together with the residue and slot checks above.
+        requireNoise(result.preBudget > 0 && 2 * result.postMaximumPhase < result.phaseQ,
+                     "noise diagnostic or exact phase check failed");
         const auto ret = sender.mContext->get_context_data(sender.mReturnParms);
         const auto fresh = sender.mContext->first_context_data();
-        // Every data prime beyond the return primes is removed before flooding.
+        // Every data prime beyond the flooding level is removed before flooding.
+        const size_t floodModuli = sender.mContext->get_context_data(sender.mFloodParms)
+            ->parms().coeff_modulus().size();
         long double ratio = 1.0L;
-        for (size_t i = params.heReturnModuli; i < fresh->parms().coeff_modulus().size(); ++i)
+        for (size_t i = floodModuli; i < fresh->parms().coeff_modulus().size(); ++i)
             ratio /= fresh->parms().coeff_modulus()[i].value();
         const long double tail = std::sqrt(2.0L * ((42.0L * std::log(2.0L)) +
             std::log(static_cast<long double>(sender.mNumSlots) * sender.mNumLayers)));
@@ -326,9 +424,9 @@ struct NoiseProfileTestAccess {
             << " ovf_max_rotations=" << result.ovfMaxRotations
             << " mask_max_abs_e=" << result.maskMax << " post_max_abs_e=" << result.postMax
             << " pre_min_budget=" << result.preBudget << " post_min_budget=" << result.postBudget
+            << " post_phase_margin=" << static_cast<long double>(result.phaseQ) / (2 * static_cast<long double>(result.postMaximumPhase))
             << " paper_B=" << paperB << " cbd_B=" << cbdB
-            << " paper_flood_bits=" << 40 + static_cast<unsigned>(std::ceil(std::log2(paperB)))
-            << " cbd_flood_bits=" << 40 + static_cast<unsigned>(std::ceil(std::log2(cbdB)))
+            << " flood_moduli=" << floodModuli
             << " exact_slots=" << result.checkedSlots << " exact=pass"
             << " input_seed=" << blockText(inputSeed) << " sender_seed=" << blockText(senderSeed)
             << " row_seed=" << blockText(rowSeed) << " key_fingerprint=" << blockText(keyFingerprint)
@@ -357,7 +455,7 @@ void noise_profile_test(const oc::CLP& cmd) {
     params.initialize(n);
     params.span_blocks = cmd.getOr<uint32_t>("seq_span", params.span_blocks);
     params.floodBits = cmd.getOr<uint32_t>("flood_bits", params.floodBits);
-    requireNoise(params.floodBits <= 62, "flood bits exceed supported sampler range");
+    requireNoise(params.floodBits <= 120, "flood bits exceed supported sampler range");
     const auto heNn = cmd.getOr<int>("he_nn", 13);
     requireNoise(heNn == 13 || heNn == 14, "he_nn must be 13 or 14");
     params.heNumSlots = uint32_t(1) << heNn;
@@ -370,6 +468,7 @@ void noise_profile_test(const oc::CLP& cmd) {
     requireNoise(std::isfinite(params.bandExpansion) && params.bandExpansion >= 1.0 && params.bandWidth,
                  "invalid OKVS expansion or width");
     params.heReturnModuli = cmd.getOr<uint32_t>("return_moduli", 2);
+    params.heFloodModuli = cmd.getOr<uint32_t>("flood_moduli", params.heFloodModuli);
     params.decodeMode = rlweOkvs::DecodeMode::OutputWrap;
     if (cmd.isSet("coeff_bits")) {
         std::istringstream stream(cmd.get<std::string>("coeff_bits"));
@@ -416,6 +515,8 @@ void noise_profile_test(const oc::CLP& cmd) {
               << " fresh_Q_bits=" << fresh->total_coeff_modulus_bit_count()
               << " return_Q_bits=" << returned->total_coeff_modulus_bit_count() << " tc128=pass"
               << " coeff_bits=" << coeffText(params.heCoeffModulus) << " flood_bits=" << params.floodBits
+              << " flood_moduli=" << (params.heFloodModuli ? params.heFloodModuli : params.heReturnModuli)
+              << " flood_sampler=sum_of_three_uniform"
               << " trials=" << trials << " seed_start=" << start
               << " mode=output_wrap timing=local_HE_with_diagnostics gmw=disabled network=disabled"
               << " sampler=centered_binomial_21_21 sigma_squared=10.5" << std::endl;
@@ -428,6 +529,8 @@ void noise_profile_test(const oc::CLP& cmd) {
         maximum.postMax = std::max(maximum.postMax, current.postMax);
         maximum.preBudget = std::min(maximum.preBudget, current.preBudget);
         maximum.postBudget = std::min(maximum.postBudget, current.postBudget);
+        maximum.postMaximumPhase = std::max(maximum.postMaximumPhase, current.postMaximumPhase);
+        maximum.phaseQ = current.phaseQ;
         maximum.checkedSlots += current.checkedSlots;
     }
     std::cout << "NOISE_SUMMARY n=" << n << " N=" << params.heNumSlots
@@ -436,5 +539,6 @@ void noise_profile_test(const oc::CLP& cmd) {
               << " pre_max_abs_e=" << maximum.preMax << " pre_ceil_log2_e=" << ceilLog2(maximum.preMax)
               << " mask_max_abs_e=" << maximum.maskMax << " post_max_abs_e=" << maximum.postMax
               << " pre_min_budget=" << maximum.preBudget << " post_min_budget=" << maximum.postBudget
+              << " post_phase_margin=" << static_cast<long double>(maximum.phaseQ) / (2 * static_cast<long double>(maximum.postMaximumPhase))
               << " exact_slots=" << maximum.checkedSlots << " exact=pass" << std::endl;
 }
