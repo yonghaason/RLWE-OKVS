@@ -260,7 +260,7 @@ In a secret-shared private membership test (ssPMT), a party holding a set $X$ an
 In this work, we present a new framework for ssPMT that combines OKVS with RLWE-based homomorphic encryption, and build PSO protocols on it. To the best of our knowledge, it is the first ssPMT outside the circuit-PSI framework that is faster than circuit-PSI in the balanced set size setting, except on very slow networks (10\,Mbps).
 The starting point is the OKVS-based framework of Zhang et al.~(USENIX Security~2023), whose direct adaptation to RLWE is obstructed by the batching structure of RLWE encryption. To address this, we co-design a batching-friendly variant of OKVS and a SIMD-aware homomorphic decoding procedure tailored to its structure, requiring minimal, lightweight homomorphic operations.
 
-For sets of size $2^{16}$ to $2^{22}$ on a 10\,Gbps network, our ssPMT is $2.95\times$ to $3.34\times$ faster than the cuckoo-hashing-based approach and sends $0.97\times$ to $1.35\times$ as many bytes. Compared with the low-communication ssPMT of Hao et al.~(USENIX Security~2026), it is $3.79\times$ to $4.17\times$ faster and sends $0.90\times$ to $1.26\times$ as many bytes.
+For sets of size $2^{16}$ to $2^{22}$ on a 10\,Gbps network, our ssPMT is $2.95\times$ to $3.34\times$ faster than the cuckoo-hashing-based approach and sends $0.99\times$ to $1.35\times$ as many bytes. Compared with the low-communication ssPMT of Hao et al.~(USENIX Security~2026), it is $3.79\times$ to $4.14\times$ faster and sends $0.92\times$ to $1.26\times$ as many bytes.
 \end{abstract}
 
 %%
@@ -344,7 +344,7 @@ However, replacing the encryption scheme alone does not suffice, because RLWE-ba
 
 \paragrap{Implementation and Performance}
 We implement our ssPMT and the resulting PSO protocols, and evaluate them for set sizes $2^{16}$--$2^{22}$ over networks ranging from 10~Gbps to 10~Mbps.
-On the 10~Gbps network, our ssPMT is $2.95\times$ to $3.34\times$ faster than circuit-PSI, measured as the OPPRF and the equality test in the implementation of \cite{HWY+26}, and sends $0.97\times$ to $1.35\times$ as many bytes. Compared with \cite{HWY+26}-Low, it is $3.79\times$ to $4.17\times$ faster and sends $0.90\times$ to $1.26\times$ as many bytes. Adding a permutation on top of our ssPMT gives a PSU protocol. Compared with the ePSU of \cite{HWY+26}, which sends the fewest bytes among the previous PSU protocols without leakage, our PSU is $2.75\times$ to $2.99\times$ faster on the 10~Gbps network and sends $0.97\times$ to $1.28\times$ as many bytes.
+On the 10~Gbps network, our ssPMT is $2.95\times$ to $3.34\times$ faster than circuit-PSI, measured as the OPPRF and the equality test in the implementation of \cite{HWY+26}, and sends $0.99\times$ to $1.35\times$ as many bytes. Compared with \cite{HWY+26}-Low, it is $3.79\times$ to $4.14\times$ faster and sends $0.92\times$ to $1.26\times$ as many bytes. Adding a permutation on top of our ssPMT gives a PSU protocol. Compared with the ePSU of \cite{HWY+26}, which sends the fewest bytes among the previous PSU protocols without leakage, our PSU is $2.75\times$ to $2.99\times$ faster on the 10~Gbps network and sends $0.97\times$ to $1.28\times$ as many bytes.
 
 \paragrap{Remark: On the relation to circuit-PSI}
 Apart from the technical side, we found that recent PSO works do not clearly mention their relation to circuit-PSI or the results already established on it.\footnote{The meta-review of~\cite[Appendix~C]{WCS+26} notes the same point for that work.} For example, \cite{WCS+26} build their PSO framework on an ssPMT that outputs the shares under a secret permutation, but the circuit-PSI works~\cite{PSTY19,RS21,HMS21} already show that most PSOs need no permutation.
@@ -1227,7 +1227,7 @@ We therefore regard the block-accumulate code as the appropriate choice, and we 
       & \cite{HWY+26}-Fast & 24.05 & \SECOND{1.38} & \SECOND{3.40} & 4.13 & 18.69 \\
       & \cite{HWY+26}-Low & \SECOND{6.92} & 1.78 & 4.35 & 4.58 & \SECOND{8.20} \\
       & Circuit-PSI$^{\star}$ & \BEST{6.47} & 1.50 & 3.75 & \SECOND{3.99} & \BEST{7.44} \\
-      & \textbf{Ours} & 8.74 & \BEST{0.45} & \BEST{2.00} & \BEST{2.32} & 8.24 \\
+      & \textbf{Ours} & 8.72 & \BEST{0.45} & \BEST{2.00} & \BEST{2.32} & 8.24 \\
     \midrule
     \multirow{6}{*}{$2^{18}$}
       & \cite{CZZ+24}$^{\ddagger}$ & 18.66 & 9.80 & 11.12 & 11.95 & 23.99 \\
@@ -1236,7 +1236,7 @@ We therefore regard the block-accumulate code as the appropriate choice, and we 
       & \cite{HWY+26}-Fast & 95.31 & 7.80 & 12.02 & 15.18 & 71.25 \\
       & \cite{HWY+26}-Low & \SECOND{26.32} & 5.55 & 9.62 & 10.48 & 25.22 \\
       & Circuit-PSI$^{\star}$ & \BEST{24.62} & \SECOND{4.47} & \SECOND{8.03} & \SECOND{8.94} & \BEST{23.15} \\
-      & \textbf{Ours} & 26.34 & \BEST{1.34} & \BEST{3.34} & \BEST{4.57} & \SECOND{23.23} \\
+      & \textbf{Ours} & 26.36 & \BEST{1.34} & \BEST{3.34} & \BEST{4.57} & \SECOND{23.23} \\
     \midrule
     \multirow{6}{*}{$2^{20}$}
       & \cite{CZZ+24}$^{\ddagger}$ & 74.66 & 39.20 & 42.14 & 46.59 & 99.18 \\
@@ -1245,7 +1245,7 @@ We therefore regard the block-accumulate code as the appropriate choice, and we 
       & \cite{HWY+26}-Fast & 380.86 & 31.83 & 39.83 & 52.90 & 289.00 \\
       & \cite{HWY+26}-Low & 105.83 & 21.85 & 27.85 & 32.29 & 97.99 \\
       & Circuit-PSI$^{\star}$ & \SECOND{98.63} & \SECOND{17.37} & \SECOND{22.34} & \SECOND{26.59} & \SECOND{90.09} \\
-      & \textbf{Ours} & \BEST{95.55} & \BEST{5.24} & \BEST{8.33} & \BEST{13.00} & \BEST{80.45} \\
+      & \textbf{Ours} & \BEST{97.25} & \BEST{5.37} & \BEST{8.38} & \BEST{13.20} & \BEST{81.72} \\
     \midrule
     \multirow{6}{*}{$2^{22}$}
       & \cite{CZZ+24}$^{\ddagger}$ & 298.63 & 158.97 & 168.52 & 187.18 & 404.55 \\
@@ -1254,7 +1254,7 @@ We therefore regard the block-accumulate code as the appropriate choice, and we 
       & \cite{HWY+26}-Fast & -- & -- & -- & -- & -- \\
       & \cite{HWY+26}-Low & 431.52 & 91.01 & 103.79 & 123.75 & 393.44 \\
       & Circuit-PSI$^{\star}$ & \BEST{400.13} & \SECOND{70.98} & \SECOND{82.46} & \SECOND{100.91} & \SECOND{349.98} \\
-      & \textbf{Ours} & \SECOND{410.44} & \BEST{24.04} & \BEST{32.08} & \BEST{49.96} & \BEST{326.02} \\
+      & \textbf{Ours} & \SECOND{410.45} & \BEST{24.04} & \BEST{32.08} & \BEST{49.96} & \BEST{326.02} \\
     \bottomrule
   \end{tabular}%
   }
@@ -1274,9 +1274,9 @@ As a DEL-leaky baseline, the state-of-the-art RPMT of~\cite{CZZ+24} communicates
 
 Compared with the DEL-free pbssPMT of~\cite{WCS+26}, our protocol is faster in all 16 comparisons. Across the four set sizes, its LAN speedup ranges from $6.29\times$ to $8.59\times$, and the protocol of~\cite{WCS+26} sends $28.2\times$ to $41.0\times$ as many bytes.
 However, this gap comes from its ssPEQT realization and not from its construction (see \Cref{rem:wcs-eq} below).
-Between the two ssPMTs of \cite{HWY+26}, \cite{HWY+26}-Low sends fewer bytes at every set size and is faster for $n\ge 2^{18}$. Compared with \cite{HWY+26}-Low, our relaxed ssPMT is $3.79\times$ to $4.17\times$ faster on LAN. It sends $1.26\times$ as many bytes at $n=2^{16}$ and fewer bytes for $n\ge 2^{20}$. At 10\,Mbps, our protocol is slower only at $n=2^{16}$.
+Between the two ssPMTs of \cite{HWY+26}, \cite{HWY+26}-Low sends fewer bytes at every set size and is faster for $n\ge 2^{18}$. Compared with \cite{HWY+26}-Low, our relaxed ssPMT is $3.79\times$ to $4.14\times$ faster on LAN. It sends $1.26\times$ as many bytes at $n=2^{16}$ and fewer bytes for $n\ge 2^{20}$. At 10\,Mbps, our protocol is slower only at $n=2^{16}$.
 
-Most importantly, a strong baseline already existed before the recent ssPMTs. As \Cref{fig:cpsi-variants} shows, \cite{HWY+26}-Low in fact consists of circuit-PSI with present-day components and a P\&S. We therefore also measure circuit-PSI as the OPPRF and ssPEQT stages of \cite{HWY+26}-Low, which amount to this variant without its P\&S. At $n=2^{20}$ on LAN, these two stages take $17.37$~s and send $98.63$~MB. Our relaxed ssPMT is $3.31\times$ faster and sends $3\%$ fewer bytes, so it improves on this baseline as well. At the other set sizes, it is $2.95\times$ to $3.34\times$ faster on LAN and sends $1.03\times$ to $1.35\times$ as many bytes.
+Most importantly, a strong baseline already existed before the recent ssPMTs. As \Cref{fig:cpsi-variants} shows, \cite{HWY+26}-Low in fact consists of circuit-PSI with present-day components and a P\&S. We therefore also measure circuit-PSI as the OPPRF and ssPEQT stages of \cite{HWY+26}-Low, which amount to this variant without its P\&S. At $n=2^{20}$ on LAN, these two stages take $17.37$~s and send $98.63$~MB. Our relaxed ssPMT is $3.23\times$ faster and sends $1\%$ fewer bytes, so it improves on this baseline as well. At the other set sizes, it is $2.95\times$ to $3.34\times$ faster on LAN and sends $1.03\times$ to $1.35\times$ as many bytes.
 
 
 \begin{remark}[Communication of \cite{WCS+26}]\label{rem:wcs-eq}
@@ -1310,7 +1310,7 @@ As \Cref{tab:sspmt-comparison} shows, the protocol of \cite{WCS+26} sends far mo
       & \cite{WCS+26} & 249.05 & 2.80 & 14.30 & 30.24 & 206.47 \\
       & \cite{HWY+26}-Fast & 25.19 & \SECOND{1.42} & \SECOND{3.78} & \SECOND{4.57} & 19.97 \\
       & \cite{HWY+26}-Low & \BEST{8.06} & 1.84 & 4.76 & 5.07 & \BEST{9.62} \\
-      & \textbf{Ours} & \SECOND{10.33} & \BEST{0.62} & \BEST{2.82} & \BEST{3.25} & \SECOND{10.41} \\
+      & \textbf{Ours} & \SECOND{10.32} & \BEST{0.62} & \BEST{2.82} & \BEST{3.25} & \SECOND{10.41} \\
     \midrule
     \multirow{8}{*}{$2^{18}$}
       & \cite{CZZ+24}$^{\ddagger}$ & 27.07 & 9.83 & 11.61 & 12.97 & 31.01 \\
@@ -1321,7 +1321,7 @@ As \Cref{tab:sspmt-comparison} shows, the protocol of \cite{WCS+26} sends far mo
       & \cite{WCS+26} & 991.60 & 11.24 & 41.29 & 104.03 & 818.09 \\
       & \cite{HWY+26}-Fast & 99.66 & 7.87 & 12.65 & 15.83 & 75.24 \\
       & \cite{HWY+26}-Low & \BEST{30.66} & 5.75 & \SECOND{10.33} & \SECOND{11.36} & \SECOND{29.82} \\
-      & \textbf{Ours} & \SECOND{32.21} & \BEST{1.92} & \BEST{4.84} & \BEST{6.45} & \BEST{29.81} \\
+      & \textbf{Ours} & \SECOND{32.24} & \BEST{1.92} & \BEST{4.84} & \BEST{6.45} & \BEST{29.81} \\
     \midrule
     \multirow{8}{*}{$2^{20}$}
       & \cite{CZZ+24}$^{\ddagger}$ & 108.23 & 39.31 & 43.41 & 49.99 & 127.09 \\
@@ -1332,7 +1332,7 @@ As \Cref{tab:sspmt-comparison} shows, the protocol of \cite{WCS+26} sends far mo
       & \cite{WCS+26} & 3961.71 & 45.11 & 152.43 & 400.96 & 3254.43 \\
       & \cite{HWY+26}-Fast & 398.00 & 31.80 & 41.03 & 54.91 & 301.32 \\
       & \cite{HWY+26}-Low & \SECOND{122.96} & \SECOND{22.36} & \SECOND{29.26} & \SECOND{34.79} & \SECOND{115.80} \\
-      & \textbf{Ours} & \BEST{118.71} & \BEST{7.57} & \BEST{13.74} & \BEST{19.15} & \BEST{104.65} \\
+      & \textbf{Ours} & \BEST{120.41} & \BEST{7.55} & \BEST{13.50} & \BEST{19.53} & \BEST{104.95} \\
     \midrule
     \multirow{8}{*}{$2^{22}$}
       & \cite{CZZ+24}$^{\ddagger}$ & 432.87 & 159.74 & 172.78 & 199.89 & 514.25 \\
@@ -1362,7 +1362,7 @@ As \Cref{tab:sspmt-comparison} shows, the protocol of \cite{WCS+26} sends far mo
 Although \cite{PT26} suffers from DEL, it is noteworthy because it achieves by far the lowest raw runtime in all LAN experiments. However, it has a downside in performance: $O(\log n)$ rounds and heavy communication. Since our protocol (and \cite{CZZ+24}) is constant-round with relatively light communication, ours becomes faster at $1$ Gbps and \cite{CZZ+24} at $10$ Mbps. 
 Furthermore, \cite{PT26} has two further downsides that the tables do not show.\footnote{This stems from its completely different approach than the PMT paradigm that most works (including ours) follow.} First, its communication depends strongly on the input item length, whereas the PMT-based protocols depend far less on it. Second, its output is inherently two-sided: both parties learn the result simultaneously, whereas the PMT-based protocols can reveal it selectively to one party. %We think both drawbacks can adversely affect practical use cases, which offsets the computational strength of \cite{PT26}.
 
-Among the previous DEL-free protocols, the ePSU of \cite{HWY+26}-Low has the lowest communication at all four set sizes and the lowest LAN runtime for $n\ge 2^{20}$. Our protocol is the fastest in every measured setting except $n=2^{16}$ at 10\,Mbps, where \cite{HWY+26}-Low is faster. Compared with \cite{HWY+26}-Low, its LAN speedup ranges from $2.75\times$ to $2.99\times$, and it sends $0.97\times$ to $1.28\times$ as many bytes. Compared with \cite{JSZG24}, its LAN speedup ranges from $2.58\times$ to $3.60\times$, and \cite{JSZG24} sends $13.9\times$ to $21.5\times$ as many bytes.
+Among the previous DEL-free protocols, the ePSU of \cite{HWY+26}-Low has the lowest communication at all four set sizes and the lowest LAN runtime for $n\ge 2^{20}$. Our protocol is the fastest in every measured setting except $n=2^{16}$ at 10\,Mbps, where \cite{HWY+26}-Low is faster. Compared with \cite{HWY+26}-Low, its LAN speedup ranges from $2.75\times$ to $2.99\times$, and it sends $0.98\times$ to $1.28\times$ as many bytes. Compared with \cite{JSZG24}, its LAN speedup ranges from $2.58\times$ to $3.60\times$, and \cite{JSZG24} sends $13.9\times$ to $21.5\times$ as many bytes.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
@@ -1551,21 +1551,21 @@ For further details, see~\cite{CSSW24}.
     \cmidrule(lr){4-7}
     & & & 10Gbps & 1Gbps & 100Mbps & 10Mbps \\
     \midrule
-    \multirow{3}{*}{$2^{16}$} & PSI-Card & 9.20 / 0.46 & 0.46 / 0.01 & 2.33 / 0.33 & 2.69 / 0.37 & 8.97 / 0.73 \\
-     & PSI-Sum & 9.20 / 0.46 & 0.46 / 0.01 & 2.34 / 0.34 & 2.69 / 0.37 & 8.97 / 0.73 \\
-     & PSI-Threshold & 9.35 / 0.61 & 0.47 / 0.02 & 2.82 / 0.82 & 3.17 / 0.85 & 9.62 / 1.38 \\
+    \multirow{3}{*}{$2^{16}$} & PSI-Card & 9.18 / 0.46 & 0.46 / 0.01 & 2.33 / 0.33 & 2.69 / 0.37 & 8.97 / 0.73 \\
+     & PSI-Sum & 9.18 / 0.46 & 0.46 / 0.01 & 2.34 / 0.34 & 2.69 / 0.37 & 8.97 / 0.73 \\
+     & PSI-Threshold & 9.33 / 0.61 & 0.47 / 0.02 & 2.82 / 0.82 & 3.17 / 0.85 & 9.62 / 1.38 \\
     \midrule
-    \multirow{3}{*}{$2^{18}$} & PSI-Card & 27.71 / 1.37 & 1.38 / 0.04 & 3.71 / 0.37 & 5.04 / 0.47 & 24.84 / 1.61 \\
-     & PSI-Sum & 27.71 / 1.37 & 1.38 / 0.04 & 3.71 / 0.37 & 5.04 / 0.47 & 24.84 / 1.61 \\
-     & PSI-Threshold & 27.86 / 1.52 & 1.39 / 0.05 & 4.19 / 0.85 & 5.52 / 0.95 & 25.37 / 2.14 \\
+    \multirow{3}{*}{$2^{18}$} & PSI-Card & 27.73 / 1.37 & 1.38 / 0.04 & 3.71 / 0.37 & 5.04 / 0.47 & 24.84 / 1.61 \\
+     & PSI-Sum & 27.73 / 1.37 & 1.38 / 0.04 & 3.71 / 0.37 & 5.04 / 0.47 & 24.84 / 1.61 \\
+     & PSI-Threshold & 27.88 / 1.52 & 1.39 / 0.05 & 4.19 / 0.85 & 5.52 / 0.95 & 25.37 / 2.14 \\
     \midrule
-    \multirow{3}{*}{$2^{20}$} & PSI-Card & 100.38 / 4.83 & 5.38 / 0.14 & 8.97 / 0.64 & 13.95 / 0.95 & 85.20 / 4.75 \\
-     & PSI-Sum & 100.38 / 4.83 & 5.38 / 0.14 & 8.97 / 0.64 & 13.96 / 0.96 & 85.20 / 4.75 \\
-     & PSI-Threshold & 100.53 / 4.98 & 5.40 / 0.16 & 9.46 / 1.13 & 14.45 / 1.45 & 85.79 / 5.34 \\
+    \multirow{3}{*}{$2^{20}$} & PSI-Card & 102.08 / 4.83 & 5.51 / 0.14 & 9.02 / 0.64 & 14.15 / 0.95 & 86.47 / 4.75 \\
+     & PSI-Sum & 102.08 / 4.83 & 5.51 / 0.14 & 9.02 / 0.64 & 14.16 / 0.96 & 86.47 / 4.75 \\
+     & PSI-Threshold & 102.23 / 4.98 & 5.53 / 0.16 & 9.51 / 1.13 & 14.65 / 1.45 & 87.06 / 5.34 \\
     \midrule
-    \multirow{3}{*}{$2^{22}$} & PSI-Card & 428.91 / 18.47 & 24.62 / 0.58 & 33.53 / 1.45 & 52.53 / 2.57 & 343.11 / 17.09 \\
-     & PSI-Sum & 428.90 / 18.46 & 24.62 / 0.58 & 33.52 / 1.44 & 52.50 / 2.54 & 343.11 / 17.09 \\
-     & PSI-Threshold & 429.07 / 18.63 & 24.61 / 0.57 & 34.01 / 1.93 & 53.00 / 3.04 & 343.64 / 17.62 \\
+    \multirow{3}{*}{$2^{22}$} & PSI-Card & 428.92 / 18.47 & 24.62 / 0.58 & 33.53 / 1.45 & 52.53 / 2.57 & 343.11 / 17.09 \\
+     & PSI-Sum & 428.91 / 18.46 & 24.62 / 0.58 & 33.52 / 1.44 & 52.50 / 2.54 & 343.11 / 17.09 \\
+     & PSI-Threshold & 429.08 / 18.63 & 24.61 / 0.57 & 34.01 / 1.93 & 53.00 / 3.04 & 343.64 / 17.62 \\
     \bottomrule
   \end{tabular}%
   }
