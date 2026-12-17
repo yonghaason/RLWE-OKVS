@@ -22,7 +22,7 @@ compiler, CMake 3.24 or newer, Make, Git, Python 3, and Autotools.
 
 The script fetches and builds SEAL, libOTe, and xxHash. It generates
 `build/prime/run` for set sizes 2¹⁶, 2¹⁸, and 2²⁰, and `build/crt32/run`
-for 2²². The runner selects the executable and the Table 2 parameters from
+for 2²². The runner selects the executable and the Table 3 parameters from
 the set size. [Parameter definitions](src/rlwe-okvs/parameters.cpp)
 
 ### Running Benchmark
