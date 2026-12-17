@@ -12,6 +12,7 @@
 #include "seal/seal.h"
 
 #include "GMW/Gmw.h"
+#include "rlwe-okvs/sspmt_opt.h"
 
 using namespace std;
 using namespace seal;
@@ -32,6 +33,9 @@ namespace rlweOkvs
         // The final coefficient prime is reserved for key switching.
         // Return two primes by default, consuming the extra level before flooding.
         u32 heReturnModuli = 2;
+        // Number of primes at which the sender floods; 0 means the return
+        // level. A larger value floods first and then switches down.
+        u32 heFloodModuli = 0;
         seal::Modulus resolvePlainModulus() const;
         u32 hePlainModulusBits;
         u32 bandWidth;
@@ -79,8 +83,9 @@ namespace rlweOkvs
         u32 overflowFloodBits = 0;
         // Overflow placement: 0 own column first, shifted items in the high
         // layers (falls back to 2); 1 queue order, shifted items in the high
-        // layers; 2 plain queue order.
-        u32 overflowPolicy = 2;
+        // layers; 2 plain queue order; 3 queue order, then local moves that
+        // reduce the number of distinct plaintext terms.
+        u32 overflowPolicy = 3;
         // Diagnostics only: hold every overflow item back this many columns,
         // so the overflow outputs exercise that many chained row rotations.
         u32 overflowDebugDelay = 0;
@@ -214,7 +219,11 @@ namespace rlweOkvs
             // OutputWrap also shifts both diagonals right by wrap columns;
             // the product is rotated left after combining its two rows.
             std::optional<seal::Plaintext> direct, cross;
+            // Coefficient arrays in the plaintext arena (fused construction).
+            const uint64_t* directRaw = nullptr;
+            const uint64_t* crossRaw = nullptr;
         };
+        opt::Arena mPlainArena;
         std::vector<std::vector<DecodeTerm>> mDecodeTerms;
         uint64_t mRowRotations = 0, mColumnSwaps = 0;
         uint64_t mDirectMults = 0, mCrossMults = 0, mEncodedDiagonals = 0;
@@ -226,15 +235,18 @@ namespace rlweOkvs
         // known -- see setup().
         volePSI::Gmw mGmw;
         bool mSetupDone = false;
-        uint64_t mOTeBatchSize = 1ull << 18;
+        uint64_t mOTeBatchSize = 1ull << 17;
 
         unique_ptr<Encryptor> mEncryptor;
-        seal::parms_id_type mReturnParms;
+        seal::parms_id_type mReturnParms, mFloodParms;
+        uint64_t mFloodCorrectionFactor = 1;
         uint64_t mReturnCorrectionFactor = 1;
+        opt::ReturnCodec mReturnCodec;
         u32 mFloodBits;
 
         void initGmw();
-        // c0 += t * e with e uniform over [-2^floodBits, 2^floodBits).
+        // c0 += t * e, where e is the sum of three independent uniform values on
+        // [-2^floodBits, 2^floodBits) plus the carry of their fractional parts.
         void addFloodingNoise(seal::Ciphertext& ct, uint32_t floodBits);
         uint32_t mOverflowFloodBits = 0, mOverflowPolicy = 0;
         void buildFloodedMasks();
@@ -367,7 +379,9 @@ namespace rlweOkvs
         shared_ptr<SEALContext> mContext;
         unique_ptr<Encryptor> mEncryptor;
         unique_ptr<BatchEncoder> mBatchEncoder;
-        unique_ptr<Decryptor> mDecryptor;
+        seal::SecretKey mSecretKey;
+        opt::ReturnCodec mReturnCodec;
+        std::string mReturnPayload;
 
         uint32_t mN, mNsender, mM, mW, mNumBatch;
         uint32_t mRowSlots, mNumBlocks;
@@ -380,7 +394,7 @@ namespace rlweOkvs
 
         volePSI::Gmw mGmw;
         bool mSetupDone = false;
-        uint64_t mOTeBatchSize = 1ull << 18;
+        uint64_t mOTeBatchSize = 1ull << 17;
 
         void initGmw();
 
@@ -404,8 +418,7 @@ namespace rlweOkvs
             const std::vector<oc::block> &X,
             Socket &chl);
 
-        Proto recv_decoded_chunks(
-            std::vector<seal::Ciphertext> &decoded_in_he,
-            Socket &chl);
+        // Stores the packed returned ciphertexts in mReturnPayload.
+        Proto recv_decoded_chunks(Socket &chl);
     };
 }

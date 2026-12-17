@@ -4,9 +4,6 @@
 
 #include "seal/util/uintarithsmallmod.h"
 
-#define XXH_INLINE_ALL
-#include "xxhash.h"
-
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -35,10 +32,11 @@ rlweOkvs::sspmtParams fixtureParams(const oc::CLP& cmd) {
     }
     if (cmd.isSet("flood_bits")) {
         const auto bits = cmd.get<int>("flood_bits");
-        requireDense(bits >= 0 && bits <= 62, "flood_bits must be between 0 and 62");
+        requireDense(bits >= 0 && bits <= 120, "flood_bits must be between 0 and 120");
         params.floodBits = static_cast<uint32_t>(bits);
     }
     params.heReturnModuli = cmd.getOr("return_moduli", params.heReturnModuli);
+    params.heFloodModuli = cmd.getOr("flood_moduli", params.heFloodModuli);
     if (cmd.isSet("coeff_bits")) {
         const auto argument = cmd.get<std::string>("coeff_bits");
         std::istringstream input(argument);
@@ -61,8 +59,8 @@ rlweOkvs::sspmtParams fixtureParams(const oc::CLP& cmd) {
 }
 
 // Distinct query keys with deliberately colliding slots and boundary starts.
-// Only query selection uses the hash directly; the reference inner products
-// below obtain the actual coefficients and starts from PrimeFieldOkvs.
+// Query selection evaluates the session row map directly; the reference
+// inner products below obtain the coefficients and starts from PrimeFieldOkvs.
 std::vector<oc::block> queriesAtStarts(const std::vector<uint32_t>& targets,
                                      uint32_t range, oc::PRNG& rng) {
     std::map<uint32_t, std::vector<oc::block>> found;
@@ -98,7 +96,7 @@ struct DenseDecodeTestAccess {
         constexpr uint32_t queryCount = 16;
         // Small query geometry exercises routing boundaries with the selected
         // HE parameters against independently computed plaintext inner products.
-        // Flooding stays enabled at its configured production/experiment width.
+        // Flooding stays enabled at its configured width.
         params.bandWidth = width;
         params.bandExpansion = double(inputPairs * params.heNumSlots) / queryCount;
         params.span_blocks = span;
@@ -193,17 +191,25 @@ struct DenseDecodeTestAccess {
         requireDense(sender.mNumRealLayers < sender.mNumLayers,
                      "fixture must contain padding pairs");
 
-        // Recover the exact computation ciphertext from the production result
-        // by cancelling the identical mask/flood ciphertext at the same factor.
-        // This diagnostic follows either decode mode without reproducing it.
+        // Recover the computation ciphertext from the production result by
+        // cancelling the mask/flood ciphertext, switched down to the return
+        // level like the output. When the sender floods above the return
+        // level the two switches round separately, so the difference carries
+        // one extra rounding term; it is a diagnostic, not an exact value.
         // No unmasked ciphertext is transmitted by this local fixture.
         int minimumPreFloodBudget = std::numeric_limits<int>::max();
         for (uint32_t pair = 0; pair < sender.mNumRealLayers; ++pair) {
-            requireDense(outputs[pair].correction_factor() ==
-                             sender.mFloodedMasks[pair].correction_factor(),
+            requireDense(sender.mFloodedMasks[pair].parms_id() == sender.mFloodParms &&
+                             sender.mFloodedMasks[pair].correction_factor() ==
+                                 sender.mFloodCorrectionFactor,
+                         "mask is not at the flooding level");
+            auto mask = sender.mFloodedMasks[pair];
+            if (sender.mFloodParms != sender.mReturnParms)
+                sender.mEvaluator->mod_switch_to_inplace(mask, sender.mReturnParms);
+            requireDense(outputs[pair].correction_factor() == mask.correction_factor(),
                          "mask addition would rebalance the computation correction factor");
             auto computation = outputs[pair];
-            sender.mEvaluator->sub_inplace(computation, sender.mFloodedMasks[pair]);
+            sender.mEvaluator->sub_inplace(computation, mask);
             minimumPreFloodBudget = std::min(minimumPreFloodBudget,
                 decryptor.invariant_noise_budget(computation));
         }
@@ -213,20 +219,32 @@ struct DenseDecodeTestAccess {
         std::array<uint32_t, 2> occupiedRows{};
         uint64_t emptySlots = 0;
         int minimumNoiseBudget = std::numeric_limits<int>::max();
-        std::vector<uint64_t> decoded;
+        std::vector<uint64_t> decoded, packedDecoded, packedCoeffs;
+        std::string packedOutput;
+        seal::Plaintext packedPlain;
         for (uint32_t pair = 0; pair < outputs.size(); ++pair) {
             requireDense(outputs[pair].parms_id() == sender.mReturnParms,
                          "output did not reach the planned return level");
-            requireDense(outputs[pair].correction_factor() ==
-                             sender.mFloodedMasks[pair].correction_factor() &&
-                         outputs[pair].correction_factor() ==
-                             sender.mFloodedMasks.front().correction_factor(),
+            requireDense(outputs[pair].correction_factor() == sender.mReturnCorrectionFactor,
                          "real and padding output correction factors differ");
             const int budget = decryptor.invariant_noise_budget(outputs[pair]);
             minimumNoiseBudget = std::min(minimumNoiseBudget, budget);
             requireDense(budget > 0, "dense HE fixture exhausted its noise budget");
             decryptor.decrypt(outputs[pair], plaintext);
             sender.mBatchEncoder->decode(plaintext, decoded);
+            // The transmitted form: rescaled to 72 bits by the sender and
+            // decrypted by the receiver's codec. It must give the same slots.
+            packedOutput.clear();
+            sender.mReturnCodec.pack(outputs[pair], packedOutput);
+            requireDense(packedOutput.size() == sender.mReturnCodec.bytesPerCiphertext(),
+                         "unexpected size of a packed output");
+            sender.mReturnCodec.decrypt(packedOutput.data(), secretKey.data().data(), packedCoeffs);
+            packedPlain.parms_id() = seal::parms_id_zero;
+            packedPlain.resize(sender.mNumSlots);
+            std::copy_n(packedCoeffs.data(), sender.mNumSlots, packedPlain.data());
+            sender.mBatchEncoder->decode(packedPlain, packedDecoded);
+            requireDense(packedDecoded == decoded,
+                         "packed output decrypts to a different plaintext");
             for (uint32_t slot = 0; slot < sender.mNumSlots; ++slot) {
                 const size_t physical = size_t(pair) * sender.mNumSlots + slot;
                 const uint32_t item = sender.mSlotToItem[physical];
@@ -282,10 +300,10 @@ void dense_he_decode_test(const oc::CLP& cmd) {
         rlweOkvs::DenseDecodeTestAccess::check(params, 3, 2, 1);
         rlweOkvs::DenseDecodeTestAccess::check(params, 9, 2, 2);
         rlweOkvs::DenseDecodeTestAccess::check(params, 29, 3, 6);
-        // Cross PAIR_CHUNK=64: block 127 touches pairs 63 and 64, then wraps.
+        // Many input pairs: block 127 touches pairs 63 and 64, then wraps.
         rlweOkvs::DenseDecodeTestAccess::check(params, 9, 65, 130);
     }
     std::cout << "PASS: production dense HE decode agrees with direct plaintext inner products; "
                  "both rows, boundary starts, repeated wraps, empty slots, padding pairs, "
-                 "return levels and aligned correction factors" << std::endl;
+                 "return levels, aligned correction factors and the packed return path" << std::endl;
 }

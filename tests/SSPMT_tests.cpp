@@ -50,8 +50,8 @@ void benchmarkConfig(const oc::CLP& cmd, sspmtParams& params, u64 n) {
     }
     if (cmd.isSet("flood_bits")) {
         const auto bits = cmd.get<int>("flood_bits");
-        if (bits < 0 || bits > 62)
-            throw std::invalid_argument("flood_bits must be between 0 and 62");
+        if (bits < 0 || bits > 120)
+            throw std::invalid_argument("flood_bits must be between 0 and 120");
         params.floodBits = static_cast<u32>(bits);
     }
     if (cmd.isSet("plain_bits")) {
@@ -173,7 +173,7 @@ void benchmarkConfig(const oc::CLP& cmd, sspmtParams& params, u64 n) {
               << " selected_predecessor_log2_bound=" << paperParams.intervalOverflowLogBound(n, m, span,
                      params.resolveOutputBudget(n, m, span) - 1, 2) / std::log(2.0L)
               << " public_outputs=" << params.resolveOutputBudget(n, m, span)
-              << " sequencing=global_alternating_first_fit row_map=blake2b64_rejection_v1"
+              << " sequencing=global_alternating_first_fit row_map=aes128_fixedkey_rejection"
               << " flood_bits=" << params.floodBits << " plain_bits=" << params.hePlainModulusBits
 #ifndef RLWE_CRT32
               << " indicator_bits=" << 40 + oc::log2ceil(n)
@@ -190,7 +190,7 @@ void benchmarkConfig(const oc::CLP& cmd, sspmtParams& params, u64 n) {
               << " plaintext_mode=" << (params.hePlainCrt ? "crt_split" : "prime")
               << " crt_factors=" << (params.hePlainCrt ? "2147565569,2148155393" : "none")
               << " plain_log2=" << std::setprecision(12) << std::log2(static_cast<long double>(params.resolvePlainModulus().value()))
-              << " band_hash=" << (params.hePlainCrt ? "blake2b128_aesctr_rejection_v1" : "xxh64_mod_prime")
+              << " band_hash=" << (params.hePlainCrt ? "aes128_fixedkey_mulshift128_per_factor" : "aes128_fixedkey_mod_prime")
               << " indicator_sampling=" << (params.hePlainCrt ? "uniform_units" : "uniform_ring")
 #endif /* RLWE_CRT32 */
               << " key_Q_bits=" << context.key_context_data()->total_coeff_modulus_bit_count()
@@ -241,6 +241,7 @@ void sspmt_test(const oc::CLP& cmd)
     params.bandExpansion = cmd.getOr("m_r", params.bandExpansion);
     params.span_blocks = cmd.getOr("seq_span", params.span_blocks);
     params.heReturnModuli = cmd.getOr("return_moduli", params.heReturnModuli);
+    params.heFloodModuli = cmd.getOr("flood_moduli", params.heFloodModuli);
     benchmarkConfig(cmd, params, n);
     // EXPERIMENTAL column-shift placement; needs an explicit -layers budget.
     params.columnShift = cmd.getOr("col_shift", 0);
@@ -356,6 +357,7 @@ void sspmt_net_test(const oc::CLP& cmd)
     params.bandExpansion = cmd.getOr("m_r", params.bandExpansion);
     params.span_blocks = cmd.getOr("seq_span", params.span_blocks);
     params.heReturnModuli = cmd.getOr("return_moduli", params.heReturnModuli);
+    params.heFloodModuli = cmd.getOr("flood_moduli", params.heFloodModuli);
     benchmarkConfig(cmd, params, n);
     // EXPERIMENTAL column-shift placement; needs an explicit -layers budget.
     params.columnShift = cmd.getOr("col_shift", 0);

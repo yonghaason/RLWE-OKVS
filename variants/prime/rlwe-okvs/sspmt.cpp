@@ -346,7 +346,8 @@ void SspmtSender::sequenceTwoTier(const std::vector<uint32_t>& itemBin) {
     }
     return head == queue.size();
   };
-  uint32_t policyUsed = mOverflowDebugDelay ? 2 : mOverflowPolicy;
+  const bool refine = !mOverflowDebugDelay && mOverflowPolicy == 3;
+  uint32_t policyUsed = (mOverflowDebugDelay || refine) ? 2 : mOverflowPolicy;
   if (!sweep(policyUsed)) {
     policyUsed = 2;
     if (!sweep(2)) {
@@ -354,6 +355,100 @@ void SspmtSender::sequenceTwoTier(const std::vector<uint32_t>& itemBin) {
                 << mOverflowShift << std::endl;
       throw RTE_LOC;
     }
+  }
+  if (refine) {
+    // Policy 3: start from the queue order and move single items, or swap
+    // two items of one column, while the number of distinct plaintext terms
+    // (layer, rotation amount, input pair, direct or cross) decreases. Every
+    // intermediate placement is valid, so the proven budget is unchanged.
+    policyUsed = 3;
+    const uint32_t H = mRowSlots, NP = mNumBatch, NBK = mOverflowShift + 4;
+    std::vector<uint32_t> cnt(size_t(Lo) * NBK * NP * 2, 0);
+    std::vector<int32_t> occ(size_t(cap) * H, -1);
+    std::vector<std::vector<uint32_t>> bySrc(H);
+    uint32_t shiftLimit = 0;
+    for (const auto& pl : placements) shiftLimit = std::max(shiftLimit, pl.shift);
+    shiftLimit = std::min(mOverflowShift, shiftLimit + 2);
+    const auto cell = [&](uint32_t blk, uint32_t k, uint32_t slot, uint32_t shift) {
+      const uint32_t B = blk + k, v = B / 2;
+      return ((size_t(slot / 2) * NBK + shift + v / NP) * NP + v % NP) * 2 + ((B & 1) ^ (slot & 1));
+    };
+    const auto removeItem = [&](uint32_t blk, uint32_t slot, uint32_t shift) {
+      uint32_t freed = 0;
+      for (uint32_t k = 0; k < mW; ++k) freed += --cnt[cell(blk, k, slot, shift)] == 0;
+      return freed;
+    };
+    const auto addItem = [&](uint32_t blk, uint32_t slot, uint32_t shift) {
+      uint32_t fresh = 0;
+      for (uint32_t k = 0; k < mW; ++k) fresh += cnt[cell(blk, k, slot, shift)]++ == 0;
+      return fresh;
+    };
+    for (uint32_t i = 0; i < placements.size(); ++i) {
+      const auto& pl = placements[i];
+      const uint32_t src = itemBin[pl.item];
+      occ[size_t(pl.slot) * H + (src + H - pl.shift) % H] = int32_t(i);
+      bySrc[src].push_back(i);
+      addItem(mItemToBlockIdx[pl.item], pl.slot, pl.shift);
+    }
+    for (uint32_t pass = 0; pass < 8; ++pass) {
+      uint64_t gain = 0;
+      for (uint32_t i = 0; i < placements.size(); ++i) {
+        auto& pl = placements[i];
+        const uint32_t src = itemBin[pl.item], blk = mItemToBlockIdx[pl.item];
+        bool exclusive = false;
+        for (uint32_t k = 0; k < mW && !exclusive; ++k) exclusive = cnt[cell(blk, k, pl.slot, pl.shift)] == 1;
+        if (!exclusive) continue;
+        const uint32_t freed = removeItem(blk, pl.slot, pl.shift);
+        uint32_t bestGain = 0, bestSlot = 0, bestShift = 0;
+        for (uint32_t d2 = 0; d2 <= shiftLimit; ++d2) {
+          const uint32_t col2 = (src + H - d2 % H) % H;
+          for (uint32_t slot2 = 0; slot2 < cap; ++slot2) {
+            const int32_t o = occ[size_t(slot2) * H + col2];
+            if (o >= 0 && uint32_t(o) != i) continue;
+            uint32_t fresh = 0;
+            for (uint32_t k = 0; k < mW; ++k) fresh += cnt[cell(blk, k, slot2, d2)] == 0;
+            if (freed > fresh && freed - fresh > bestGain) {
+              bestGain = freed - fresh; bestSlot = slot2; bestShift = d2;
+            }
+          }
+        }
+        if (bestGain) {
+          occ[size_t(pl.slot) * H + (src + H - pl.shift) % H] = -1;
+          pl.slot = bestSlot; pl.shift = bestShift;
+          occ[size_t(pl.slot) * H + (src + H - pl.shift) % H] = int32_t(i);
+          addItem(blk, pl.slot, pl.shift);
+          gain += bestGain;
+          continue;
+        }
+        addItem(blk, pl.slot, pl.shift);
+        int64_t bestSwap = 0; uint32_t bestJ = UINT32_MAX;
+        for (uint32_t j : bySrc[src]) {
+          if (j == i) continue;
+          const auto& pj = placements[j];
+          if (pj.slot / 2 == pl.slot / 2 && pj.shift == pl.shift) continue;
+          const uint32_t blkJ = mItemToBlockIdx[pj.item];
+          const int64_t freedBoth = int64_t(removeItem(blk, pl.slot, pl.shift)) + removeItem(blkJ, pj.slot, pj.shift);
+          const int64_t freshBoth = int64_t(addItem(blk, pj.slot, pj.shift)) + addItem(blkJ, pl.slot, pl.shift);
+          removeItem(blk, pj.slot, pj.shift); removeItem(blkJ, pl.slot, pl.shift);
+          addItem(blk, pl.slot, pl.shift); addItem(blkJ, pj.slot, pj.shift);
+          if (freedBoth - freshBoth > bestSwap) { bestSwap = freedBoth - freshBoth; bestJ = j; }
+        }
+        if (bestJ != UINT32_MAX) {
+          auto& pj = placements[bestJ];
+          const uint32_t blkJ = mItemToBlockIdx[pj.item];
+          removeItem(blk, pl.slot, pl.shift); removeItem(blkJ, pj.slot, pj.shift);
+          std::swap(pl.slot, pj.slot); std::swap(pl.shift, pj.shift);
+          addItem(blk, pl.slot, pl.shift); addItem(blkJ, pj.slot, pj.shift);
+          occ[size_t(pl.slot) * H + (src + H - pl.shift) % H] = int32_t(i);
+          occ[size_t(pj.slot) * H + (src + H - pj.shift) % H] = int32_t(bestJ);
+          gain += uint64_t(bestSwap);
+        }
+      }
+      if (!gain) break;
+    }
+    uint64_t terms = 0;
+    for (uint32_t c : cnt) terms += c != 0;
+    std::cout << "TWO_TIER refined overflow terms=" << terms << std::endl;
   }
   uint32_t maxShift = 0;
   uint64_t nearShift = 0, shiftedItems = 0;
@@ -493,7 +588,7 @@ void SspmtSender::init(uint32_t n, uint32_t nReceiver, sspmtParams ssParams,
   mOverflowDebugDelay = ssParams.overflowDebugDelay;
   mOverflowFloodBits = ssParams.overflowFloodBits;
   mOverflowPolicy = ssParams.overflowPolicy;
-  if (mOverflowFloodBits > 62) throw std::invalid_argument("overflowFloodBits");
+  if (mOverflowFloodBits > 120 || mFloodBits > 120) throw std::invalid_argument("floodBits");
   if ((mColumnShift || mOverflowLayers) && mDecodeMode != DecodeMode::OutputWrap) {
     throw std::invalid_argument("column shifts require the OutputWrap decode");
   }
@@ -532,7 +627,15 @@ void SspmtSender::init(uint32_t n, uint32_t nReceiver, sspmtParams ssParams,
     throw std::invalid_argument("invalid returned ciphertext modulus count");
   }
   mReturnCorrectionFactor = 1;
+  const size_t floodModuli = ssParams.heFloodModuli ? ssParams.heFloodModuli : ssParams.heReturnModuli;
+  if (floodModuli < ssParams.heReturnModuli || floodModuli > level->parms().coeff_modulus().size()) {
+    throw std::invalid_argument("invalid flooding modulus count");
+  }
   while (level->parms().coeff_modulus().size() > ssParams.heReturnModuli) {
+    if (level->parms().coeff_modulus().size() == floodModuli) {
+      mFloodParms = level->parms_id();
+      mFloodCorrectionFactor = mReturnCorrectionFactor;
+    }
     uint64_t inverse;
     if (!seal::util::try_invert_uint_mod(
             level->parms().coeff_modulus().back().value(), mModulus, inverse)) {
@@ -543,30 +646,56 @@ void SspmtSender::init(uint32_t n, uint32_t nReceiver, sspmtParams ssParams,
     level = level->next_context_data();
   }
   mReturnParms = level->parms_id();
+  if (floodModuli == ssParams.heReturnModuli) {
+    mFloodParms = mReturnParms;
+    mFloodCorrectionFactor = mReturnCorrectionFactor;
+  }
+  mReturnCodec.init(*mContext, mReturnParms, mReturnCorrectionFactor);
 };
 
 void SspmtSender::addFloodingNoise(seal::Ciphertext &ct, uint32_t floodBits) {
   // BGV keeps the message in the low bits: c0 + c1*s = m + t*e, so the noise
   // has to be added as a multiple of t. Ciphertexts are stored in NTT form,
   // hence the transform before accumulating.
+  //
+  // e = floor(V1 + V2 + V3) for independent V_i uniform on the real interval
+  // [-F, F), F = 2^floodBits. With V_i = U_i + f_i, U_i an integer and f_i
+  // in [0, 1), this equals U1 + U2 + U3 + K, where K = floor(f1 + f2 + f3)
+  // takes the values 0, 1, 2 with probability 1/6, 2/3, 1/6.
   const auto ctxData = mContext->get_context_data(ct.parms_id());
   const auto &coeffMod = ctxData->parms().coeff_modulus();
   const auto ntt = ctxData->small_ntt_tables();
   const size_t N = ctxData->parms().poly_modulus_degree();
   const uint64_t t = mModulus.value();
-  const uint64_t bound = uint64_t(1) << floodBits;
-  const uint64_t mask = (uint64_t(1) << (floodBits + 1)) - 1;
+  typedef unsigned __int128 u128;
+  const u128 mask = (u128(1) << (floodBits + 1)) - 1;
+  const u128 offset = u128(3) << floodBits;
 
-  std::vector<uint64_t> raw(N), tmp(N);
+  std::vector<uint64_t> raw(6 * N), lo(N), hi(N), tmp(N);
+  std::vector<uint8_t> carry(N);
   mPrng.get<uint64_t>(raw);
+  mPrng.get<uint8_t>(carry);
+  for (size_t j = 0; j < N; ++j) {
+    u128 sum = 0;
+    for (size_t k = 0; k < 3; ++k) {
+      sum += ((u128(raw[6 * j + 2 * k + 1]) << 64) | raw[6 * j + 2 * k]) & mask;
+    }
+    // Uniform value in {0,...,5} by rejection; 0 -> 0, 5 -> 2, otherwise 1.
+    uint8_t c = carry[j] & 7;
+    while (c >= 6) { c = mPrng.get<uint8_t>() & 7; }
+    sum += c == 0 ? 0 : (c == 5 ? 2 : 1);
+    lo[j] = uint64_t(sum);
+    hi[j] = uint64_t(sum >> 64);
+  }
 
   for (size_t i = 0; i < coeffMod.size(); ++i) {
     const auto &q = coeffMod[i];
     const uint64_t tq = seal::util::barrett_reduce_64(t, q);
-    const uint64_t bq = seal::util::barrett_reduce_64(bound, q);
+    uint64_t off[2] = {uint64_t(offset), uint64_t(offset >> 64)};
+    const uint64_t bq = seal::util::barrett_reduce_128(off, q);
     for (size_t j = 0; j < N; ++j) {
-      // e uniform over [-2^floodBits, 2^floodBits)
-      uint64_t v = seal::util::barrett_reduce_64(raw[j] & mask, q);
+      uint64_t in[2] = {lo[j], hi[j]};
+      uint64_t v = seal::util::barrett_reduce_128(in, q);
       v = seal::util::sub_uint_mod(v, bq, q);
       tmp[j] = seal::util::multiply_uint_mod(v, tq, q);
     }
@@ -591,11 +720,11 @@ void SspmtSender::buildFloodedMasks() {
     }
     mBatchEncoder->encode(raw, ptxt);
 
-    mEncryptor->encrypt_zero(mReturnParms, mFloodedMasks[lay]);
+    mEncryptor->encrypt_zero(mFloodParms, mFloodedMasks[lay]);
     // Zero remains zero under any nonzero BGV correction factor. add_plain
     // then encodes factor * mask, so decryption still recovers the same mask.
     // Both real and padding outputs use this same public factor.
-    mFloodedMasks[lay].correction_factor() = mReturnCorrectionFactor;
+    mFloodedMasks[lay].correction_factor() = mFloodCorrectionFactor;
     mEvaluator->add_plain_inplace(mFloodedMasks[lay], ptxt);
     const bool overflowLayer =
         mOverflowLayers && lay >= mNumLayers - mOverflowLayers;
@@ -690,10 +819,13 @@ Proto SspmtSender::run(const std::vector<oc::block> &Y, oc::BitVector &results,
 void SspmtSender::preprocess(const std::vector<oc::block> &Y) {
   PrimeFieldOkvs okvs;
   okvs.init(Y.size(), mM, mW, mModulus);
-  vector<uint64_t> bands_flat(size_t(mN) * mW);
+  // Fused construction: band rows are generated when they are written.
+  const bool fused = mDecodeMode == DecodeMode::OutputWrap;
+  vector<uint64_t> bands_flat(fused ? 0 : size_t(mN) * mW);
   vector<uint32_t> start_pos(mN);
   okvs.setRowMapSeed(mRowMapSeed);
-  okvs.generate_band(Y, bands_flat, start_pos, oc::ZeroBlock);
+  if (fused) okvs.generate_starts(Y, start_pos);
+  else okvs.generate_band(Y, bands_flat, start_pos, oc::ZeroBlock);
   setTimePoint("Sender::Generate Bands");
   profileMark("bands");
 
@@ -707,26 +839,114 @@ void SspmtSender::preprocess(const std::vector<oc::block> &Y) {
   setTimePoint("Sender::Sequencing");
   profileMark("sequencing");
 
+  if (fused) {
+    const size_t N = mNumSlots, H = mRowSlots;
+    const auto indexMap = opt::slotIndexMap(N);
+    // Input columns in increasing position of the coefficient-order buffer:
+    // the writes to every plane then advance monotonically.
+    vector<uint32_t> colOrder(H);
+    std::iota(colOrder.begin(), colOrder.end(), 0);
+    std::sort(colOrder.begin(), colOrder.end(),
+              [&](uint32_t x, uint32_t y) { return indexMap[x] < indexMap[y]; });
+    BandPrf prf;
+    prf.init(oc::ZeroBlock, mW, mModulus);
+    const auto& plainNtt = *mContext->first_context_data()->plain_ntt_tables();
+    mPlainArena.clear();
+    mDecodeTerms.clear();
+    mDecodeTerms.resize(mNumLayers);
+    vector<uint64_t> row(64);
+    vector<int32_t> planeIdx;
+    vector<uint64_t*> planeBase;
+    vector<uint8_t> seen(256, 0);
+    vector<uint32_t> shifts;
+    for (uint32_t layer = 0; layer < mNumLayers; ++layer) {
+      if (mLayerIsPadding[layer]) continue;
+      const uint32_t* slotItem = mSlotToItem.data() + size_t(layer) * N;
+      const uint64_t firstPair = uint64_t(mLayerMinBlock[layer]) / 2;
+      const uint64_t lastPair = (uint64_t(mLayerMaxBlock[layer]) + mW - 1) / 2;
+      const uint64_t numPairs = lastPair - firstPair + 1;
+      std::fill(seen.begin(), seen.end(), 0);
+      for (size_t slot = 0; slot < N; ++slot) {
+        if (slotItem[slot] != UINT32_MAX) seen[mItemToShift[slotItem[slot]]] = 1;
+      }
+      shifts.clear();
+      for (uint32_t d = 0; d < seen.size(); ++d) if (seen[d]) shifts.push_back(d);
+      for (uint32_t d : shifts) {
+        planeIdx.assign(numPairs * 2, -1);
+        for (size_t slot = 0; slot < N; ++slot) {
+          const uint32_t item = slotItem[slot];
+          if (item == UINT32_MAX || mItemToShift[item] != d) continue;
+          const uint32_t outRow = uint32_t(slot / H);
+          const uint64_t base = uint64_t(mItemToBlockIdx[item]) - 2 * firstPair;
+          for (uint32_t k = 0; k < mW; ++k) planeIdx[(base + k) ^ outRow] = 0;
+        }
+        uint32_t used = 0;
+        for (auto& p : planeIdx) if (p == 0) p = int32_t(used++);
+        if (!used) continue;
+        // The planes are filled in place in fresh (zero) arena memory. The
+        // stride is not a multiple of the cache way size, so that the same
+        // offset in different planes falls into different cache sets.
+        const size_t stride = N + 56;
+        uint64_t* store = mPlainArena.alloc(size_t(used) * stride);
+        planeBase.assign(numPairs * 2, nullptr);
+        for (size_t x = 0; x < planeBase.size(); ++x) {
+          if (planeIdx[x] >= 0) planeBase[x] = store + size_t(planeIdx[x]) * stride;
+        }
+        const uint32_t dmod = d % uint32_t(H);
+        for (uint32_t c : colOrder) {
+          const uint32_t outCol = c >= dmod ? c - dmod : c + uint32_t(H) - dmod;
+          for (uint32_t outRow = 0; outRow < 2; ++outRow) {
+            const uint32_t item = slotItem[outRow * H + outCol];
+            if (item == UINT32_MAX || mItemToShift[item] != d) continue;
+            prf.row(Y[item], row.data());
+            const uint64_t blk0 = mItemToBlockIdx[item];
+            uint64_t wrap = blk0 / mNumBlocks;
+            uint64_t untilWrap = (wrap + 1) * mNumBlocks - blk0;
+            uint64_t rel = blk0 - 2 * firstPair;
+            uint32_t k = 0;
+            while (k < mW) {
+              const uint32_t kEnd = uint32_t(std::min<uint64_t>(mW, k + untilWrap));
+              const uint32_t cIn = uint32_t((c + wrap) % H);
+              const size_t offs[2] = {indexMap[cIn], indexMap[H + cIn]};
+              for (; k < kEnd; ++k, ++rel) {
+                planeBase[rel ^ outRow][offs[rel & 1]] = row[k];
+              }
+              ++wrap;
+              untilWrap = mNumBlocks;
+            }
+          }
+        }
+        for (uint32_t u = 0; u < used; ++u) {
+          seal::util::inverse_ntt_negacyclic_harvey(store + size_t(u) * stride, plainNtt);
+        }
+        for (uint64_t j = 0; j < numPairs; ++j) {
+          const int32_t pd = planeIdx[2 * j], pc = planeIdx[2 * j + 1];
+          if (pd < 0 && pc < 0) continue;
+          const uint64_t v = firstPair + j;
+          DecodeTerm term{uint32_t(v % mNumBatch), uint32_t(v / mNumBatch) + d,
+                          std::nullopt, std::nullopt};
+          if (pd >= 0) { term.directRaw = store + size_t(pd) * stride; ++mEncodedDiagonals; }
+          if (pc >= 0) { term.crossRaw = store + size_t(pc) * stride; ++mEncodedDiagonals; }
+          mDecodeTerms[layer].push_back(std::move(term));
+        }
+      }
+    }
+    setTimePoint("Sender::HE Encode");
+    profileMark("diagonal_encode");
+    return;
+  }
+
   struct BinMeta {
     uint32_t slot;
     const uint64_t* band;
     uint32_t start;
     uint32_t shift;
   };
-  struct Contrib {
-    uint32_t slot;
-    uint64_t coefficient;
-    bool cross;
-  };
-  // Chunk by unwrapped *pair* index: even/odd blocks must be collected
-  // together before encoding, including at chunk and wrap boundaries.
-  constexpr uint32_t PAIR_CHUNK = 64;
   vector<BinMeta> metadata;
   metadata.reserve(mNumSlots);
-  vector<uint32_t> counts(PAIR_CHUNK), offsets(PAIR_CHUNK + 1), next(PAIR_CHUNK);
-  vector<Contrib> contributions;
-  vector<uint64_t> direct(mNumSlots, 0), cross(mNumSlots, 0);
   vector<uint8_t> shiftSeen(256, 0);
+  vector<vector<uint64_t>> planes;
+  vector<uint8_t> planeUsed;
   vector<uint32_t> layerShifts;
   mDecodeTerms.clear();
   mDecodeTerms.resize(mNumLayers);
@@ -752,74 +972,45 @@ void SspmtSender::preprocess(const std::vector<oc::block> &Y) {
     for (uint32_t d = 0; d < shiftSeen.size(); ++d) {
       if (shiftSeen[d]) layerShifts.push_back(d);
     }
-    for (uint32_t d : layerShifts)
-    for (uint64_t beginPair = firstPair; beginPair <= lastPair; beginPair += PAIR_CHUNK) {
-      const uint64_t endPair = std::min(lastPair + 1, beginPair + PAIR_CHUNK);
-      const uint32_t len = endPair - beginPair;
-      std::fill_n(counts.begin(), len, 0);
-
-      // Two passes retain the baseline's compact flat contribution buffer.
-      for (const auto& bm : metadata) {
-        if (bm.shift != d) continue;
-        const uint64_t lo = std::max<uint64_t>(bm.start, 2 * beginPair);
-        const uint64_t hi = std::min<uint64_t>(uint64_t(bm.start) + mW, 2 * endPair);
-        for (uint64_t B = lo; B < hi; ++B) {
-          if (bm.band[B - bm.start] != 0) ++counts[B / 2 - beginPair];
-        }
-      }
-      offsets[0] = 0;
-      for (uint32_t j = 0; j < len; ++j) offsets[j + 1] = offsets[j] + counts[j];
-      std::copy_n(offsets.begin(), len, next.begin());
-      contributions.resize(offsets[len]);
-
+    // One pass per shift: write every band entry directly into the dense
+    // slot vector of its (input pair, direct or cross) term.
+    const uint64_t numPairs = lastPair - firstPair + 1;
+    if (planes.size() < numPairs * 2) planes.resize(numPairs * 2);
+    for (uint32_t d : layerShifts) {
+      planeUsed.assign(numPairs * 2, 0);
       for (const auto& bm : metadata) {
         if (bm.shift != d) continue;
         const uint32_t outRow = bm.slot / mRowSlots;
         const uint32_t col = bm.slot % mRowSlots;
-        const uint64_t lo = std::max<uint64_t>(bm.start, 2 * beginPair);
-        const uint64_t hi = std::min<uint64_t>(uint64_t(bm.start) + mW, 2 * endPair);
-        for (uint64_t B = lo; B < hi; ++B) {
-          const uint64_t coefficient = bm.band[B - bm.start];
+        for (uint32_t k = 0; k < mW; ++k) {
+          const uint64_t coefficient = bm.band[k];
           if (!coefficient) continue;
-          const uint32_t inputRow = B & 1; // b is even
-          const uint32_t j = B / 2 - beginPair;
-          // R^w(c) * d = R^w(c * R^-w(d)). SEAL's positive
-          // rotate_rows moves left, so move the plaintext coefficient right.
-          // Store the shifted slot here so scratch clearing uses it too.
-          const uint32_t inputCol = mDecodeMode == DecodeMode::OutputWrap
-              ? uint32_t((uint64_t(col) + B / mNumBlocks + d) % mRowSlots)
-              : col;
-          contributions[next[j]++] = {
-              inputRow * mRowSlots + inputCol, coefficient, inputRow != outRow};
+          const uint64_t B = uint64_t(bm.start) + k;
+          const uint32_t inputRow = B & 1;
+          const size_t plane = 2 * (B / 2 - firstPair) + (inputRow != outRow ? 1 : 0);
+          if (!planeUsed[plane]) {
+            planeUsed[plane] = 1;
+            planes[plane].assign(mNumSlots, 0);
+          }
+          planes[plane][inputRow * mRowSlots + col] = coefficient;
         }
       }
-
-      for (uint32_t j = 0; j < len; ++j) {
-        if (offsets[j] == offsets[j + 1]) continue;
-        const uint64_t v = beginPair + j;
+      for (uint64_t j = 0; j < numPairs; ++j) {
+        if (!planeUsed[2 * j] && !planeUsed[2 * j + 1]) continue;
+        const uint64_t v = firstPair + j;
         DecodeTerm term{uint32_t(v % mNumBatch), uint32_t(v / mNumBatch) + d,
                         std::nullopt, std::nullopt};
-        bool hasDirect = false, hasCross = false;
-        for (uint32_t c = offsets[j]; c < offsets[j + 1]; ++c) {
-          const auto& cv = contributions[c];
-          (cv.cross ? cross : direct)[cv.slot] = cv.coefficient;
-          (cv.cross ? hasCross : hasDirect) = true;
-        }
-        if (hasDirect) {
+        if (planeUsed[2 * j]) {
           term.direct.emplace();
-          mBatchEncoder->encode(direct, *term.direct);
+          mBatchEncoder->encode(planes[2 * j], *term.direct);
           ++mEncodedDiagonals;
         }
-        if (hasCross) {
+        if (planeUsed[2 * j + 1]) {
           term.cross.emplace();
-          mBatchEncoder->encode(cross, *term.cross);
+          mBatchEncoder->encode(planes[2 * j + 1], *term.cross);
           ++mEncodedDiagonals;
         }
         mDecodeTerms[layer].push_back(std::move(term));
-        for (uint32_t c = offsets[j]; c < offsets[j + 1]; ++c) {
-          const auto& cv = contributions[c];
-          (cv.cross ? cross : direct)[cv.slot] = 0;
-        }
       }
     }
   }
@@ -862,6 +1053,7 @@ void SspmtSender::encrypted_decode(
     Ciphertext& out = decoded_in_he[layer - layerBegin];
     if (mLayerIsPadding[layer]) {
       out = mFloodedMasks[layer];
+      if (mFloodParms != mReturnParms) mEvaluator->mod_switch_to_inplace(out, mReturnParms);
       continue;
     }
 
@@ -871,11 +1063,8 @@ void SspmtSender::encrypted_decode(
                            const std::optional<Plaintext>& diagonal,
                            uint64_t& count) {
       if (!diagonal) return;
-      Ciphertext term;
-      mEvaluator->multiply_plain(ct, *diagonal, term);
+      opt::mulAddPlain(*mContext, acc, ct, *diagonal);
       ++count;
-      if (acc) mEvaluator->add_inplace(*acc, term);
-      else acc = std::move(term);
     };
     auto finishSwap = [&](std::optional<Ciphertext>& directAcc,
                           std::optional<Ciphertext>& crossAcc) {
@@ -906,6 +1095,14 @@ void SspmtSender::encrypted_decode(
         auto& bucket = buckets[term.wrap];
         multiplyAdd(bucket.direct, ct, term.direct, mDirectMults);
         multiplyAdd(bucket.cross, ct, term.cross, mCrossMults);
+        if (term.directRaw) {
+          opt::mulAddRaw(*mContext, bucket.direct, ct, term.directRaw);
+          ++mDirectMults;
+        }
+        if (term.crossRaw) {
+          opt::mulAddRaw(*mContext, bucket.cross, ct, term.crossRaw);
+          ++mCrossMults;
+        }
       }
       // First finish each bucket's output swap, then undo its column shift.
       // Horner folding computes sum_w R^w(T_w) with only maxWrap rotations,
@@ -925,17 +1122,25 @@ void SspmtSender::encrypted_decode(
     }
     if (!direct) {
       out = mFloodedMasks[layer];
+      if (mFloodParms != mReturnParms) mEvaluator->mod_switch_to_inplace(out, mReturnParms);
       continue;
     }
 
     out = std::move(*direct);
     // Finish all output swaps and wraps before attaching slot-indexed masks.
-    // Flooding remains at the return level, after modulus switching.
-    mEvaluator->mod_switch_to_inplace(out, mReturnParms);
-    if (out.correction_factor() != mReturnCorrectionFactor) {
+    // The masks carry the flooding noise of the flooding level; the sum is
+    // then switched down to the return level.
+    mEvaluator->mod_switch_to_inplace(out, mFloodParms);
+    if (out.correction_factor() != mFloodCorrectionFactor) {
       throw std::logic_error("unexpected BGV return correction factor");
     }
     mEvaluator->add_inplace(out, mFloodedMasks[layer]);
+    if (mFloodParms != mReturnParms) {
+      mEvaluator->mod_switch_to_inplace(out, mReturnParms);
+      if (out.correction_factor() != mReturnCorrectionFactor) {
+        throw std::logic_error("unexpected BGV return correction factor");
+      }
+    }
   }
 }
 
@@ -944,8 +1149,10 @@ Proto SspmtSender::recv_encoded_chunks(
   SEALContext context = *mContext;
   size_t recvBytes = 0;
   uint64_t recvCtxts = 0;
-  string recvstring;
+  string recvstring, one;
   stringstream recvstream;
+  // Every chunk holds bit-packed seeded ciphertexts.
+  const auto widths = opt::residueWidths(*mContext);
 
   const uint32_t chunkSize = encodedBatchChunk();
   for (uint32_t jBegin = 0; jBegin < mNumBatch; jBegin += chunkSize) {
@@ -953,10 +1160,11 @@ Proto SspmtSender::recv_encoded_chunks(
     co_await chl.recvResize(recvstring);
     recvBytes += recvstring.size();
 
-    recvstream.clear();
-    recvstream.str(recvstring);
-
+    const char* p = recvstring.data();
     for (uint32_t j = jBegin; j < jEnd; ++j) {
+      p += opt::unpackQuery(p, mNumSlots, widths, one);
+      recvstream.clear();
+      recvstream.str(one);
       encoded_in_he[j].resize(1);
       encoded_in_he[j][0].load(context, recvstream);
       ++recvCtxts;
@@ -977,7 +1185,6 @@ Proto SspmtSender::send_decoded_chunks(
   // parameters, so it is never transmitted: the realized count depends on Y.
   size_t sentBytes = 0;
   std::vector<Ciphertext> decoded_chunk;
-  stringstream sendstream;
   const uint32_t chunkSize = decodedLayerChunk();
 
   for (uint32_t layerBegin = 0; layerBegin < mNumLayers;
@@ -987,13 +1194,10 @@ Proto SspmtSender::send_decoded_chunks(
 
     encrypted_decode(encoded_in_he, decoded_chunk, layerBegin, layerEnd);
 
-    sendstream.clear();
-    sendstream.str("");
+    std::string payload;
     for (size_t i = 0; i < decoded_chunk.size(); ++i) {
-      decoded_chunk[i].save(sendstream);
+      mReturnCodec.pack(decoded_chunk[i], payload);
     }
-
-    auto payload = sendstream.str();
     sentBytes += payload.size();
     co_await chl.send(move(payload));
   }
@@ -1055,7 +1259,20 @@ void SspmtReceiver::init(uint32_t n, uint32_t nSender, sspmtParams ssParams,
   mEncryptor->set_secret_key(secret_key);
 
   mBatchEncoder = make_unique<BatchEncoder>(*mContext);
-  mDecryptor = make_unique<Decryptor>(*mContext, secret_key);
+  mSecretKey = secret_key;
+  // Correction factor of the ciphertexts at the return level.
+  auto level = mContext->first_context_data();
+  uint64_t factor = 1;
+  while (level->parms().coeff_modulus().size() > ssParams.heReturnModuli) {
+    uint64_t inverse;
+    if (!seal::util::try_invert_uint_mod(
+            level->parms().coeff_modulus().back().value(), mModulus, inverse)) {
+      throw std::logic_error("noninvertible BGV modulus-switch prime");
+    }
+    factor = seal::util::multiply_uint_mod(factor, inverse, mModulus);
+    level = level->next_context_data();
+  }
+  mReturnCodec.init(*mContext, level->parms_id(), factor);
 };
 
 void SspmtReceiver::initGmw() {
@@ -1101,31 +1318,26 @@ Proto SspmtReceiver::run(const std::vector<oc::block> &X,
   // The equality runs over the whole L x H rectangle -- no occupancy is
   // received -- so slot (layer i, bin b) matches iff the Y-item sitting there
   // (if any) is in X; empty slots decode to 0 and never match.
-  vector<Ciphertext> decoded_in_he;
-  co_await recv_decoded_chunks(decoded_in_he, chl);
+  co_await recv_decoded_chunks(chl);
 
   const size_t nInst = getLayoutSize();
   const u64 keyBitLength = 40 + oc::log2ceil(mNsender);
   const u64 keyByteLength = oc::divCeil(keyBitLength, 8);
 
-  // This is remaining decryption headroom AFTER masking and flooding. It
-  // does not measure the pre-flood computation noise or certify its hiding.
-  {
-    int minBudget = INT32_MAX, maxBudget = 0;
-    for (size_t i = 0; i < mLayerBudget; ++i) {
-      const int budget = mDecryptor->invariant_noise_budget(decoded_in_he[i]);
-      minBudget = std::min(minBudget, budget);
-      maxBudget = std::max(maxBudget, budget);
-    }
-    cout << "Return noise budget: " << minBudget << " - " << maxBudget
-         << " bits" << endl;
-  }
-
   oc::Matrix<u8> gmwin(nInst, keyByteLength, oc::AllocType::Uninitialized);
   vector<uint64_t> decodeVec(mNumSlots);
   Plaintext ptxt;
+  std::vector<uint64_t> returnCoeffs;
+  if (mReturnPayload.size() != size_t(mLayerBudget) * mReturnCodec.bytesPerCiphertext()) {
+    throw std::runtime_error("unexpected size of the returned ciphertexts");
+  }
   for (size_t i = 0; i < mLayerBudget; ++i) {
-    mDecryptor->decrypt(decoded_in_he[i], ptxt);
+    mReturnCodec.decrypt(
+        mReturnPayload.data() + i * mReturnCodec.bytesPerCiphertext(),
+        mSecretKey.data().data(), returnCoeffs);
+    ptxt.parms_id() = parms_id_zero;
+    ptxt.resize(mNumSlots);
+    std::copy_n(returnCoeffs.data(), mNumSlots, ptxt.data());
     mBatchEncoder->decode(ptxt, decodeVec);
     for (uint32_t bin = 0; bin < mNumSlots; ++bin) {
       auto tmp = util::sub_uint_mod(decodeVec[bin], mIndicatorStr, mModulus);
@@ -1172,23 +1384,25 @@ Proto SspmtReceiver::send_encoded_chunks(const std::vector<oc::block> &X,
 
   vector<uint64_t> plainVec(mNumSlots);
   Plaintext ptxt;
-  stringstream ctxtstream;
   const uint64_t sentCtxts = mNumBatch;
+  // A seeded ciphertext is saved without compression and its residues are
+  // packed to the bit length of their primes.
+  const auto widths = opt::residueWidths(*mContext);
 
   const uint32_t chunkSize = encodedBatchChunk();
   for (uint32_t jBegin = 0; jBegin < mNumBatch; jBegin += chunkSize) {
     const uint32_t jEnd = std::min<uint32_t>(mNumBatch, jBegin + chunkSize);
-    ctxtstream.clear();
-    ctxtstream.str("");
+    std::string payload;
 
     for (uint32_t j = jBegin; j < jEnd; ++j) {
       std::copy_n(encoded.data() + size_t(j) * mNumSlots,
                   mNumSlots, plainVec.data());
       mBatchEncoder->encode(plainVec, ptxt);
-      mEncryptor->encrypt_symmetric(ptxt).save(ctxtstream);
+      std::stringstream one;
+      mEncryptor->encrypt_symmetric(ptxt).save(one, compr_mode_type::none);
+      opt::packQuery(one.str(), mNumSlots, widths, payload);
     }
 
-    auto payload = ctxtstream.str();
     co_await chl.send(move(payload));
   }
 
@@ -1198,27 +1412,17 @@ Proto SspmtReceiver::send_encoded_chunks(const std::vector<oc::block> &X,
   profileMark("input_encrypt_send");
 }
 
-Proto SspmtReceiver::recv_decoded_chunks(
-    std::vector<seal::Ciphertext> &decoded_in_he, Socket &chl) {
+Proto SspmtReceiver::recv_decoded_chunks(Socket &chl) {
+  // The returned ciphertexts stay in their packed form until decryption.
   const uint32_t numLayers = mLayerBudget;
-  decoded_in_he.resize(numLayers);
-  SEALContext context = *mContext;
+  mReturnPayload.clear();
   string recvstring;
-  stringstream recvstream;
 
   const uint32_t chunkSize = decodedLayerChunk();
   for (uint32_t layerBegin = 0; layerBegin < numLayers;
        layerBegin += chunkSize) {
-    const uint32_t layerEnd =
-        std::min<uint32_t>(numLayers, layerBegin + chunkSize);
     co_await chl.recvResize(recvstring);
-
-    recvstream.clear();
-    recvstream.str(recvstring);
-
-    for (uint32_t i = layerBegin; i < layerEnd; ++i) {
-      decoded_in_he[i].unsafe_load(context, recvstream);
-    }
+    mReturnPayload.append(recvstring);
   }
 
   setTimePoint("Receiver::Recv back and Serialize");
