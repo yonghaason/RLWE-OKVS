@@ -31,9 +31,10 @@ void checkSessionRowMap() {
                "row-map uint64 endpoint reduction is wrong");
   requireDense(PrimeFieldOkvs::reduceStartCandidate(0, 1, start) && start == 0,
                "singleton row-map domain is wrong");
-  // Independent hashlib.blake2b(...,digest_size=8) known-answer vector.
-  requireDense(PrimeFieldOkvs::sessionStart(oc::ZeroBlock, oc::ZeroBlock, 1785813) == 1560045,
-               "session row-map disagrees with independent Blake2b vector");
+  // Independent known-answer vector: AES-128 with the zero key maps the zero
+  // block to 66e94bd4ef8a2c3b..., whose low 64 bits reduce to this start.
+  requireDense(PrimeFieldOkvs::sessionStart(oc::ZeroBlock, oc::ZeroBlock, 1785813) == 599776,
+               "session row-map disagrees with the independent AES vector");
   uint32_t changed = 0;
   for (uint64_t i = 0; i < 256; ++i) {
     const auto key = oc::block(0x13528fc, i);

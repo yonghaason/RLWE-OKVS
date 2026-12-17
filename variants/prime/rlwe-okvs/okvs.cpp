@@ -9,7 +9,8 @@
 #include <algorithm>
 #include <cassert>
 #include <stdexcept>
-#include "cryptoTools/Crypto/RandomOracle.h"
+#include "cryptoTools/Crypto/AES.h"
+#include <sys/mman.h>
 
 using namespace std;
 using namespace seal;
@@ -113,28 +114,33 @@ namespace rlweOkvs
         return true;
     }
 
+    namespace {
+    // Row map: the start is the first candidate AES_seed(x) ^ x, for
+    // x = key ^ counter, that the rejection step accepts.
+    inline uint32_t rowMapStart(const oc::AES& rowMap, const oc::block& key, uint32_t range) {
+        uint32_t start = 0;
+        for (uint64_t counter = 0;; ++counter) {
+            const oc::block x = key ^ oc::block(0, counter);
+            const oc::block h = rowMap.ecbEncBlock(x) ^ x;
+            if (PrimeFieldOkvs::reduceStartCandidate(h.get<uint64_t>(0), range, start)) break;
+        }
+        return start;
+    }
+    }
+
     uint32_t PrimeFieldOkvs::sessionStart(oc::block key, oc::block sessionSeed,
                                          uint32_t range) {
-        if (!range) throw std::invalid_argument("row-map range is zero");
-        static constexpr char domain[] = "RLWE-OKVS-H-ROW-v1";
-        for (uint64_t counter = 0;; ++counter) {
-            oc::RandomOracle hash(8);
-            hash.Update(domain, sizeof(domain) - 1);
-            hash.Update(sessionSeed.data(), sizeof(oc::block));
-            hash.Update(key.data(), sizeof(oc::block));
-            uint8_t counterBytes[8], digest[8];
-            for (unsigned i = 0; i < 8; ++i)
-                counterBytes[i] = static_cast<uint8_t>(counter >> (8 * i));
-            hash.Update(counterBytes, 8);
-            hash.Final(digest);
-            uint64_t candidate = 0;
-            for (unsigned i = 0; i < 8; ++i)
-                candidate |= uint64_t(digest[i]) << (8 * i);
-            uint32_t start;
-            if (reduceStartCandidate(candidate, range, start)) return start;
-            if (counter == UINT64_MAX)
-                throw std::runtime_error("row-map rejection counter exhausted");
-        }
+        return rowMapStart(oc::AES(sessionSeed), key, range);
+    }
+
+    void PrimeFieldOkvs::generate_starts(
+        const std::vector<oc::block> &key,
+        std::vector<uint32_t> &start_pos) const
+    {
+        if (!mUseSessionRowMap) throw std::logic_error("generate_starts needs the session row map");
+        const oc::AES rowMap(mRowMapSeed);
+        const uint32_t range = mM - mW + 1;
+        for (uint32_t i = 0; i < mN; ++i) start_pos[i] = rowMapStart(rowMap, key[i], range);
     }
 
     void PrimeFieldOkvs::generate_band(
@@ -145,19 +151,21 @@ namespace rlweOkvs
     {
         u64 seed_u64 = seed.mData[0];
 
-#pragma GCC unroll 16
+        BandPrf prf;
+        prf.init(seed, mW, mModulus);
+        uint64_t tmp[64];
+        const oc::AES rowMap(mRowMapSeed);
         for (uint32_t i = 0; i < mN; ++i) {
             const void* p = key[i].data();
-            start_pos[i] = mUseSessionRowMap
-                ? sessionStart(key[i], mRowMapSeed, mM - mW + 1)
-                : XXH32(p, sizeof(oc::block), seed_u64) % (mM - mW + 1);
-            for (uint32_t j = 0; j < mW; j++) {
-                bands_flat[i*mW + j] = barrett_reduce_64(
-                    XXH64(p, sizeof(oc::block), seed_u64+j),
-                    mModulus);
+            if (mUseSessionRowMap) {
+                start_pos[i] = rowMapStart(rowMap, key[i], mM - mW + 1);
+            } else {
+                start_pos[i] = XXH32(p, sizeof(oc::block), seed_u64) % (mM - mW + 1);
             }
+            prf.row(key[i], tmp);
+            std::memcpy(bands_flat.data() + size_t(i) * mW, tmp, size_t(mW) * 8);
         }
-    };
+    }
 
 bool PrimeFieldOkvs::sgauss_elimination(
     std::vector<uint64_t>& bands_flat,
@@ -327,12 +335,201 @@ bool PrimeFieldOkvs::sgauss_elimination(
     return true;
 }
 
+    namespace {
+    inline uint64_t invModInt64(uint64_t value, uint64_t modulus) {
+        // Cofactors stay below the modulus in absolute value.
+        int64_t t = 0, nt = 1;
+        uint64_t r = modulus, nr = value;
+        while (nr != 0) {
+            const uint64_t q = r / nr;
+            const uint64_t tr = r - q * nr;
+            r = nr; nr = tr;
+            const int64_t tt = t - int64_t(q) * nt;
+            t = nt; nt = tt;
+        }
+        return uint64_t(t < 0 ? t + int64_t(modulus) : t);
+    }
+    // floor(x * 2^64 / p) for x < p.
+    inline uint64_t shoupQuotient(uint64_t x, uint64_t p) {
+        uint64_t q, r;
+        __asm__("divq %4" : "=a"(q), "=d"(r) : "a"(uint64_t(0)), "d"(x), "r"(p) : "cc");
+        (void)r;
+        return q;
+    }
+    inline uint64_t shoupMul(uint64_t x, uint64_t y, uint64_t yq, uint64_t p) {
+        const uint64_t hi = uint64_t((unsigned __int128)x * yq >> 64);
+        uint64_t r = x * y - hi * p;
+        return r >= p ? r - p : r;
+    }
+    }
+
+    bool PrimeFieldOkvs::encodeFast(
+        const vector<block> &key,
+        const vector<uint64_t> &value,
+        vector<uint64_t> &solution,
+        oc::block seed)
+    {
+        constexpr size_t S = 64;  // row stride
+        const uint64_t p = mModulus.value();
+        if (mModulus.bit_count() > 60 || mW > 64) throw std::logic_error("encodeFast: unsupported size");
+        vector<uint32_t> start(mN);
+        generate_starts(key, start);
+
+        // Sort the rows by start position (radix sort on start, stable).
+        vector<uint64_t> ks(mN), ks2(mN);
+        for (uint32_t i = 0; i < mN; ++i) ks[i] = (uint64_t(start[i]) << 32) | i;
+        for (unsigned shift = 32; (uint64_t(mM) >> (shift - 32)) != 0; shift += 11) {
+            uint32_t cnt[2049] = {0};
+            for (uint32_t i = 0; i < mN; ++i) ++cnt[((ks[i] >> shift) & 2047) + 1];
+            for (unsigned b = 0; b < 2048; ++b) cnt[b + 1] += cnt[b];
+            for (uint32_t i = 0; i < mN; ++i) ks2[cnt[(ks[i] >> shift) & 2047]++] = ks[i];
+            ks.swap(ks2);
+        }
+        vector<uint32_t> s_perm(mN), offsets(mN, 0);
+        vector<uint64_t> v_perm(mN), inv_perm(mN);
+        for (uint32_t i = 0; i < mN; ++i) {
+            s_perm[i] = uint32_t(ks[i] >> 32);
+            v_perm[i] = value[uint32_t(ks[i])];
+        }
+
+        const size_t bytes = ((size_t(mN) + 2) * S * 8 + (size_t(2) << 20) - 1) >> 21 << 21;
+        void* mem = mmap(nullptr, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+        if (mem == MAP_FAILED) throw std::bad_alloc();
+        madvise(mem, bytes, MADV_HUGEPAGE);
+        struct Unmap { void* m; size_t b; ~Unmap() { munmap(m, b); } } unmap{mem, bytes};
+        uint64_t* const rows = static_cast<uint64_t*>(mem) + S;
+        vector<uint64_t*> row_ptr(mN);
+        for (uint32_t i = 0; i < mN; ++i) row_ptr[i] = rows + size_t(i) * S;
+
+        BandPrf prf;
+        prf.init(seed, mW, mModulus);
+        uint32_t gen = 0;
+        uint32_t previous_pivot = 0;
+#if defined(__AVX512F__) && defined(__AVX512DQ__)
+        const __m512i vp = _mm512_set1_epi64((long long)p);
+        const __m512i vp2 = _mm512_set1_epi64((long long)(2 * p));
+#endif
+
+        for (uint32_t i = 0; i < mN; ++i) {
+            // Every row touched while row i is the pivot starts before
+            // s_perm[i] + mW; the rows not yet generated are sorted by start.
+            const uint64_t horizon = uint64_t(s_perm[i]) + 2 * mW;
+            while (gen < mN && s_perm[gen] <= horizon) {
+                prf.row(key[uint32_t(ks[gen])], rows + size_t(gen) * S);
+                ++gen;
+            }
+            uint64_t* row_i = row_ptr[i];
+            uint32_t off = offsets[i];
+            while (off < mW && row_i[off] == 0) ++off;
+            if (off == mW) return false;
+            offsets[i] = off;
+            uint64_t pivot_val = row_i[off];
+            uint32_t pivot_col = s_perm[i] + off;
+            const uint64_t first_possible = i
+                ? std::max<uint64_t>(s_perm[i], uint64_t(previous_pivot) + 1)
+                : s_perm[i];
+            if (pivot_col > first_possible) {
+                uint32_t selected = i;
+                uint32_t smallest = pivot_col;
+                for (uint32_t r = i + 1; r < mN; ++r) {
+                    if (s_perm[r] > smallest) break;
+                    uint32_t co = offsets[r];
+                    while (co < mW && row_ptr[r][co] == 0) ++co;
+                    if (co == mW) return false;
+                    offsets[r] = co;
+                    const uint32_t candidate = s_perm[r] + co;
+                    if (candidate < smallest) { selected = r; smallest = candidate; }
+                }
+                if (selected != i) {
+                    std::rotate(row_ptr.begin() + i, row_ptr.begin() + selected, row_ptr.begin() + selected + 1);
+                    std::rotate(v_perm.begin() + i, v_perm.begin() + selected, v_perm.begin() + selected + 1);
+                    std::rotate(s_perm.begin() + i, s_perm.begin() + selected, s_perm.begin() + selected + 1);
+                    std::rotate(offsets.begin() + i, offsets.begin() + selected, offsets.begin() + selected + 1);
+                    row_i = row_ptr[i];
+                    off = offsets[i];
+                    pivot_val = row_i[off];
+                    pivot_col = s_perm[i] + off;
+                }
+            }
+            previous_pivot = pivot_col;
+            const uint64_t inv_val = invModInt64(pivot_val, p);
+            const uint64_t inv_q = shoupQuotient(inv_val, p);
+            inv_perm[i] = inv_val;
+            const uint32_t v0 = off / 8;
+
+            for (uint32_t r = i + 1; r < mN; ++r) {
+                if (s_perm[r] > pivot_col) break;
+                uint64_t* row_r = row_ptr[r];
+                const uint32_t idx_r = pivot_col - s_perm[r];
+                const uint64_t factor = row_r[idx_r];
+                if (!factor) continue;
+                const uint64_t lambda = shoupMul(factor, inv_val, inv_q, p);
+                const uint64_t lq = shoupQuotient(lambda, p);
+                // Entries of row_i before off and past the band are zero, so
+                // whole vectors can be processed; row_r moves by off - idx_r.
+                const ptrdiff_t delta = ptrdiff_t(off) - ptrdiff_t(idx_r);
+#if defined(__AVX512F__) && defined(__AVX512DQ__)
+                const __m512i vl = _mm512_set1_epi64((long long)lambda);
+                const __m512i vq0 = _mm512_set1_epi64((long long)(lq & 0xffffffffull));
+                const __m512i vq1 = _mm512_set1_epi64((long long)(lq >> 32));
+                for (uint32_t v = v0; v < 8; ++v) {
+                    const __m512i x = _mm512_loadu_si512(row_i + 8 * v);
+                    const __m512i x1 = _mm512_srli_epi64(x, 32);
+                    // High half of x * lq, short by at most 2.
+                    const __m512i hi = _mm512_add_epi64(
+                        _mm512_mul_epu32(x1, vq1),
+                        _mm512_add_epi64(_mm512_srli_epi64(_mm512_mul_epu32(x, vq1), 32),
+                                         _mm512_srli_epi64(_mm512_mul_epu32(x1, vq0), 32)));
+                    __m512i t = _mm512_sub_epi64(_mm512_mullo_epi64(x, vl), _mm512_mullo_epi64(hi, vp));
+                    t = _mm512_min_epu64(t, _mm512_sub_epi64(t, vp2));
+                    t = _mm512_min_epu64(t, _mm512_sub_epi64(t, vp));
+                    uint64_t* dst = row_r + 8 * v - delta;
+                    const __m512i y = _mm512_loadu_si512(dst);
+                    __m512i z = _mm512_sub_epi64(y, t);
+                    z = _mm512_min_epu64(z, _mm512_add_epi64(z, vp));
+                    _mm512_storeu_si512(dst, z);
+                }
+#else
+                for (uint32_t j = 8 * v0; j < S; ++j) {
+                    const uint64_t t = shoupMul(row_i[j], lambda, lq, p);
+                    uint64_t& y = row_r[ptrdiff_t(j) - delta];
+                    y = y >= t ? y - t : y + p - t;
+                }
+#endif
+                row_r[idx_r] = 0;
+                if (offsets[r] <= idx_r) offsets[r] = idx_r + 1;
+                const uint64_t tb = shoupMul(v_perm[i], lambda, lq, p);
+                v_perm[r] = v_perm[r] >= tb ? v_perm[r] - tb : v_perm[r] + p - tb;
+            }
+        }
+
+        solution.assign(mM, 0);
+        for (int i = static_cast<int>(mN) - 1; i >= 0; --i) {
+            const uint64_t* row_i = row_ptr[i];
+            const uint32_t base = s_perm[i];
+            const uint32_t off = offsets[i];
+            __uint128_t acc128 = 0;
+            const uint64_t* a = row_i + off + 1;
+            const uint64_t* b = solution.data() + base + off + 1;
+            const uint64_t* e = row_i + mW;
+            for (; a < e; ++a, ++b) acc128 += static_cast<__uint128_t>(*a) * (*b);
+            uint64_t limbs[2] = {static_cast<uint64_t>(acc128), static_cast<uint64_t>(acc128 >> 64)};
+            const uint64_t acc = barrett_reduce_128(limbs, mModulus);
+            const uint64_t rhs = sub_uint_mod(v_perm[i], acc, mModulus);
+            solution[base + off] = multiply_uint_mod(rhs, inv_perm[i], mModulus);
+        }
+        return true;
+    }
+
     bool PrimeFieldOkvs::encode(
         const vector<block> &key,
         const vector<uint64_t> &value,
         vector<uint64_t> &encoded,
         oc::block seed)
 {
+    if (mUseSessionRowMap) {
+        return encodeFast(key, value, encoded, seed);
+    }
     vector<uint64_t> bands_flat(mN*mW);
     vector<uint32_t> start_pos(mN);
     generate_band(key, bands_flat, start_pos, seed);
