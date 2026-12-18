@@ -22,7 +22,7 @@ set_target_properties(xxHash::xxhash PROPERTIES
     INTERFACE_INCLUDE_DIRECTORIES "${XXHASH_INCLUDE_DIR}"
 )
 
-set(variant_dir "${CMAKE_CURRENT_SOURCE_DIR}/variants/${RLWE_VARIANT}")
+set(variant_dir "${CMAKE_CURRENT_SOURCE_DIR}/src/variants/${RLWE_VARIANT}")
 add_library(RLWEOKVS STATIC
     "${variant_dir}/rlwe-okvs/okvs.cpp"
     "${variant_dir}/rlwe-okvs/sspmt.cpp"
