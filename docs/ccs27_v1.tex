@@ -1099,7 +1099,7 @@ We use two standard optimizations for the ciphertext sizes. The receiver encrypt
 
 
 \paragrap{R(S)B parameters}
-By \Cref{lem:h-spacing-rank}, we choose $(\varepsilon,w)$ as in \cite{BPSY23}, by extrapolating measured encoding-failure rates to the target $2^{-40}$, as described in \Cref{sec:OKVS experiment}.
+For the bands over $\Z_p$, we choose $(\varepsilon,w)$ by the method of \cite{BPSY23}, namely by extrapolating measured encoding-failure rates to the target $2^{-40}$, as described in \Cref{sec:OKVS experiment}.
 
 Increasing $\varepsilon$ lengthens the encoding and can allow a narrower band. The encoding length determines how many input ciphertexts are sent, while the band width affects the number of plaintext--ciphertext products.
 The parameters in \Cref{tab:rsb_params} are balancing choices from internal experiments.
@@ -1183,7 +1183,7 @@ For computation, \Cref{prop:homdecode} gives $O(w+\zeta)$ plaintext--ciphertext 
 %%%%%%%%%%%%%%%%%%%%%%%%6.2%%%%%%%%%%%%%%%%
 \subsection{Experimental Comparison}\label{subsec:experimental comparison}
 This section provides a concrete performance evaluation and comparison with recent PSU and RPMT/ssPMT protocols. 
-\Cref{tab:sspmt-comparison,tab:psu-comparison} compare the membership tests and end-to-end PSU, respectively. \Cref{tab:pso-comparison} in \Cref{sec:pso-ops} reports the costs of the other PSOs. All numbers in this section are obtained from running the public implementations on our machine, and we compare only with state-of-the-art protocols. In particular, our starting point \cite{ZCL+23} is excluded, because the later protocols~\cite{CZZ+24,HWY+26} report better performance than it.
+\Cref{tab:sspmt-comparison,tab:psu-comparison} compare the membership tests and end-to-end PSU, respectively. \Cref{tab:pso-comparison} in \Cref{app:pso-costs} reports the costs of the other PSOs. All numbers in this section are obtained from running the public implementations on our machine, and we compare only with state-of-the-art protocols. In particular, our starting point \cite{ZCL+23} is excluded, because the later protocols~\cite{CZZ+24,HWY+26} report better performance than it.
 
 
 \paragrap{Experiment environments}
@@ -1201,10 +1201,10 @@ In the literature on PSOs, the costs are often reported separately for an offlin
 
 \paragrap{An issue in the implementation of \cite{HWY+26}}
 Recall from \Cref{subsec:blocks} that the ssPEQT is typically realized with the GMW protocol and that its triples are generated with silent OT. Silent OT relies on a linear code, and the default code of \texttt{libOTe} is the block-accumulate code. However, we found that the implementation of \cite{HWY+26}, the state of the art among the previous DEL-free protocols, replaces this code with another code named Tungsten, without mentioning it in the paper.
-This code change from block-accumulate to Tungsten improves their performance considerably: measured on our machine for $n = 2^{20}$, \cite{HWY+26}-Fast and \cite{HWY+26}-Low take $9.71$\,s and $13.85$\,s with Tungsten, and $31.83$\,s and $21.85$\,s with the block-accumulate code.
+This code change from block-accumulate to Tungsten improves their performance considerably: measured on our machine for $n = 2^{20}$, \cite{HWY+26}-Fast and \cite{HWY+26}-Low take $12.78$\,s and $13.10$\,s with Tungsten, and $31.83$\,s and $21.85$\,s with the block-accumulate code.
 However, the security of Tungsten has not been established: to the best of our knowledge, no publication analyses this code, and \texttt{libOTe} itself marks it as experimental. Indeed, another linear code named Silver~\cite{CRR21} was proposed as an extremely efficient code with a conjectured minimum distance, but \cite{RRT23} later showed that this conjecture is false and gave concretely efficient attacks on it.
 
-We therefore regard the block-accumulate code as the appropriate choice, and we use it in both our implementation and that of \cite{HWY+26}. Apart from this change, we run the implementation of \cite{HWY+26} as it is. Note that with Tungsten, circuit-PSI takes $8.96$\,s and our protocol takes $3.71$\,s, which is still faster than circuit-PSI and both variants of \cite{HWY+26}.
+We therefore regard the block-accumulate code as the appropriate choice, and we use it in both our implementation and that of \cite{HWY+26}. Apart from this change, we run the implementation of \cite{HWY+26} as it is. Note that with Tungsten, circuit-PSI takes $8.54$\,s and our protocol takes $3.80$\,s, which is still faster than circuit-PSI and both variants of \cite{HWY+26}; \Cref{sec:tungsten} gives the full comparison.
 
 \begin{table}[t]
   \centering
@@ -1225,7 +1225,7 @@ We therefore regard the block-accumulate code as the appropriate choice, and we 
     \multirow{6}{*}{$2^{16}$}
       & \cite{CZZ+24}$^{\ddagger}$ & 4.67 & 2.45 & 3.31 & 3.46 & 6.37 \\
     \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
-      & \cite{WCS+26} & 246.35 & 2.83 & 13.66 & 30.08 & 206.93 \\
+      & \cite{WCS+26} & 234.94 & 2.83 & 13.66 & 30.08 & 206.93 \\
       & \cite{HWY+26}-Fast & 24.05 & \SECOND{1.38} & \SECOND{3.40} & 4.13 & 18.69 \\
       & \cite{HWY+26}-Low & \SECOND{6.92} & 1.78 & 4.35 & 4.58 & \SECOND{8.20} \\
       & Circuit-PSI$^{\star}$ & \BEST{6.47} & 1.50 & 3.75 & \SECOND{3.99} & \BEST{7.44} \\
@@ -1234,7 +1234,7 @@ We therefore regard the block-accumulate code as the appropriate choice, and we 
     \multirow{6}{*}{$2^{18}$}
       & \cite{CZZ+24}$^{\ddagger}$ & 18.66 & 9.80 & 11.12 & 11.95 & 23.99 \\
     \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
-      & \cite{WCS+26} & 981.18 & 11.18 & 40.64 & 108.67 & 807.13 \\
+      & \cite{WCS+26} & 935.73 & 11.18 & 40.64 & 108.67 & 807.13 \\
       & \cite{HWY+26}-Fast & 95.31 & 7.80 & 12.02 & 15.18 & 71.25 \\
       & \cite{HWY+26}-Low & \SECOND{26.32} & 5.55 & 9.62 & 10.48 & 25.22 \\
       & Circuit-PSI$^{\star}$ & \BEST{24.62} & \SECOND{4.47} & \SECOND{8.03} & \SECOND{8.94} & \BEST{23.15} \\
@@ -1243,7 +1243,7 @@ We therefore regard the block-accumulate code as the appropriate choice, and we 
     \multirow{6}{*}{$2^{20}$}
       & \cite{CZZ+24}$^{\ddagger}$ & 74.66 & 39.20 & 42.14 & 46.59 & 99.18 \\
     \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
-      & \cite{WCS+26} & 3920.46 & 45.02 & 150.65 & 400.80 & 3217.59 \\
+      & \cite{WCS+26} & 3738.84 & 45.02 & 150.65 & 400.80 & 3217.59 \\
       & \cite{HWY+26}-Fast & 380.86 & 31.83 & 39.83 & 52.90 & 289.00 \\
       & \cite{HWY+26}-Low & 105.83 & 21.85 & 27.85 & 32.29 & 97.99 \\
       & Circuit-PSI$^{\star}$ & \SECOND{98.63} & \SECOND{17.37} & \SECOND{22.34} & \SECOND{26.59} & \SECOND{90.09} \\
@@ -1252,7 +1252,7 @@ We therefore regard the block-accumulate code as the appropriate choice, and we 
     \multirow{6}{*}{$2^{22}$}
       & \cite{CZZ+24}$^{\ddagger}$ & 298.63 & 158.97 & 168.52 & 187.18 & 404.55 \\
     \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
-      & \cite{WCS+26} & 15677.34 & 179.12 & 594.24 & 1577.23 & 13077.83 \\
+      & \cite{WCS+26} & 14951.08 & 179.12 & 594.24 & 1577.23 & 13077.83 \\
       & \cite{HWY+26}-Fast & -- & -- & -- & -- & -- \\
       & \cite{HWY+26}-Low & 431.52 & 91.01 & 103.79 & 123.75 & 393.44 \\
       & Circuit-PSI$^{\star}$ & \BEST{400.13} & \SECOND{70.98} & \SECOND{82.46} & \SECOND{100.91} & \SECOND{349.98} \\
@@ -1270,11 +1270,11 @@ We therefore regard the block-accumulate code as the appropriate choice, and we 
 
 \paragrap{Comparison of membership tests}
 \Cref{tab:sspmt-comparison} compares the RPMT of \cite{CZZ+24}, the {\em permuted-batch} ssPMT (pbssPMT) of \cite{WCS+26}, the two ssPMTs of \cite{HWY+26}, circuit-PSI, and our relaxed ssPMT. 
-All ssPMTs in this table give several PSOs, as described in \Cref{sec:pso-ops}. For PSI-Cardinality, PSI-Sum, and PSI-Threshold, these constructions add little to the cost of the ssPMT, and \Cref{tab:pso-comparison} in \Cref{sec:pso-ops} reports the added costs. PSU, however, requires a separate comparison, because some of these protocols require an additional P\&S and the others do not. \Cref{tab:psu-comparison} therefore compares PSU costs.
+All ssPMTs in this table give several PSOs, as described in \Cref{sec:pso-ops}. For PSI-Cardinality, PSI-Sum, and PSI-Threshold, these constructions add little to the cost of the ssPMT, and \Cref{tab:pso-comparison} in \Cref{app:pso-costs} reports the added costs. PSU, however, requires a separate comparison, because some of these protocols require an additional P\&S and the others do not. \Cref{tab:psu-comparison} therefore compares PSU costs.
 
 As a DEL-leaky baseline, the state-of-the-art RPMT of~\cite{CZZ+24} requires less communication than our relaxed ssPMT at all four set sizes. However, our relaxed ssPMT is faster than this RPMT in every measured setting except $n=2^{16}$ at 10\,Mbps.
 
-Compared with the DEL-free pbssPMT of~\cite{WCS+26}, our protocol is faster in every measured setting. Across the four set sizes, its LAN speedup ranges from $6.29\times$ to $8.38\times$, and the protocol of~\cite{WCS+26} requires $28.2\times$ to $40.3\times$ the communication.
+Compared with the DEL-free pbssPMT of~\cite{WCS+26}, our protocol is faster in every measured setting. Across the four set sizes, its LAN speedup ranges from $6.29\times$ to $8.38\times$, and the protocol of~\cite{WCS+26} requires $26.9\times$ to $38.4\times$ the communication.
 However, this gap comes from its ssPEQT realization and not from its construction; see \Cref{rem:wcs-eq} below.
 Between the two ssPMTs of \cite{HWY+26}, \cite{HWY+26}-Low requires less communication at every set size and is faster for $n\ge 2^{18}$.
 
@@ -1282,7 +1282,7 @@ Most importantly, a strong baseline already existed before the recent ssPMTs. As
 
 
 \begin{remark}[Communication of \cite{WCS+26}]\label{rem:wcs-eq}
-As \Cref{tab:sspmt-comparison} shows, the protocol of \cite{WCS+26} requires far more communication than the other protocols. However, this cost comes from its ssPEQT realization, which does not use the GMW protocol and silent OT, and not from its construction. More precisely, it uses the two-party equality test of \cite{LKZ+25}, and we found that its implementation generates the OTs for this test with the IKNP OT extension~\cite{IKNP03} and not with silent OT. Its offline phase therefore accounts for most of its communication. With the GMW protocol and silent OT, the protocol of \cite{WCS+26} consists of the same steps as \cite{HWY+26}-Low; see also \Cref{fig:cpsi-variants}. \cite{HWY+26}-Low sends $105.83$\,MB at $n=2^{20}$, whereas the protocol of \cite{WCS+26} sends $3920.46$\,MB.
+As \Cref{tab:sspmt-comparison} shows, the protocol of \cite{WCS+26} requires far more communication than the other protocols. However, this cost comes from its ssPEQT realization, which does not use the GMW protocol and silent OT, and not from its construction. More precisely, it uses the two-party equality test of \cite{LKZ+25}, and we found that its implementation generates the OTs for this test with the IKNP OT extension~\cite{IKNP03} and not with silent OT. Its offline phase therefore accounts for most of its communication. With the GMW protocol and silent OT, the protocol of \cite{WCS+26} consists of the same steps as \cite{HWY+26}-Low; see also \Cref{fig:cpsi-variants}. \cite{HWY+26}-Low sends $105.83$\,MB at $n=2^{20}$, whereas the protocol of \cite{WCS+26} sends $3738.84$\,MB.
 \end{remark}
 
 
@@ -1309,7 +1309,7 @@ As \Cref{tab:sspmt-comparison} shows, the protocol of \cite{WCS+26} requires far
     \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
       & \cite{TBZ+25}$^{\S}$ & 17.56 & 6.64 & 8.79 & 9.65 & 21.58 \\
       & \cite{JSZG24} & 144.10 & 1.60 & 31.41 & 52.82 & 120.00 \\
-      & \cite{WCS+26} & 249.05 & 2.80 & 14.30 & 30.24 & 206.47 \\
+      & \cite{WCS+26} & 237.51 & 2.80 & 14.30 & 30.24 & 206.47 \\
       & \cite{HWY+26}-Fast & 25.19 & \SECOND{1.42} & \SECOND{3.78} & \SECOND{4.57} & 19.97 \\
       & \cite{HWY+26}-Low & \BEST{8.06} & 1.84 & 4.76 & 5.07 & \BEST{9.62} \\
       & \textbf{Ours} & \SECOND{10.32} & \BEST{0.62} & \BEST{2.82} & \BEST{3.25} & \SECOND{10.41} \\
@@ -1320,7 +1320,7 @@ As \Cref{tab:sspmt-comparison} shows, the protocol of \cite{WCS+26} requires far
     \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
       & \cite{TBZ+25}$^{\S}$ & 68.60 & 25.59 & 28.63 & 32.68 & 112.72 \\
       & \cite{JSZG24} & 605.79 & \SECOND{5.47} & 37.27 & 68.42 & 501.62 \\
-      & \cite{WCS+26} & 991.60 & 11.24 & 41.29 & 104.03 & 818.09 \\
+      & \cite{WCS+26} & 945.66 & 11.24 & 41.29 & 104.03 & 818.09 \\
       & \cite{HWY+26}-Fast & 99.66 & 7.87 & 12.65 & 15.83 & 75.24 \\
       & \cite{HWY+26}-Low & \BEST{30.66} & 5.75 & \SECOND{10.33} & \SECOND{11.36} & \SECOND{29.82} \\
       & \textbf{Ours} & \SECOND{32.24} & \BEST{1.92} & \BEST{4.84} & \BEST{6.45} & \BEST{29.81} \\
@@ -1331,7 +1331,7 @@ As \Cref{tab:sspmt-comparison} shows, the protocol of \cite{WCS+26} requires far
     \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
       & \cite{TBZ+25}$^{\S}$ & 275.73 & 100.77 & 108.51 & 125.10 & 321.20 \\
       & \cite{JSZG24} & 2548.53 & 24.55 & 84.10 & 264.74 & 2203.63 \\
-      & \cite{WCS+26} & 3961.71 & 45.11 & 152.43 & 400.96 & 3254.43 \\
+      & \cite{WCS+26} & 3778.18 & 45.11 & 152.43 & 400.96 & 3254.43 \\
       & \cite{HWY+26}-Fast & 398.00 & 31.80 & 41.03 & 54.91 & 301.32 \\
       & \cite{HWY+26}-Low & \SECOND{122.96} & \SECOND{22.36} & \SECOND{29.26} & \SECOND{34.79} & \SECOND{115.80} \\
       & \textbf{Ours} & \BEST{120.41} & \BEST{7.55} & \BEST{13.50} & \BEST{19.53} & \BEST{104.95} \\
@@ -1342,7 +1342,7 @@ As \Cref{tab:sspmt-comparison} shows, the protocol of \cite{WCS+26} requires far
     \arrayrulecolor{gray!35}\cmidrule{2-7}\arrayrulecolor{black}
       & \cite{TBZ+25}$^{\S}$ & 1114.42 & 407.05 & 433.95 & 501.18 & 1319.57 \\
       & \cite{JSZG24} & 10700.40 & 119.81 & 330.36 & 942.31 & 5453.89 \\
-      & \cite{WCS+26} & 15841.91 & 179.52 & 599.79 & 1594.22 & 13213.29 \\
+      & \cite{WCS+26} & 15108.00 & 179.52 & 599.79 & 1594.22 & 13213.29 \\
       & \cite{HWY+26}-Fast & -- & -- & -- & -- & -- \\
       & \cite{HWY+26}-Low & \BEST{499.78} & \SECOND{91.56} & \SECOND{107.83} & \SECOND{131.13} & \SECOND{454.45} \\
       & \textbf{Ours} & \SECOND{504.42} & \BEST{33.27} & \BEST{49.41} & \BEST{72.31} & \BEST{421.27} \\
@@ -1466,7 +1466,8 @@ The proposed relaxed ssPMT prevents either party from directly learning the inte
 We are not aware of additional ethical risks specific to the experiments conducted in this work.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%5
-\section{\texorpdfstring{Recent ssPMTs and Circuit-PSI}{Recent ssPMTs and Circuit-PSI}}\label{app:decomposition}
+\section{Relaxed ssPMT and PSOs}
+\subsection{Recent ssPMTs and Circuit-PSI}\label{app:decomposition}
 \Cref{fig:cpsi-variants} lists the secret-shared membership tests in the PSO literature. Circuit-PSI~\cite{PSTY19,RS21,CGS22,RR22,BPSY23} hashes the two sets by cuckoo and simple hashing, runs an OPPRF on the bins, and tests equality on the resulting strings in secret-shared form.\footnote{Earlier circuit-PSI protocols~\cite{HEK12,PSWW18} compare the elements inside a generic circuit.} Several works build PSOs on these steps and a P\&S~\cite{GMR+21,CSSW24,KLS26}.
 
 The constructions of recent works~\cite{JSZG24,TBZ+25,HWY+26,WCS+26} also consist of the steps of circuit-PSI and one permutation. However, none of them presents its construction as circuit-PSI followed by a permutation. Instead, they present the construction by grouping the steps into primitives under new names, namely bECRG~\cite{JSZG24}, pECRG, pMCRG, nECRG, and pnMCRG~\cite{TBZ+25}, ssPMT-low~\cite{HWY+26}, and pSEQT and pbssPMT~\cite{WCS+26}. In particular, the ssPMT-low of \cite{HWY+26} permutes the output bits of the equality test, as \cite{CSSW24} already does, and differs from \cite{CSSW24} in that the permuted bits stay secret-shared.
@@ -1486,7 +1487,7 @@ Note that \cite{LG23} and the ssPMT-fast of \cite{HWY+26} test one element at a 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % \section{\texorpdfstring{\magenta{Private Set Operations from the Relaxed ssPMT}}{Private Set Operations from the Relaxed ssPMT}}\label{sec:pso-ops}
-\section{\texorpdfstring{PSOs from the Relaxed ssPMT}{PSOs from the Relaxed ssPMT}}\label{sec:pso-ops}
+\subsection{PSOs from the Relaxed ssPMT}\label{sec:pso-ops}
 
 The relaxed ssPMT suffices for PSI-Cardinality, PSI-Sum, and PSI-Threshold, and only PSU requires an additional P\&S. \Cref{fig:protocol-building-blocks} shows how each operation is obtained from it, and how \cite{WCS+26} and \cite{HWY+26} arrange the same steps.
 Let \(\vec b_X\) and \(\vec b_Y\) denote the output shares of $\mathcal{F}_{\mathsf{rssPMT}}$, which satisfy \(\vec b_X\oplus\vec b_Y=\vec b\in\{0,1\}^{\ell_b}\), and let \(\phi\) denote the placement map known to the sender. Recall that $b_k=0$ for every position $k\notin\phi([n_x])$.
@@ -1536,7 +1537,11 @@ Similarly, PSU can be obtained from the relaxed ssPMT by first shuffling the mem
 For further details, see~\cite{CSSW24}.
 
 
-\paragrap{Costs of PSI-Cardinality, PSI-Sum, and PSI-Threshold}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Additional Experimental Results}
+\subsection{Costs of PSI-Cardinality, PSI-Sum, and PSI-Threshold}\label{app:pso-costs}
 \Cref{tab:pso-comparison} reports the costs that PSI-Cardinality, PSI-Threshold, and PSI-Sum add to our relaxed ssPMT by the constructions of \Cref{sec:pso-ops}. These costs are small compared with the costs of the relaxed ssPMT in \Cref{tab:sspmt-comparison}, which confirms that the membership test dominates the end-to-end cost.
 
 \begin{table}[htbp]
@@ -1573,8 +1578,104 @@ For further details, see~\cite{CSSW24}.
   }
 \end{table}
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\section{\texorpdfstring{Band Widths for Random Bands over $\Z_p$}{Band Widths for Random Bands over Z\_p}}\label{sec:OKVS experiment}
+\subsection{Results with the Tungsten Code}\label{sec:tungsten}
+Recall from \Cref{subsec:experimental comparison} that the implementation of \cite{HWY+26} generates its silent OTs with the Tungsten code, and that \Cref{tab:sspmt-comparison,tab:psu-comparison} use the block-accumulate code instead. For reference, \Cref{tab:sspmt-tungsten,tab:psu-tungsten} repeat the two comparisons with Tungsten in both our implementation and that of \cite{HWY+26}. The numbers of the other protocols are the same as in \Cref{tab:sspmt-comparison,tab:psu-comparison}, so we omit them. With Tungsten, our relaxed ssPMT is $1.97\times$ to $2.32\times$ faster than circuit-PSI on LAN and requires $1.03\times$ to $1.41\times$ the communication. Similarly, our PSU is $2.17\times$ to $2.52\times$ faster than the ePSU of \cite{HWY+26}-Low on LAN and requires $1.03\times$ to $1.34\times$ the communication.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Comparison of membership tests with the Tungsten code. The best and the second-best values are shaded.}
+  \label{tab:sspmt-tungsten}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.07}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{ccccccc}
+    \toprule
+    \multirow{2}{*}{\makecell{Set\\Size}} &
+    \multirow{2}{*}{Protocol} &
+    \multirow{2}{*}{\makecell{Comm.\\(MB)}} &
+    \multicolumn{4}{c}{Runtime (s)} \\
+    \cline{4-7}
+    & & & 10Gbps & 1Gbps & 100Mbps & 10Mbps \\
+    \midrule
+    \multirow{4}{*}{$2^{16}$}
+      & \cite{HWY+26}-Fast & 22.86 & 0.98 & 3.02 & 3.93 & 18.51 \\
+      & \cite{HWY+26}-Low & \SECOND{6.60} & 0.94 & 3.10 & 3.37 & \SECOND{7.39} \\
+      & Circuit-PSI$^{\star}$ & \BEST{6.17} & \SECOND{0.66} & \SECOND{2.58} & \SECOND{2.79} & \BEST{6.63} \\
+      & \textbf{Ours} & 8.72 & \BEST{0.31} & \BEST{1.92} & \BEST{2.24} & 8.23 \\
+    \midrule
+    \multirow{4}{*}{$2^{18}$}
+      & \cite{HWY+26}-Fast & 90.44 & 3.30 & 6.94 & 10.69 & 68.50 \\
+      & \cite{HWY+26}-Low & \SECOND{25.10} & 3.30 & 6.46 & 7.83 & 24.03 \\
+      & Circuit-PSI$^{\star}$ & \BEST{23.48} & \SECOND{2.22} & \SECOND{5.05} & \SECOND{6.31} & \BEST{22.00} \\
+      & \textbf{Ours} & 26.36 & \BEST{0.96} & \BEST{2.65} & \BEST{3.92} & \SECOND{23.28} \\
+    \midrule
+    \multirow{4}{*}{$2^{20}$}
+      & \cite{HWY+26}-Fast & 361.16 & 12.78 & 21.21 & 37.78 & 273.19 \\
+      & \cite{HWY+26}-Low & 100.93 & 13.10 & 18.78 & 23.37 & 89.66 \\
+      & Circuit-PSI$^{\star}$ & \BEST{94.06} & \SECOND{8.54} & \SECOND{13.43} & \SECOND{17.78} & \SECOND{81.91} \\
+      & \textbf{Ours} & \SECOND{97.25} & \BEST{3.80} & \BEST{6.75} & \BEST{11.54} & \BEST{81.80} \\
+    \midrule
+    \multirow{4}{*}{$2^{22}$}
+      & \cite{HWY+26}-Fast & -- & -- & -- & -- & -- \\
+      & \cite{HWY+26}-Low & 411.53 & 54.73 & 68.30 & 88.39 & 359.12 \\
+      & Circuit-PSI$^{\star}$ & \BEST{381.59} & \SECOND{35.58} & \SECOND{46.74} & \SECOND{65.35} & \BEST{315.67} \\
+      & \textbf{Ours} & \SECOND{410.45} & \BEST{18.04} & \BEST{26.21} & \BEST{43.70} & \SECOND{326.25} \\
+    \bottomrule
+  \end{tabular}%
+  }
+  \par\vspace{3pt}
+  \begin{minipage}{\columnwidth}\scriptsize\raggedright
+  $\star$ The framework of \cite{PSTY19,RS21} with present-day components.\\
+  -- Killed after running out of memory.
+  \end{minipage}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Comparison of PSU protocols with the Tungsten code and 128-bit items. The best and the second-best values are shaded.}
+  \label{tab:psu-tungsten}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.07}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{ccccccc}
+    \toprule
+    \multirow{2}{*}{\makecell{Set\\Size}} &
+    \multirow{2}{*}{Protocol} &
+    \multirow{2}{*}{\makecell{Comm.\\(MB)}} &
+    \multicolumn{4}{c}{Runtime (s)} \\
+    \cline{4-7}
+    & & & 10Gbps & 1Gbps & 100Mbps & 10Mbps \\
+    \midrule
+    \multirow{3}{*}{$2^{16}$}
+      & \cite{HWY+26}-Fast & 23.94 & 1.01 & \SECOND{3.40} & 4.35 & 19.81 \\
+      & \cite{HWY+26}-Low & \BEST{7.68} & \SECOND{1.00} & 3.54 & \SECOND{3.85} & \BEST{8.82} \\
+      & \textbf{Ours} & \SECOND{10.32} & \BEST{0.42} & \BEST{2.69} & \BEST{3.11} & \SECOND{10.33} \\
+    \midrule
+    \multirow{3}{*}{$2^{18}$}
+      & \cite{HWY+26}-Fast & 94.58 & \SECOND{3.36} & 7.38 & 11.48 & 72.43 \\
+      & \cite{HWY+26}-Low & \BEST{29.24} & 3.41 & \SECOND{7.11} & \SECOND{8.83} & \BEST{28.70} \\
+      & \textbf{Ours} & \SECOND{32.24} & \BEST{1.38} & \BEST{3.97} & \BEST{5.70} & \SECOND{29.56} \\
+    \midrule
+    \multirow{3}{*}{$2^{20}$}
+      & \cite{HWY+26}-Fast & 377.50 & \SECOND{12.88} & 22.07 & 39.67 & 288.03 \\
+      & \cite{HWY+26}-Low & \BEST{117.27} & 13.51 & \SECOND{20.57} & \SECOND{26.18} & \SECOND{106.10} \\
+      & \textbf{Ours} & \SECOND{120.41} & \BEST{5.36} & \BEST{10.86} & \BEST{16.52} & \BEST{103.97} \\
+    \midrule
+    \multirow{3}{*}{$2^{22}$}
+      & \cite{HWY+26}-Fast & -- & -- & -- & -- & -- \\
+      & \cite{HWY+26}-Low & \BEST{476.63} & \SECOND{55.84} & \SECOND{72.00} & \SECOND{95.88} & \SECOND{420.25} \\
+      & \textbf{Ours} & \SECOND{504.42} & \BEST{25.73} & \BEST{42.51} & \BEST{64.57} & \BEST{419.09} \\
+    \bottomrule
+  \end{tabular}%
+  }
+  \par\vspace{3pt}
+  \begin{minipage}{\columnwidth}\scriptsize\raggedright
+  -- Killed after running out of memory.
+  \end{minipage}
+\end{table}
+
+\section{Details of RSB-OKVS}
+\subsection{\texorpdfstring{Band Widths for Random Bands over $\Z_p$}{Band Widths for Random Bands over Z\_p}}\label{sec:OKVS experiment}
 
 \paragrap{Methodology for random-band parameter choices of \cite{BPSY23}}
 Given an input size $n$ and an expansion ratio $\varepsilon$, the band width $w$ is chosen so that the induced RB matrix $\Mrb \in \F^{n\times m}$ is full rank with probability at least $1 - 2^{-\lambda}$. Typically $\lambda$ is taken around $40$, but it is infeasible to tune parameters while verifying a failure probability of $2^{-40}$. To address this, \cite{BPSY23} heuristically established the linear relation between
@@ -1657,7 +1758,7 @@ $\varepsilon$ & Fit line & $w$ for $\lambda = 40$ \\
 \end{table}
 %
 % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\section{\texorpdfstring{Details of the Two-Tier Sequencing}{Details of the Two-Tier Sequencing}}
+\subsection{Details of the Two-Tier Sequencing}
 \label{app:twotier}
 \providecommand{\Poi}{\mathrm{Poi}}
 This section gives the complete procedure of the two-tier sequencing of \Cref{subsec:sequencing} and bounds its abort probability. Recall that $H=N/2$ and $b=m/H$, and let $S=m-w+1$ denote the number of possible band starts. Recall that key $k_i$ has the band start $a_i$ in the RB matrix, and that $g_i$ and $\tau_i$ denote the starting block and the within-block slot of its row in $\mat M$, so that $a_i=\tau_ib+g_i$. We call $\tau_i$ the slot of key $i$. Slot
@@ -1732,7 +1833,7 @@ removed keys at slot $\tau$ of the overflow ciphertexts. The sender
 aborts if no index $t_0$ exists or if a removed key has shift larger
 than $D$.
 
-The proofs in this appendix were developed through discussions with AI tools (ChatGPT and Claude), and the authors verified every step of them.
+The proofs in this section were developed through discussions with AI tools (ChatGPT and Claude), and the authors verified every step of them.
 
 \begin{lemma}[Number of ciphertexts]\label{lem:twotier}
 Let $n\ge1$ fixed distinct keys have independent band starts $a_i$ that are
@@ -1953,7 +2054,8 @@ observable effect on the returned ciphertexts, including runs with more
 than one hundred consecutive rotations.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\section{\texorpdfstring{Diagonal Matrix--Vector Product with BGV}{Diagonal Matrix--Vector Product with BGV}}\label{app:diagonal}
+\section{Details of the BGV Instantiation}
+\subsection{Diagonal Matrix--Vector Product with BGV}\label{app:diagonal}
 This appendix gives the details of the computation in \Cref{subsec:decode}, in which the sender computes the ciphertext $C_s^*$ from the input ciphertexts $C_0,\ldots,C_{B-1}$. Recall that $\widetilde{\mat M}_s\in\F^{N\times m}$ stacks the $s$-th pair of layers and that $C_s^*$ encrypts $\widetilde{\mat M}_s\vec p$. The top of \Cref{fig:homdecode-rows} illustrates $\widetilde{\mat M}_s$ for a windowed ciphertext. Only the blocks inside the window are nonzero, so the sender computes the product on these blocks alone. A blue diagonal connects slots in the same row of the input and the output ciphertexts, and a red diagonal connects slots in different rows.
 
 \begin{figure}[htbp]
@@ -1985,7 +2087,7 @@ Note that the matrix $\widetilde{\mat M}_s$ of a windowed ciphertext has only on
 Besides the diagonal method, recent works study homomorphic matrix--vector products based on coefficient encoding, for example~\cite{HYT+24}. However, such methods do not exploit the diagonal structure of our matrices, and cannot benefit from our spacing modification and sequencing.
 \end{remark}
 
-\section{\texorpdfstring{Noise Analysis and Noise Flooding}{Noise Analysis and Noise Flooding}}
+\subsection{Noise Analysis and Noise Flooding}
 \label{app:noise}
 
 We account for the noise of the output-wrap decoder and the return
